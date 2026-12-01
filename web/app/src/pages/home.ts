@@ -19,7 +19,9 @@ export function home(root: HTMLElement) {
     <div class="tile hue-apple"><h3>Session keys</h3><span class="muted">A guest wallet signs once; a session key signs your Final moves, bets and Chaos Drops. No popups.</span></div>
     <div class="tile hue-bubble"><h3>Private ER + Magic Actions</h3><span class="muted">Sealed Champion bets live in a TEE-backed Private Ephemeral Rollup; the Crown and capsules are minted by a Magic Action as the Match returns to Solana.</span><div class="row" style="margin-top:6px"><a href="${explorer('address', RUSH_MINT)}" target="_blank">RUSH mint</a></div></div>
   </div><p class="muted" style="margin-bottom:0">All 4 rounds are program-computed ◆ (if the rollup is unavailable, the Classic game server plays the match and records it on-chain ●). Devnet test chips only (no real-money value).</p></div>`;
-  let stop = false, first = true;
+  // beta: was 3 /api calls every 3 s even in background tabs (~86k requests/day per open tab); /status every 5 s
+  // (30 s hidden), /season + /matches every 4th tick
+  let stop = false, first = true, n = 0;
   const tick = async () => {
     try {
       const s = await api('/status');
@@ -30,6 +32,7 @@ export function home(root: HTMLElement) {
         <div>${x.up ? `${x.humans} human${x.humans === 1 ? '' : 's'} · ${x.inMatch ? 'round ' + x.round + '/4' : 'bots fill the empty slots'}` : '—'}</div>
         <div class="muted">arena ${x.arena ?? '?'} · keeper ${x.keeper?.stage ?? '?'}${(x.keeper?.stage === 'final' || x.keeper?.stage === 'onchain_match') && x.keeper?.worldTick != null ? ' · on-chain tick ' + x.keeper.worldTick : ''}</div>
         <div class="row" style="margin-top:8px"><a class="btn small" href="/play" data-link>Play</a><a class="btn small mint" href="/live/${x.arena}" data-link>Watch</a></div></div>`).join('') || '<span class="muted">no arena online</span>';
+      if (n % 4 === 0) {
       const ss = await api('/season').catch(() => null);
       const sv = ss?.onChain;
       root.querySelector('#season')!.innerHTML = sv ? `<div class="grid">${([['champions', 'crown', 'Champions', (x: string) => Math.floor(Number(x) / 1000) + ' crown(s)'], ['predictors', 'eye', 'Predictors', (x: string) => (Number(x) > 0 ? '+' : '') + rush(x) + ' RUSH'], ['dropMvps', 'bolt', 'Drop MVPs', (x: string) => x + ' drop(s)']] as const).map(([k, ic, t, f]) => `<div><b class="row">${icon(ic as any).replace('<svg', '<svg style="width:20px;height:20px"')} ${t}</b>${(sv[k] as any[]).slice(0, 3).map((e, i) => `<div>${i + 1}. <span class="mono">${short(e.wallet)}</span> ${f(e.score)}</div>`).join('') || '<span class="muted">no one yet</span>'}</div>`).join('')}</div>${pausedNote(ss)}<div class="muted" style="margin-top:8px">${pausedChip(ss)} ${seasonName(sv.id)} · from the on-chain <a target="_blank" href="${explorer('address', ss.account)}">Season account</a> · ends ${new Date(sv.endsAt * 1000).toUTCString().slice(0, 22)} UTC · a Season Trophy (Metaplex Core) to each top 1</div>` : `<span class="muted">the season opens with the first match of the week</span>${pausedNote(ss)}`;
@@ -37,9 +40,11 @@ export function home(root: HTMLElement) {
       root.querySelector('#matches')!.innerHTML = (m.matches ?? []).length ? `<table><tr><th>when</th><th>match</th><th>champion</th><th>pools (RUSH)</th><th></th></tr>${m.matches.map((x: any) => `<tr>
         <td>${new Date(x.doneAt).toLocaleTimeString()}</td><td class="mono">${short(x.match)}</td><td>${x.champion != null && x.champion < 12 ? '#' + (x.champion + 1) + ((x.humanMask >> x.champion) & 1 ? ' <span class="chip sun">' + icon('crown') + ' human</span>' : ' (bot)') : '—'}</td>
         <td>${x.pools.map((p: string) => rush(p)).join(' / ')}${x.sealed?.n ? ` <span class="chip sealed">${icon('lock')} ${x.sealed.n}</span>` : ''}${x.aborted ? ' <span class="chip pink">aborted</span>' : ''}${x.allOnChain ? ' <span class="chip grape" title="every round computed by the program">◆ all 4 rounds on-chain</span>' : ''}</td><td><a class="btn small" href="/receipt/${x.match}" data-link>receipt</a>${x.replay ? ` <a class="btn small ghost" href="/replay/${x.match}" data-link>replay</a>` : ''}</td></tr>`).join('')}</table>` : '<span class="muted">no matches archived yet</span>';
+      }
       first = false;
     } catch (e) { root.querySelector('#arenas')!.innerHTML = `<span class="bad">status unavailable</span>`; }
-    if (!stop) setTimeout(tick, 3000);
+    n++;
+    if (!stop) setTimeout(tick, document.hidden ? 30_000 : 5000);
   };
   tick();
   return () => { stop = true; };
