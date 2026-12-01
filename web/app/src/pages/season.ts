@@ -66,7 +66,7 @@ export function season(root: HTMLElement, params: string[]) {
           <div class="stat hue-apple"><div class="v">${p.roundsSurvived}</div><div class="k">rounds survived</div></div><div class="stat hue-bubble"><div class="v">${Number(p.net) >= 0 ? '+' : ''}${rush(p.net)}</div><div class="k">RUSH from markets (${p.betsWon} won / ${p.betsLost} lost)</div></div></div>
           <div style="margin-top:10px">${badges(p.achievements) || '<span class="muted">no achievements yet</span>'}</div>
           <div class="muted" style="margin-top:8px">your <a target="_blank" href="${explorer('address', r.playerAccount)}">PlayerSeason account</a> · rank: ${B.map(([k, name]) => { const i = (s?.[k] ?? []).findIndex((e: any) => e.wallet === me); return `${name} ${i >= 0 ? '#' + (i + 1) : '—'}`; }).join(' · ')}</div>` : `<span class="muted">no matches recorded for ${short(me)} in this season yet</span>`;
-      if (!stop) setTimeout(tick, 5000);
+      if (!stop) setTimeout(tick, document.hidden ? 60_000 : 10_000); // board changes per match, not per second
     };
     tick();
   })();

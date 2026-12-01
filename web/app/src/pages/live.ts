@@ -208,6 +208,7 @@ export function live(root: HTMLElement, params: string[]) {
       }
     };
     let prevBets = -1, prevDrops = -1, sealed: any = null, attested = false, teeOk = false, selfRevealAt = 0, wasSealedOpen = false;
+    let pollN = 0, st: any = null;
     const poll = async () => {
       try {
         state = await J(c.econ('state', '{}'));
@@ -223,7 +224,8 @@ export function live(root: HTMLElement, params: string[]) {
             feed(`revealed your own sealed pick(s): ${JSON.stringify((rv.revealed ?? []).map((x: any) => x.ok))}`);
           }
         }
-        const st = await api('/status').catch(() => null);
+        // /status only every 4th poll (~10 s): it is the indexer's server list, not the live match state
+        if (pollN++ % 4 === 0) st = await api('/status').catch(() => st);
         const sv = st?.servers?.find((x: any) => x.arena === id);
         const ad = (await accounts(ER_HTTP, [A.arena]))[0];
         arena = ad ? decodeArena(ad) : null;
@@ -256,7 +258,7 @@ export function live(root: HTMLElement, params: string[]) {
         $('#dropinfo').textContent = why ? `drops: ${why}` : `drops open · ${3 - (state.drops?.count ?? 0)} left this round · map-wide, telegraphed 0.77 s`;
       } catch (e) { /* transient */ }
       // beta audit: ~14 rollup reads per poll: 2.5 s while visible, 10 s in a background tab (20 tabs hit the public RPC)
-      if (!stop) setTimeout(poll, document.hidden ? 10_000 : 2500);
+      if (!stop) setTimeout(poll, document.hidden ? 30_000 : 2500);
     };
     poll();
     let chipAt = 0;
