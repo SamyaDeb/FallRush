@@ -79,6 +79,41 @@ namespace FallRush.Tests
         }
 
         [Test]
+        public void CursorKey_LoneTapToggles()
+        {
+            var t = new ModifierTap();
+            Assert.IsFalse(t.Step(true, false, false, true, 1f), "not on the press: it may be the start of a shortcut");
+            Assert.IsFalse(t.Step(false, false, false, true, 1.05f));
+            Assert.IsTrue(t.Step(false, true, false, true, 1.1f), "on the release");
+            Assert.IsFalse(t.Step(false, false, false, true, 1.2f), "once");
+            Assert.IsTrue(t.Step(true, true, false, true, 2f), "pressed and released inside one slow frame");
+        }
+
+        [Test]
+        public void CursorKey_ShortcutsDoNotToggle()
+        {
+            var t = new ModifierTap();
+            t.Step(true, false, false, true, 1f);
+            t.Step(false, false, true, true, 1.05f); // Ctrl+C
+            Assert.IsFalse(t.Step(false, true, false, true, 1.1f), "another key was pressed in between");
+            t.Step(true, false, false, true, 2f);
+            t.Step(false, false, false, false, 2.05f); // Cmd+Tab
+            Assert.IsFalse(t.Step(false, true, false, true, 2.1f), "the window lost focus");
+            t.Step(true, false, false, true, 3f);
+            Assert.IsFalse(t.Step(false, true, false, true, 3f + ModifierTap.MaxHold + 0.1f), "held too long");
+        }
+
+        [Test]
+        public void CursorHint_OnlyWhenTheCursorCanBeHidden()
+        {
+            Assert.IsTrue(CursorPolicy.ShowHint(false, true, false, false, false, false));
+            Assert.IsFalse(CursorPolicy.ShowHint(true, true, false, false, false, false), "already hidden");
+            Assert.IsFalse(CursorPolicy.ShowHint(false, false, false, false, false, false), "not in play");
+            Assert.IsFalse(CursorPolicy.ShowHint(false, true, true, false, false, false), "a panel needs the cursor");
+            Assert.IsFalse(CursorPolicy.ShowHint(false, true, false, true, false, false), "a spectator keeps the cursor");
+        }
+
+        [Test]
         public void BetDrawer_NeverForcesItselfOpen()
         {
             // the source rule: visibility is the toggle only (the P7 build OR-ed in "any market open while spectating")

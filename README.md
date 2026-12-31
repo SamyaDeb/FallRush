@@ -39,7 +39,7 @@ The game server only seats players. From roster lock, the `fall_rush` program on
 
 ## Try it in two minutes
 
-1. **Play.** Open **[fallrush.fun/play?judge=1](https://fallrush.fun/play?judge=1)** on a desktop. You get your own room and a full 4-round on-chain match (about 6–7 minutes). Use WASD to move, Space to jump and Shift to dive. The **◆ Rollup ✓** badge in the corner means the program is running the round.
+1. **Play.** Open **[fallrush.fun/play?judge=1](https://fallrush.fun/play?judge=1)** on a desktop. You get your own room and a full 4-round on-chain match (about 6–7 minutes). Use WASD to move, Space to jump and Shift to dive. Tap Cmd (Mac) or Ctrl (Windows) to hide the cursor and look around with the mouse; tap it again to get the cursor back. The **◆ Rollup ✓** badge in the corner means the program is running the round.
 2. **Bet and sabotage.** Scan the QR code in the corner with your phone. On `/live`, bet on the markets and drop chaos into your own Final.
 3. **Verify.** When the match ends, open its receipt at `fallrush.fun/receipt/<match>`. It lists every transaction and replays the match in your browser against what the rollup produced.
 

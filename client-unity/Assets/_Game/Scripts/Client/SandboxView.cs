@@ -28,6 +28,8 @@ namespace FallRush.Client
         private readonly Vector3[] _feetNow = new Vector3[Protocol.MaxPlayers];
         private readonly bool[] _visibleNow = new bool[Protocol.MaxPlayers];
         private GameObject _hint;
+        private GameObject _cursorHint;
+        private readonly CursorToggle _cursor = new CursorToggle();
         private int _followedSlot = -2;
         private Vector3 _blendFrom;
         private float _blendT = 1f;
@@ -196,6 +198,7 @@ namespace FallRush.Client
 
             Cursor.lockState = CursorLockMode.None;
             CursorPolicy.Reset();
+            CursorToggle.GuardTab(false);
         }
 
         private void OnNetState()
@@ -243,6 +246,18 @@ namespace FallRush.Client
                 _optionsOpen = false;
             }
 
+            // Cmd (Mac) / Ctrl (Windows): shows the cursor, and hides it again for the camera (closes the settings like a click does)
+            if (_cursor.Tapped())
+            {
+                if (CursorToggle.Locked)
+                    CursorToggle.Show();
+                else if (CursorPolicy.MayLock(true, false, otherPanel, CursorPolicy.Spectating, _overlay.activeSelf, probe))
+                {
+                    CursorToggle.Hide();
+                    _optionsOpen = false;
+                }
+            }
+
             // G1: settings open on Esc only; a click on the game closes them.
             var locked = Cursor.lockState == CursorLockMode.Locked;
             var policyFreed = Time.frameCount - CursorPolicy.PolicyFreeFrame <= 1;
@@ -258,6 +273,10 @@ namespace FallRush.Client
             UiMotion.SetVisible((RectTransform)_options.transform, showOptions); // P7: settings open / close with UiMotion
 
             var cs = ClientSim.Instance;
+            var inPlay = cs != null && cs.OwnSlot >= 0 && _photo == null && !Application.isMobilePlatform && (cs.Match == null || cs.Match.Phase <= MatchPhase.RoundActive);
+            var cursorHint = CursorPolicy.ShowHint(CursorToggle.Locked, inPlay, CursorPolicy.AnyPanelOpen, CursorPolicy.Spectating, _overlay.activeSelf, probe);
+            if (_cursorHint.activeSelf != cursorHint)
+                _cursorHint.SetActive(cursorHint);
             if (cs == null)
                 return;
             var dt = Time.deltaTime;
@@ -711,7 +730,7 @@ namespace FallRush.Client
             _plates = new Nameplates(plateCanvas, PhysxMotorWorld.GameplayMask());
             // P7-UX (OC-45): the controls as a keycap card bottom-left (was a 1010 px caption strip): shown for 10 s in the
             // first two matches, then on F1 only.
-            var hintCard = UiKit.MakeCard(canvas, UiKit.CardSize.S, UiKit.CardHue.Grape, "CONTROLS", new Vector2(196f, 226f), UiIcon.None);
+            var hintCard = UiKit.MakeCard(canvas, UiKit.CardSize.S, UiKit.CardHue.Grape, "CONTROLS", new Vector2(196f, 252f), UiIcon.None);
             var hrt = hintCard.Root;
             hrt.anchorMin = hrt.anchorMax = hrt.pivot = new Vector2(0f, 0f);
             hrt.anchoredPosition = new Vector2(16f, 90f);
@@ -720,6 +739,7 @@ namespace FallRush.Client
             UiKit.KeyHint(hintCard.Body, "Space", "Jump", 14, 24f);
             UiKit.KeyHint(hintCard.Body, "Shift", "Dive", 14, 24f);
             UiKit.KeyHint(hintCard.Body, "1-4", "Emote", 14, 24f);
+            UiKit.KeyHint(hintCard.Body, CursorToggle.KeyName, "Cursor on/off", 14, 24f);
             UiKit.KeyHint(hintCard.Body, "Q E", "Watch next", 14, 24f);
             UiKit.KeyHint(hintCard.Body, "B", "Bets", 14, 24f);
             UiKit.KeyHint(hintCard.Body, "Esc", "Menu", 14, 24f);
@@ -728,6 +748,9 @@ namespace FallRush.Client
             _hintUntil = seen < 2 ? Time.unscaledTime + 10f : 0f;
             PlayerPrefs.SetInt("fr.controlsSeen", seen + 1);
             _hint.SetActive(false);
+
+            _cursorHint = CursorToggle.BuildHint(canvas);
+            CursorToggle.GuardTab(true);
 
             BuildOptions(canvas);
 
@@ -747,7 +770,7 @@ namespace FallRush.Client
         private void BuildOptions(Transform canvas)
         {
             var panel = SettingsPanel.Build(canvas, () => _optionsOpen = false);
-            UiKit.Label(panel, "Esc or Done to close · click the game to play · F1 controls", 13, UiKit.Grey);
+            UiKit.Label(panel, $"Esc or Done to close · click the game or tap {CursorToggle.KeyName} to play · F1 controls", 13, UiKit.Grey);
             _options = panel.gameObject;
             _options.SetActive(false);
         }

@@ -9,7 +9,8 @@ namespace FallRush.Client
     /// Rules:
     ///   - an interactive panel (bet drawer, drops dock, receipt, settings, overlays) that is open frees the cursor;
     ///   - a spectator (out of the round or not in the match) plays with a free cursor (hold the right button to orbit);
-    ///   - an alive player's click on the game (not on UI) locks it (WebGL: the lock needs that user gesture).
+    ///   - an alive player's click on the game (not on UI) locks it (WebGL: the lock needs that user gesture);
+    ///   - a tap of Cmd (Mac) / Ctrl (Windows) switches it both ways (<see cref="CursorToggle"/>), under the same rules.
     /// The decisions are pure functions so EditMode tests cover them.
     /// </summary>
     public static class CursorPolicy
@@ -62,6 +63,10 @@ namespace FallRush.Client
         /// <summary>A click may take the pointer lock.</summary>
         public static bool MayLock(bool clicked, bool overUi, bool panelOpen, bool spectating, bool overlay, bool probe) =>
             clicked && !overUi && !MustFree(panelOpen, spectating, overlay) && !probe;
+
+        /// <summary>Show the "Cmd / Ctrl hides the cursor" reminder: the player is in play, the cursor is free and may be hidden.</summary>
+        public static bool ShowHint(bool locked, bool inPlay, bool panelOpen, bool spectating, bool overlay, bool probe) =>
+            inPlay && !locked && !MustFree(panelOpen, spectating, overlay) && !probe;
 
         /// <summary>The mouse orbits the camera: locked, or a spectator holding the right button over the game.</summary>
         public static bool Orbit(bool locked, bool spectating, bool rightHeld, bool overUi) => locked || spectating && rightHeld && !overUi;

@@ -33,6 +33,8 @@ namespace FallRush.Client
         private FollowCamera _cam;
         private Transform _camTarget;
         private PlayerInputSampler _sampler;
+        private GameObject _cursorHint;
+        private readonly CursorToggle _cursor = new CursorToggle();
         private HazardViewDriver _views;
         private bool _panel = true;
         private int _sel;
@@ -109,6 +111,10 @@ namespace FallRush.Client
             _cam = FollowCamera.Create(cam, _camTarget, PhysxMotorWorld.GameplayMask());
             _sampler = gameObject.AddComponent<PlayerInputSampler>();
             _sampler.cameraRig = _cam;
+            var hud = UiKit.CreateCanvas("PracticeHud");
+            hud.SetParent(transform, false);
+            _cursorHint = CursorToggle.BuildHint(hud);
+            CursorToggle.GuardTab(true);
             _views = new HazardViewDriver(_map);
             // G4.4: stars, the fountain burst and the other reactive views on the local hazard clock (stars are not collectable here).
             if (_map.starFields.Length > 0)
@@ -208,6 +214,15 @@ namespace FallRush.Client
 
             if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
                 Cursor.lockState = CursorLockMode.Locked;
+            if (_cursor.Tapped())
+            {
+                if (CursorToggle.Locked)
+                    CursorToggle.Show();
+                else
+                    CursorToggle.Hide();
+            }
+            if (_cursorHint.activeSelf == CursorToggle.Locked)
+                _cursorHint.SetActive(!CursorToggle.Locked);
 
             // 30 Hz fixed ticks, rendered with interpolation.
             _acc += Time.deltaTime;
