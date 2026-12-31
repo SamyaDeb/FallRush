@@ -34,7 +34,7 @@ case "${1:-}" in
       # new files beside the old ones, the page itself last: open tabs keep their scripts
       (cd web.gd && tar --exclude=./index.html -cf - .) | tar -C web/site -xf -
       # the config is a single-file mount: write in place, never replace the file
-      sed "s#\^/(join|privacy)/?\\$#^/(join|privacy|guide)/?\$#" nginx-web.conf > nginx-web.conf.gd
+      sed "s/(join|privacy)/(join|privacy|guide)/" nginx-web.conf > nginx-web.conf.gd
       grep -q "(join|privacy|guide)" nginx-web.conf.gd
       cat nginx-web.conf.gd > nginx-web.conf; rm nginx-web.conf.gd
       if ! docker exec fallrush-web nginx -t -q; then cat nginx-web.conf.bak-preguide > nginx-web.conf; echo "nginx test failed, config restored"; exit 1; fi
