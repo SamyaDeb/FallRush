@@ -279,6 +279,8 @@ export type RushlingPose = 'auto' | 'celebrate';
 export interface RushlingInput {
   /** 0 = standing, 1 = full sprint (drives gait, bob, waddle, arm swing, key spin). */
   run: number;
+  /** Someone else moves the body (the guide's physics): the rig only poses it. `dive` 0..1 = flat out on the belly. */
+  ext?: { air: boolean; vy: number; dive: number };
 }
 
 const _m = new THREE.Matrix4();
@@ -323,6 +325,7 @@ export class RushlingRig {
   private air = false;
   private antic = 0; // take-off anticipation timer
   private hitT = 0;
+  private flat = 0; // dive pose
   private lie = 0;
   private starT = 0;
   private blinkT = 0;
@@ -574,14 +577,22 @@ export class RushlingRig {
     if (walking) this.gait += dt * (7 + 6.5 * run);
 
     // jump physics (hop is inside the rig: the group stays on the floor)
-    if (this.antic > 0) {
+    const ext = input.ext;
+    this.flat += ((ext && this.hitT <= 0 ? ext.dive : 0) - this.flat) * Math.min(1, dt * 16);
+    if (ext) {
+      if (ext.air && !this.air && ext.vy > 1) this.sqV += 3.2;
+      if (!ext.air && this.air) this.sqV -= 3.6;
+      this.air = ext.air;
+      this.vy = ext.vy;
+      this.hop = this.antic = 0;
+    } else if (this.antic > 0) {
       this.antic -= dt;
       if (this.antic <= 0) {
         this.air = true;
         this.sqV += 3.2; // spring into a stretch
       }
     }
-    if (this.air) {
+    if (this.air && !ext) {
       this.vy -= 11 * dt;
       this.hop += this.vy * dt;
       if (this.hop <= 0) {
@@ -625,8 +636,8 @@ export class RushlingRig {
     const bob = walking ? -Math.abs(Math.cos(this.gait)) * 0.045 * gk + 0.025 * gk : 0;
     const roll = Math.sin(this.gait) * ((7 * Math.PI) / 180) * gk + (this.hitT > 0 ? Math.sin(t * 18) * 0.12 * this.lie : 0);
     const yaw = Math.sin(this.gait) * ((5 * Math.PI) / 180) * gk + (celebrate ? Math.sin(t * 2.2) * 0.12 : 0);
-    const lean = 0.1 * run - this.lie * ((80 * Math.PI) / 180) + (this.air ? -0.08 : 0);
-    this.tilt.position.y = 0.5 - 0.18 * this.lie + bob + this.hop;
+    const lean = 0.1 * run - this.lie * ((80 * Math.PI) / 180) + (this.air ? -0.08 : 0) + this.flat * 1.32;
+    this.tilt.position.y = 0.5 - 0.18 * this.lie - (this.air ? 0 : 0.17 * this.flat) + bob + this.hop;
     if (this.blob) {
       const k = 1 / (1 + this.hop * 0.9);
       this.blob.scale.set(k * (1 + this.lie * 0.6), k * (1 + this.lie * 0.9), 1);

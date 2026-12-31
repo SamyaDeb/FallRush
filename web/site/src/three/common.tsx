@@ -68,7 +68,11 @@ export function FirstFrames({ onShown }: { onShown: () => void }) {
 }
 
 /** Soft daylight: hemisphere + shadowed sun (1024 map) + pink rim + a tiny room environment for the vinyl gloss. */
-export function Daylight({ shadowExtent = 7, sunPos = [5, 11, 7] as [number, number, number], shadows = true, shadowMap = 1024 }) {
+export function Daylight({ shadowExtent = 7, sunPos = [5, 11, 7] as [number, number, number], shadows = true, shadowMap = 1024, follow }: {
+  shadowExtent?: number; sunPos?: [number, number, number]; shadows?: boolean; shadowMap?: number;
+  /** Keeps the shadow area around a moving point. */
+  follow?: React.RefObject<THREE.Vector3>;
+}) {
   const { gl, scene } = useThree();
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
@@ -101,6 +105,14 @@ export function Daylight({ shadowExtent = 7, sunPos = [5, 11, 7] as [number, num
     c.far = 40;
     c.updateProjectionMatrix();
   }, [shadowExtent]);
+  useFrame(() => {
+    const s = sun.current;
+    if (!s || !follow) return;
+    const f = follow.current;
+    s.position.set(f.x + sunPos[0], f.y + sunPos[1], f.z + sunPos[2]);
+    s.target.position.copy(f);
+    s.target.updateMatrixWorld();
+  });
   return (
     <>
       <hemisphereLight args={['#EFF6FF', '#F3C9E4', 1.15]} />

@@ -24,6 +24,9 @@ export default function Finale({ live }: { live: Live }) {
             <a className="btn btn-play mag" href={PLAY_URL}>
               ▶ Play the beta
             </a>
+            <Link className="fin-sub" to="/guide">
+              First time? Play the guide →
+            </Link>
             <a className="fin-sub" href={LIVE_URL}>
               or watch a live arena →
             </a>
@@ -86,6 +89,7 @@ export default function Finale({ live }: { live: Live }) {
           </span>
           <span>Every round is computed by the program on a MagicBlock Ephemeral Rollup (if the rollup is down, a match falls back to our game server and the receipt says so). Devnet test chips only, no real-money value.</span>
           <nav>
+            <Link to="/guide">Guide</Link>
             <Link to="/privacy">Privacy</Link>
             <a href={ARENAS_URL}>Arenas</a>
             <a href={LIVE_URL}>Live</a>

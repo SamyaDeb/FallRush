@@ -715,3 +715,15 @@ html.mallet-cursor input, html.mallet-cursor textarea { cursor: text !important;
 .fin-inner { position: relative; z-index: 8; }
 .fin-head p { margin-top: 14px; }
 .fin-head .st-eyebrow { font-size: 15px; }
+
+/* Guide links */
+.btn-guide { display: inline-flex; align-items: center; height: 64px; padding: 0 24px; border-radius: 20px; background: #fff; color: var(--ink) !important; border: 3px solid var(--ink); box-shadow: 0 7px 0 var(--ink); font-family: var(--display); font-size: 22px; text-decoration: none; white-space: nowrap; }
+.btn-guide.small { height: 50px; font-size: 18px; padding: 0 18px; border-radius: 16px; }
+.tb-guide { height: 44px; display: inline-flex; align-items: center; padding: 0 16px; border-radius: 999px; border: 3px solid var(--ink); background: #fff; color: var(--ink) !important; font-family: var(--display); font-size: 17px; text-decoration: none; white-space: nowrap; }
+.fin-sub + .fin-sub { margin-top: -4px; }
+@media (max-width: 900px) {
+  .topnav .navlink.guide { display: inline-flex; font-size: 15px; padding: 8px 12px; }
+  .tb-guide { height: 40px; font-size: 14px; padding: 0 12px; }
+}
+/* phones: the hero's own How to play button is right there, so the top bar stays uncrowded */
+@media (max-width: 520px) { .topnav .navlink.guide { display: none; } }

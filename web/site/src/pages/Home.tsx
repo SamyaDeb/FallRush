@@ -203,6 +203,9 @@ export default function Home() {
             <button type="button" className="iconbtn btn" aria-pressed={sound} aria-label={sound ? 'Sound off' : 'Sound on'} onClick={() => setSound(!sound)}>
               {sound ? <SoundOn /> : <SoundOff />}
             </button>
+            <Link className="navlink btn guide" to="/guide">
+              Guide
+            </Link>
             <a className="navlink btn" href={LIVE_URL}>
               Watch live
             </a>
@@ -256,6 +259,9 @@ export default function Home() {
                   Join waitlist
                   <Arrow />
                 </Link>
+                <Link to="/guide" className="btn btn-guide mag">
+                  How to play
+                </Link>
               </div>
             )}
             {stage !== 'button' && (
@@ -263,6 +269,9 @@ export default function Home() {
                 <a href={PLAY_URL} className="btn btn-play small mag">
                   ▶ Play the beta
                 </a>
+                <Link to="/guide" className="btn btn-guide small mag">
+                  How to play
+                </Link>
               </div>
             )}
             {!failed && (

@@ -4,9 +4,11 @@
  */
 export const loadHeroScene = () => import('../three/HeroScene');
 export const loadJoinScene = () => import('../three/JoinScene');
+export const loadGuideScene = () => import('../three/GuideScene');
 export const loadPosterModule = () => import('../three/poster');
 
 export function preloadFor(path: string) {
+  if (path.startsWith('/guide')) return void loadGuideScene().catch(() => undefined);
   const first = path.startsWith('/join') ? loadJoinScene : loadHeroScene;
   first().catch(() => undefined);
   const rest = () => {

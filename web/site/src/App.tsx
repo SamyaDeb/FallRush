@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Suspense, lazy, useEffect } from 'react';
 import Home from './pages/Home';
 import Join from './pages/Join';
 import Privacy from './pages/Privacy';
 import { captureRef } from './lib/waitlist';
+
+const Guide = lazy(() => import('./pages/Guide'));
 
 export default function App() {
   const loc = useLocation();
@@ -13,6 +15,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/join" element={<Join />} />
+      <Route path="/guide" element={<Suspense fallback={<div className="guide" />}><Guide /></Suspense>} />
       <Route path="/privacy" element={<Privacy />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
