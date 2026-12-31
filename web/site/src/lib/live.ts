@@ -43,8 +43,8 @@ async function get<T>(path: string): Promise<T> {
   return r.json() as Promise<T>;
 }
 
-/** Polls status every `everyMs` (and matches every 4th poll) while `on` is true. */
-export function useLive(on = true, everyMs = 5000): Live {
+/** Polls status every `everyMs` (×6 in a background tab; matches every 4th poll) while `on` is true. */
+export function useLive(on = true, everyMs = 10_000): Live {
   const [live, setLive] = useState<Live>(EMPTY);
   useEffect(() => {
     if (!on) return;
@@ -77,7 +77,7 @@ export function useLive(on = true, everyMs = 5000): Live {
         if (!stop) setLive(EMPTY);
       }
       n++;
-      if (!stop) timer = setTimeout(tick, document.hidden ? everyMs * 3 : everyMs);
+      if (!stop) timer = setTimeout(tick, document.hidden ? everyMs * 6 : everyMs);
     };
     tick();
     return () => {
