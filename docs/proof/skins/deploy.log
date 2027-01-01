@@ -1,0 +1,17 @@
+2027-01-01T10:59:22Z check: servers with people = 0
+2027-01-01T11:08:37Z stage: 230 files uploaded, checksums equal
+2027-01-01T11:09:35Z stage: 230 files uploaded, checksums equal
+2027-01-01T11:09:48Z stage: image + web.skins ready, nothing live yet
+2027-01-01T11:09:49Z stage: the other projects on this server are unchanged
+2027-01-01T11:10:01Z gs3: between matches, switching
+2027-01-01T11:10:12Z gs3: up on fallrush-gameserver:skins
+2027-01-01T11:10:13Z gs3: the other projects on this server are unchanged
+2027-01-01T11:10:16Z gs2: between matches, switching
+2027-01-01T11:10:27Z gs2: up on fallrush-gameserver:skins
+2027-01-01T11:10:29Z gs2: the other projects on this server are unchanged
+2027-01-01T11:10:31Z gs1: between matches, switching
+2027-01-01T11:10:44Z gs1: up on fallrush-gameserver:skins
+2027-01-01T11:10:45Z gs1: the other projects on this server are unchanged
+2027-01-01T11:11:01Z web: web/unity swapped (backup web.preskins)
+2027-01-01T11:11:14Z web: the other projects on this server are unchanged
+2027-01-01T11:20:21Z check: servers with people = 0
