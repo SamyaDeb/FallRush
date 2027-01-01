@@ -259,7 +259,7 @@ After a prize, **Share on X** makes a picture (1200 × 675) from the 3D scene wi
 
 ### 7.3 Built: the rank-up and its poster
 
-Live since 2027-01-01 22:28 UTC (page files only). The booth's Fall pose (head first) was fixed in a second page release right after, so `lb-vps-deploy.sh page-undo` now takes back only that one; to take back the rank-up, revert e6dbb80, then `build` and `page`.
+Live since 2027-01-01 22:28 UTC (page files only). `bash scripts/lb-vps-deploy.sh page-undo` takes back only the newest page release; for an older one, revert its commit (the rank-up is e6dbb80), then `build` and `page`.
 
 A new rank does not come out of the chest. After a match the result shows the old rank with its bar full, and about 2.5 seconds later the rank-up starts by itself (NEW RANK starts it at once). The old emblem shakes and breaks, the lobby shoots up into the new rank's colours, and the real 3D emblem puts itself together. Every rank does that in its own way:
 
@@ -275,7 +275,9 @@ A new rank does not come out of the chest. After a match the result shows the ol
 Then a flash, and the photo is the poster (1080 × 1350): your Rushling in front of the emblem, the rank, your name, your points and the season. On the same screen:
 
 - **The caption is ready.** It names the rank, how the match went and @FallRushdotfun, and the link follows. Example: "I won the Crown and ranked up to Gold IV in @FallRushdotfun! Come and race me: fallrush.fun".
-- **POST ON X** copies the poster and opens X with the caption. X cannot take a picture from a page, so the player pastes it. On a phone the poster goes along by itself.
+- **POST ON X** opens X with the caption, and the poster shows under the post by itself. X takes no picture from a page, but it shows the picture of the page behind a link, so every rank has a link for each Rushling: `fallrush.fun/rank/gold-iv-bolt/`. Its picture is a wide poster (1200 × 630) with the rank and the Rushling, without the player's name and points. People who press it come to the lobby.
+- The poster with the name and points is copied too (not on phones). A player who pastes it in gets that one in the post.
+- The 108 pictures are in `web/app/public/rank` (18 rank names × 6 Rushlings). New Rushling or new look: run the lobby, then `URL=http://localhost:5180 node tools/ui/lobby/rankcards.mjs`. `web/app/vite.config.ts` makes the pages in the build. Check: `rank` in `tools/ui/lobby/live.mjs`.
 - **Save poster** downloads it. **Continue** goes back to the result, where the chest still waits.
 - Skip and Escape go straight to the end. Reduced motion and computers without 3D get the poster too.
 - It shows for a new rank (Bronze to Silver), not for a step (Silver IV to III). Unfallen is given at 00:00 UTC, so its show plays after the next counted match.

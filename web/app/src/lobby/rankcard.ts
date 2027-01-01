@@ -15,6 +15,9 @@ export function caption(w: Won): string {
   const how = ({ crown: `I won the Crown and ranked up to ${w.name} in ${AT}!`, second: `I made the Final and ranked up to ${w.name} in ${AT}!`, third: `I made the Final and ranked up to ${w.name} in ${AT}!`, r3: `Top 5 finish, new rank: I am ${w.name} in ${AT}!`, r2: `Top 8 finish, new rank: I am ${w.name} in ${AT}!`, r1: `Out in round 1 and I still ranked up to ${w.name} in ${AT}!` } as Record<string, string>)[w.out ?? ''];
   return `${how ?? `I just ranked up to ${w.name} in ${AT}!`} Come and race me:`;
 }
+/** The address for the post. X takes the picture under a post from the page behind its link, so every rank has one for each
+ *  Rushling: public/rank/*.jpg (tools/ui/lobby/rankcards.mjs), and the page around it (vite.config.ts). It sends people to the lobby. */
+export const linkOf = (w: Pick<Won, 'name'>, who: number) => `https://fallrush.fun/rank/${`${w.name} ${RUSHLINGS[who][0]}`.toLowerCase().replace(/[^a-z]+/g, '-')}/`;
 export const fileOf = (w: Won) => `fall-rush-${w.name.toLowerCase().replace(/[^a-z]+/g, '-')}.png`;
 
 const picture = async (u: string) => { const i = new Image(); i.src = u; await i.decode().catch(() => {}); return i; };

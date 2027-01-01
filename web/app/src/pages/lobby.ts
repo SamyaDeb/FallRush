@@ -10,7 +10,7 @@ import * as S from '../lobby/screens';
 import { card, postUrl, words } from '../lobby/share';
 import { mute, muted, sound } from '../lobby/sound';
 import * as B from '../lobby/booth';
-import { caption, develop, fileOf, flatShot, POSE, type Won } from '../lobby/rankcard';
+import { caption, develop, fileOf, flatShot, linkOf, POSE, type Won } from '../lobby/rankcard';
 import { Profile, type PTab } from '../lobby/profile';
 import pPosterViolet from '../lobby/img/poster-violet.webp';
 import pPosterOcean from '../lobby/img/poster-ocean.webp';
@@ -54,7 +54,7 @@ export function lobby(root: HTMLElement) {
   let kind = 'rushling', sel = worn, seeing = 'tumble', line: Line | null = null, up = false;
   // the chest: what waits in line, which one is open, how often it was pressed
   // a new rank: who it is for, the poster, and where Continue goes
-  type Pic = { blob: Blob; url: string; text: string; file: string };
+  type Pic = { blob: Blob; url: string; text: string; file: string; link?: string }; // link: a page whose picture X shows under the post
   let won: Won | null = null, print: Pic | null = null, printing: Promise<void> = Promise.resolve(), rose = false, riseTurn = 0, counted = false, onward: Screen = 'result', no3d = false;
   let pictures: HTMLImageElement[] = [];
   let boxes: S.Box[] = [], boxAt = 0, hits = 0, out = false, flat = false, err = '', boxTurn = 0, claimed: Promise<unknown> = Promise.resolve(), picture: Pic | null = null;
@@ -129,7 +129,7 @@ export function lobby(root: HTMLElement) {
     const at = (document.activeElement as HTMLElement | null)?.closest('#l-screen') ? [...(document.activeElement as HTMLElement).attributes].find((a) => a.name.startsWith('data-')) : null, y = el.querySelector('.l-rows')?.scrollTop ?? 0;
     const img = RUSHLINGS[look()][2];
     html(el, screen === 'match' ? S.match(mode, ranks() ? rank : null, practice) : screen === 'rank' ? S.rank(rank!) : screen === 'board' ? S.board(boards[tab], tab, { name, img }) : screen === 'rushlings' ? S.rushlings(kind, sel, look(), mis)
-      : screen === 'missions' ? S.missions(mis, S.NEW, seeing) : screen === 'guide' ? S.guide(ranks() ? rank : null, /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'https://fallrush.fun/guide' : '/guide') : screen === 'profile' ? prof.html({ name, img, rank: ranks() ? rank : null, me }) : screen === 'poster' ? B.booth(poster, hasTumble(), !scene, B.rude(poster.text)) : screen === 'result' ? S.result(rank!, line!, mis, waiting().length, up, counted) : screen === 'rankup' ? S.rankup(won!, rose, print, img, !scene, files(print), muted()) : S.chest(boxes[boxAt], boxAt, boxes.length, hits, out, flat, muted(), err));
+      : screen === 'missions' ? S.missions(mis, S.NEW, seeing) : screen === 'guide' ? S.guide(ranks() ? rank : null, /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'https://fallrush.fun/guide' : '/guide') : screen === 'profile' ? prof.html({ name, img, rank: ranks() ? rank : null, me }) : screen === 'poster' ? B.booth(poster, hasTumble(), !scene, B.rude(poster.text)) : screen === 'result' ? S.result(rank!, line!, mis, waiting().length, up, counted) : screen === 'rankup' ? S.rankup(won!, rose, print, img, !scene, phone, muted()) : S.chest(boxes[boxAt], boxAt, boxes.length, hits, out, flat, muted(), err));
     if (screen === 'poster') { const i = $<HTMLInputElement>('#l-pl'); if (i.value !== poster.text) i.value = poster.text; void drawPoster(); }
     el.hidden = false; const rows = el.querySelector('.l-rows'); if (rows) rows.scrollTop = y;
     if (at) el.querySelector<HTMLElement>(`[${at.name}="${CSS.escape(at.value)}"]`)?.focus();
@@ -376,7 +376,7 @@ export function lobby(root: HTMLElement) {
   const makePrint = async (w: Won) => {
     try {
       for (let i = 0; i < 30 && !scene && !no3d && !gone; i++) await wait(100); if (gone) return;
-      const shot = scene ? await scene.hold(B.W, B.H, look(), POSE[w.tier], scene.forge(w.from, w.tier)) : await flatShot(w, look()), blob = await develop(w, shot); if (!gone && won === w) print = { blob, url: URL.createObjectURL(blob), text: caption(w), file: fileOf(w) };
+      const who = look(), shot = scene ? await scene.hold(B.W, B.H, who, POSE[w.tier], scene.forge(w.from, w.tier)) : await flatShot(w, who), blob = await develop(w, shot); if (!gone && won === w) print = { blob, url: URL.createObjectURL(blob), text: caption(w), file: fileOf(w), link: linkOf(w, who) };
     } catch (e) { console.warn('[lobby] rank poster:', e); }
   };
   const ascend = async (then: Screen) => {
@@ -450,10 +450,11 @@ export function lobby(root: HTMLElement) {
   const unshare = (focus = false) => { if (!picture) return; URL.revokeObjectURL(picture.url); picture = null; const e = $('#l-share'); e.hidden = true; html(e, ''); if (focus) ui.querySelector<HTMLElement>('[data-share],[data-poster]')?.focus(); };
   const post = async (p: Pic | null) => {
     if (!p) return; const say = (s: string) => { const e = root.querySelector('#l-sn'); if (e) e.textContent = s; }, text = p.text;
+    if (p.link && phone) { const w = window.open(postUrl(text, p.link), '_blank'); if (w) w.opener = null; say(w ? 'The poster shows under your post by itself.' : 'Your browser stopped the new window. Allow it and press again.'); return; } // the X app drops the words when it gets a picture, so here the link brings the poster
     if (files(p)) { try { await navigator.share({ files: [new File([p.blob], p.file, { type: 'image/png' })], text: `${text} https://fallrush.fun` }); } catch { /* closed by the player */ } return; }
     let copied = false; try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': p.blob })]); copied = true; } catch { /* not allowed here */ }
-    const w = window.open(postUrl(text), '_blank'); if (w) w.opener = null;
-    say(!w ? 'Your browser stopped the new window. Allow it and press again.' : copied ? `Picture copied. Paste it into your post with ${/Mac/.test(ua) ? 'Cmd' : 'Ctrl'} + V.` : 'Save the picture and add it to your post.');
+    const w = window.open(postUrl(text, p.link), '_blank'); if (w) w.opener = null;
+    say(!w ? 'Your browser stopped the new window. Allow it and press again.'  : p.link ? (copied ? `The poster shows under your post. Want the one with your name? Paste it in with ${/Mac/.test(ua) ? 'Cmd' : 'Ctrl'} + V.` : 'The poster shows under your post by itself.') : copied ? `Picture copied. Paste it into your post with ${/Mac/.test(ua) ? 'Cmd' : 'Ctrl'} + V.` : 'Save the picture and add it to your post.');
   };
   const onSubmit = async (e: Event) => {
     e.preventDefault();

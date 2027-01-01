@@ -80,10 +80,10 @@ case "$CMD" in
       rm -rf web/unity.new; cp -a web.lobby/unity web/unity.new; mv web/unity web/unity.old; mv web/unity.new web/unity; rm -rf web/unity.old; cat web.lobby/index.html >web/index.html
       cat nginx-web.conf.lobby >nginx-web.conf; if ! docker exec fallrush-web nginx -t -q; then cat nginx-web.conf.prelobby >nginx-web.conf; echo "nginx test failed, config put back"; exit 1; fi; docker exec fallrush-web nginx -s reload'
     note "web: lobby, game, landing and routes live (backup web.prelobby)"; same web ;;
-  page) # only web/app's page and scripts, after `build`
-    mkdir -p "$STAGE/p"; cp web/app/dist/index.html "$STAGE/p/"; cp -R web/app/dist/assets "$STAGE/p/"; chmod -R a+rX "$STAGE/p"
+  page) # only web/app's page and scripts and the rank pages for X (/rank), after `build`
+    mkdir -p "$STAGE/p"; cp web/app/dist/index.html "$STAGE/p/"; cp -R web/app/dist/assets web/app/dist/rank "$STAGE/p/"; find "$STAGE/p" -name .DS_Store -delete; chmod -R a+rX "$STAGE/p"
     rsync -az --timeout=60 -e "ssh -o IdentitiesOnly=yes -i $SSH_KEY" "$STAGE/p/" "root@$VPS_IP:/opt/fallrush/web.lobby.page/"
-    "${SSH[@]}" 'set -e; cd /opt/fallrush; chown -R root:root web.lobby.page; cmp -s web.lobby.page/index.html web/index.html || cp web/index.html index.prepage.html; for d in web web.lobby; do cp -a web.lobby.page/assets/. $d/assets/; cat web.lobby.page/index.html >$d/index.html; done'
+    "${SSH[@]}" 'set -e; cd /opt/fallrush; chown -R root:root web.lobby.page; cmp -s web.lobby.page/index.html web/index.html || cp web/index.html index.prepage.html; for d in web web.lobby; do cp -a web.lobby.page/assets/. $d/assets/; mkdir -p $d/rank; cp -a web.lobby.page/rank/. $d/rank/; cat web.lobby.page/index.html >$d/index.html; done'
     [ "$(curl -s "https://fallrush.fun/?r=$RANDOM" | md5)" = "$(md5 -q web/app/dist/index.html)" ] && note "page: live page = this build" || { note "page: the live page is NOT this build"; exit 1; }; same page ;;
   page-undo) # the page from before the last `page`; its scripts are still there, they are never deleted
     "${SSH[@]}" 'set -e; cd /opt/fallrush; test -s index.prepage.html; for d in web web.lobby; do cat index.prepage.html >$d/index.html; done'; note "page-undo: the page from before the last update is live again"; same page-undo ;;

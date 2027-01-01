@@ -3,7 +3,7 @@ import type { Box } from './screens';
 
 const SITE = 'https://fallrush.fun', AT = '@FallRushdotfun';
 export const words = (b: Box) => (b.kind === 'character' ? `${b.name} just jumped out of my chest in ${AT}` : b.kind === 'sock' ? `I opened a chest in ${AT} and got one sock.` : `Out of my chest in ${AT}: ${b.name}`);
-export const postUrl = (text: string) => 'https://x.com/intent/post?' + new URLSearchParams({ text, url: SITE });
+export const postUrl = (text: string, url = SITE) => 'https://x.com/intent/post?' + new URLSearchParams({ text, url });
 
 const KIND: Record<string, string> = { character: 'NEW CHARACTER', title: 'NEW TITLE', puff: 'NEW LANDING CLOUD', confetti: 'NEW CONFETTI', sock: 'FROM THE CHEST' };
 /** 1200 × 675, the size X shows without cutting. `shot` is the 3D picture with the prize on the right; without 3D, `flat` is the prize's own picture. */
