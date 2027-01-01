@@ -710,6 +710,9 @@ namespace FallRush.Client
         /// <summary>P7-UX: the bet drawer's height while it is open; the spectate bar rides above it.</summary>
         public static float BottomInset;
 
+        /// <summary>Height the chips take in the top right corner: the feed starts below it.</summary>
+        public static float TopRightInset;
+
         // ------------------------------------------------------------------ gameplay events → banners + sounds
 
         private void OnEvent(RaceEvent e)

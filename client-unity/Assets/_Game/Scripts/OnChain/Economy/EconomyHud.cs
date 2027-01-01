@@ -94,6 +94,14 @@ namespace FallRush.OnChain
             cap.GetComponent<LayoutElement>().ignoreLayout = true;
             cap.anchorMin = cap.anchorMax = cap.pivot = new Vector2(0f, 0.5f);
             cap.anchoredPosition = new Vector2(24f, 1f);
+            if (UiKit.New) // docs/24: on plates in the corner; the feed starts below them (MatchHud.TopRightInset)
+            {
+                Corner(_chipsPill, -20f, new Vector2(176f, 40f));
+                _chips.fontSize = 21;
+                _chips.alignment = TextAlignmentOptions.Center;
+                Corner(_betHint, -64f, new Vector2(112f, 34f));
+            }
+
             _betHint.gameObject.SetActive(false);
             MatchHud.BetClicked = ToggleBet;
             BuildBet();
@@ -114,6 +122,13 @@ namespace FallRush.OnChain
                 Instance = null;
             if (_canvas != null)
                 Destroy(_canvas.gameObject);
+        }
+
+        private static void Corner(RectTransform rt, float y, Vector2 size)
+        {
+            rt.anchoredPosition = new Vector2(-20f, y);
+            rt.sizeDelta = size;
+            UiKit.Plate(rt);
         }
 
         /// <summary>P7-UX2: outlined game type, right-aligned, no background (HUD chips / hints).</summary>
@@ -602,7 +617,10 @@ namespace FallRush.OnChain
             var session = OnChainSession.Instance;
             var on = e != null && session != null && session.isActiveAndEnabled && e.Available && session.Cfg.target != "emu";
             MatchHud.RecordedMatch = on;
-            _chipsPill.gameObject.SetActive(on);
+            // the waiting room's player list stands in the same corner
+            var chips = on && !(UiKit.New && ClientSim.Instance?.Match is { Phase: MatchPhase.LobbyOpen or MatchPhase.Countdown });
+            _chipsPill.gameObject.SetActive(chips);
+            MatchHud.TopRightInset = !chips ? 0f : _betHint.gameObject.activeSelf ? 84f : 48f;
             if (!on)
             {
                 _betOpen = false;
@@ -658,7 +676,7 @@ namespace FallRush.OnChain
             CursorPolicy.ChainOut = inFinal && spectating;
             MatchHud.BetAvailable = anyOpen || betVisible;
             MatchHud.BottomInset = betVisible ? SheetHeight + 8f : 0f;
-            UiMotion.SetVisible(_betHint, anyOpen && !betVisible && !spectating);
+            UiMotion.SetVisible(_betHint, anyOpen && !betVisible && !spectating && chips);
             var dropsVisible = spectating && finalRush && !betVisible;
             if (dropsVisible && !_dropBar.gameObject.activeSelf)
                 UiMotion.SlideIn(_dropBar, new Vector2(200f, 0f));

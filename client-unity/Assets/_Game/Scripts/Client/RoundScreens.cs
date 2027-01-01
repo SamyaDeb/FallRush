@@ -191,6 +191,7 @@ namespace FallRush.Client
 
         public void Tick()
         {
+            _feed.anchoredPosition = new Vector2(-20f, -20f - MatchHud.TopRightInset);
             while (_rows.Count > 0 && Time.unscaledTime > _rows[0].Until)
             {
                 Object.Destroy(_rows[0].Root.gameObject);
