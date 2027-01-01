@@ -1,0 +1,5 @@
+// node glb.mjs <file.glb> [quality] → a plain model file Blender can open (colours per vertex, one mesh per part).
+import { createRequire } from 'node:module'; import { homedir } from 'node:os'; import { dirname, join } from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url'; import { writeFileSync } from 'node:fs';
+const { chromium } = createRequire(join(homedir(), '.claude/skills/cap-director/package.json'))('playwright-core'), here = dirname(fileURLToPath(import.meta.url)), [out, quality = '0.8'] = process.argv.slice(2);
+const b = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true }), p = await b.newPage(); p.on('pageerror', (e) => console.log(e.message));
+await p.goto(pathToFileURL(join(here, 'out/dino.html')) + '#shot=front'); await p.waitForFunction('window.ready===true'); const r = await p.evaluate((k) => window.glb(k), +quality); writeFileSync(out, Buffer.from(r.b64, 'base64')); console.log(out, r.tris, 'triangles'); await b.close();
