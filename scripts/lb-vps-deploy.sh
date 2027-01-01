@@ -7,7 +7,7 @@
 # Keepers and the host's nginx: untouched. Order: count, indexer, gs1–gs3, web.
 # Kept for rollback: web.prelobby, nginx-web.conf.prelobby, docker-compose.prelobby.yml, both images as files (the host deletes
 # unused images every night), missions.prelobby.json (a copy; rollback never restores it: nobody loses what they claimed).
-#   bash scripts/lb-vps-deploy.sh check | build | stage | count | indexer | gs1 | gs2 | gs3 | web | landing-front | rollback-web | rollback
+#   bash scripts/lb-vps-deploy.sh check | build | stage | count | indexer | gs1 | gs2 | gs3 | web | page | game | landing-front | rollback-web | rollback
 #   landing-front = only `/` goes back to the old landing (the lobby stays at /lobby). rollback-web = all web files. rollback = everything.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
@@ -27,7 +27,7 @@ same() { local now; now=$(others); if [ "$BEFORE" = "$now" ]; then note "$1: the
 sums() { (cd "$1" && find . -type f -exec md5 -r {} + | awk '{h=$1; sub(/^[^ ]+ /,""); print h"  "$0}' | LC_ALL=C sort -k2); }
 rsums() { "${SSH[@]}" "cd $1 && find . -type f -exec md5sum {} + | LC_ALL=C sort -k2"; }
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
-CMD="${1:-}"; case "$CMD" in stage|count|indexer|gs1|gs2|gs3|web|landing-front|rollback*) BEFORE=$(others) ;; esac
+CMD="${1:-}"; case "$CMD" in stage|count|indexer|gs1|gs2|gs3|web|page|game|landing-front|rollback*) BEFORE=$(others) ;; esac
 case "$CMD" in
   check) others; note "check: servers with people = $(busy)" ;;
   build) # the game and server builds come from scripts/p7-builds.sh
@@ -75,6 +75,17 @@ case "$CMD" in
       rm -rf web/unity.new; cp -a web.lobby/unity web/unity.new; mv web/unity web/unity.old; mv web/unity.new web/unity; rm -rf web/unity.old; cat web.lobby/index.html >web/index.html
       cat nginx-web.conf.lobby >nginx-web.conf; if ! docker exec fallrush-web nginx -t -q; then cat nginx-web.conf.prelobby >nginx-web.conf; echo "nginx test failed, config put back"; exit 1; fi; docker exec fallrush-web nginx -s reload'
     note "web: lobby, game, landing and routes live (backup web.prelobby)"; same web ;;
+  page) # only web/app's page and scripts, after `build`
+    mkdir -p "$STAGE/p"; cp web/app/dist/index.html "$STAGE/p/"; cp -R web/app/dist/assets "$STAGE/p/"; chmod -R a+rX "$STAGE/p"
+    rsync -az --timeout=60 -e "ssh -o IdentitiesOnly=yes -i $SSH_KEY" "$STAGE/p/" "root@$VPS_IP:/opt/fallrush/web.lobby.page/"
+    "${SSH[@]}" 'set -e; cd /opt/fallrush; chown -R root:root web.lobby.page; for d in web web.lobby; do cp -a web.lobby.page/assets/. $d/assets/; cat web.lobby.page/index.html >$d/index.html; done'
+    [ "$(curl -s "https://fallrush.fun/?r=$RANDOM" | md5)" = "$(md5 -q web/app/dist/index.html)" ] && note "page: live page = this build" || { note "page: the live page is NOT this build"; exit 1; }; same page ;;
+  game) # only the game files (client-unity/Builds/WebGL)
+    mkdir -p "$STAGE/w/unity"; cp -cR client-unity/Builds/WebGL/Build client-unity/Builds/WebGL/StreamingAssets "$STAGE/w/unity/"; python3 tools/p5/build-json.py "$STAGE/w" >/dev/null; find "$STAGE" -name .DS_Store -delete; chmod -R a+rX "$STAGE"
+    rsync -az --delete --partial --inplace --timeout=60 -e "ssh -o IdentitiesOnly=yes -i $SSH_KEY" "$STAGE/w/unity/" "root@$VPS_IP:/opt/fallrush/web.lobby/unity/"
+    cmp <(sums "$STAGE/w/unity") <(rsums /opt/fallrush/web.lobby/unity) || { note "game: uploaded files differ from the build"; exit 1; }
+    "${SSH[@]}" 'set -e; cd /opt/fallrush; chown -R root:root web.lobby/unity; rm -rf web/unity.new; cp -a web.lobby/unity web/unity.new; mv web/unity web/unity.old; mv web/unity.new web/unity; rm -rf web/unity.old'
+    note "game: live version $(curl -s "https://fallrush.fun/unity/Build/build.json?r=$RANDOM" | python3 -c 'import json,sys; print(json.load(sys.stdin)["v"])')"; same game ;;
   landing-front)
     "${SSH[@]}" 'set -e; cd /opt/fallrush; sed "s#location = / { root /srv/web;#location = / { root /srv/web/site;#" nginx-web.conf.lobby >nginx-web.conf; docker exec fallrush-web nginx -t -q && docker exec fallrush-web nginx -s reload'; note "landing-front: / shows the landing again, the lobby is at /lobby"; same landing-front ;;
   rollback-web|rollback)
@@ -82,5 +93,5 @@ case "$CMD" in
     [ "$CMD" = rollback ] && "${SSH[@]}" 'set -e; cd /opt/fallrush; docker image inspect fallrush-gameserver:skins >/dev/null 2>&1 || docker load -i build/gs-skins-image.tar.gz; docker image inspect fallrush-node:first >/dev/null 2>&1 || docker load -i build/node-first-image.tar.gz
       cp docker-compose.prelobby.yml docker-compose.yml; docker compose --profile gs2 --profile gs3 up -d --no-deps fallrush-indexer fallrush-gs1 fallrush-gs2 fallrush-gs3 2>&1 | tail -4'
     note "$CMD: done"; same "$CMD" ;;
-  *) echo "usage: $0 check|build|stage|count|indexer|gs1|gs2|gs3|web|landing-front|rollback-web|rollback"; exit 2 ;;
+  *) echo "usage: $0 check|build|stage|count|indexer|gs1|gs2|gs3|web|page|game|landing-front|rollback-web|rollback"; exit 2 ;;
 esac

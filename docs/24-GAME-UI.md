@@ -1,6 +1,6 @@
 # 24 · New in-game UI, lobby scene and no landing page
 
-**Status:** built on this branch, 2027-01-01, and **not live**. All web screens (§6.1) and the match screens in Unity (§9) run on localhost. The live site is untouched.
+**Status: LIVE since 2027-01-01 14:58 UTC.** The lobby is the front page of fallrush.fun, with all web screens (§6.1), the match screens in Unity (§9), ranks (doc 23) and the poster booth (doc 25). The old landing is at `/about`. How it was released and how to go back: §6.2.
 **Asked by the user:** bring the whole in-game UI and walkthrough to PUBG Mobile's level: START in the left corner, a real match selector, rank icons, a rank page that shows what every result pays, and buttons and cards that look professional and well sized.
 **Update, same day:** the user approved the UI and asked for two more things: a crazy lobby background, and no landing page, so visitors see the lobby at once (§5 and §6).
 **Try it:** [media/ui/index.html](media/ui/index.html) (14 screens, the live 3D lobby in three colours, the emblems and button sizes). Ranks and points come from [doc 23](23-RANKS-AND-LEADERBOARD.md).
@@ -135,7 +135,7 @@ Source: `web/app/src/lobby/scene.ts`, one copy for the real page (§6.1) and the
 
 | Today | New |
 |---|---|
-| `/` is the landing (`web/site`) | `/` is the lobby. `/play` keeps working, with its room, judge and quick-play links |
+| `/` is the landing (`web/site`) | `/` is the lobby, the landing moved to `/about`. A plain `/play` opens the lobby; links with options (`?judge=1`, `?room=`) keep their page |
 | `/play` sets up a guest wallet, gas and chips for every visitor | Only after START. Otherwise every visitor and every crawler uses up devnet SOL and the daily limit per network |
 | `/join` and the waitlist | `/join` goes to `/`. **The saved emails stay where they are** |
 | `waitlist.fallrush.fun` (a copy of the landing on Cloudflare) | Goes to `fallrush.fun` |
@@ -148,9 +148,9 @@ Source: `web/app/src/lobby/scene.ts`, one copy for the real page (§6.1) and the
 
 **If the download fails or the browser has no WebGL 2:** the lobby stays, START says what is wrong, and WATCH LIVE still works.
 
-### 6.1 Built: the lobby as a test page
+### 6.1 The lobby page
 
-`/lobby` in `web/app`, in Violet, Ocean and Sunset (three dots at the top right, remembered). **It only exists when the app is started or built with `LOBBY=1`.** A normal build comes out byte for byte the same as before, so a site deploy cannot bring it live by accident.
+`/` and `/lobby` in `web/app`, in Violet, Ocean and Sunset (three dots at the top right, remembered). **It only exists when the app is started or built with `LOBBY=1`.** **A live build needs `LOBBY=1`:** without it the front page is "Not found". Use `bash scripts/lb-vps-deploy.sh build`.
 
 - **Run it:** `cd web/app && npm install && npm run lobby`, then open `http://localhost:5180/lobby`. START joins a real match on the live servers.
 - **Run it without the live servers:** start the Mac dev server on port 7777, run `node tools/ui/lobby/local.mjs`, then `API=http://127.0.0.1:3112 UNITY=http://127.0.0.1:3112 npm run lobby`.
@@ -162,9 +162,26 @@ Source: `web/app/src/lobby/scene.ts`, one copy for the real page (§6.1) and the
 - **Hand-over:** the hatch opens when the game has heard from its server, so the Rushling falls into the waiting room and not onto Unity's splash picture.
 - **Way back:** LEAVE (press twice) while the cursor is free, or the game's own Back to Menu. Both load a fresh lobby, which gives the game's memory back.
 - **Measured on an 8 GB MacBook Air M2, local server:** START to waiting room 6 to 7 seconds once the files are there, about 3 of them Unity's splash. The browser tab holds about 280 MB with the lobby and the downloaded game, and about 610 to 630 MB when the match opens.
-- **Before it becomes `/`:** make `pages/play.ts` use `lobby/unity.ts` so the download code exists once; the in-game room link still points to `/play?room=`; Tumble, if worn, shows in the match but not in the lobby; measure a real phone; count visits and STARTs.
+- **Still open:** `pages/play.ts` has its own copy of the download code; the in-game room link still points to `/play?room=`; the lobby has not been measured on a real phone; visits and STARTs are not counted.
 
-**Safe switch:** keep the landing files on the server. Going back is one line in `infra/prod/nginx-web.conf` (`location = /`). Before the switch, count visits, START presses and matches begun for a few days, then compare.
+### 6.2 The release, and the way back
+
+`scripts/lb-vps-deploy.sh`, log in [proof/lobby/deploy.log](proof/lobby/deploy.log). Order: ranks counted from 200 archived matches, indexer, game servers 1 to 3 between matches, web. Keepers were not touched.
+
+| To undo | Run |
+|---|---|
+| Only the front page: `/` shows the landing again, the lobby stays at `/lobby` | `bash scripts/lb-vps-deploy.sh landing-front` |
+| All web files and the game | `bash scripts/lb-vps-deploy.sh rollback-web` |
+| Everything, with the servers | `bash scripts/lb-vps-deploy.sh rollback` |
+| Only ranks | `RANKS_ON=0` in the server's `.env`, then start the indexer again |
+
+Small updates: `page` (lobby page and scripts) or `game` (game files), after a build. Live check: `node tools/ui/lobby/live.mjs <folder>` (pages, a real match, a second visit), and `loop` for a whole match with points and the chest.
+
+**Found by testing live, and fixed the same day**
+
+- Leaving a page while it was still loading gave a script error. Each page now has its own element, so a late answer cannot reach the next page.
+- The poster card moved down when the season card arrived. It now appears together with it.
+- In a match on the rollup, the RUSH chips had no panel and the "got through" lines were printed over them. Both are on panels now, one below the other. A local server has no chips, so only the live site showed it.
 
 ## 7. First-time walkthrough
 
@@ -240,11 +257,11 @@ After a prize, **Share on X** makes a picture (1200 × 675) from the 3D scene wi
 ## 10. Steps
 
 1. **Put the live You Claim code in `main`.** It changes `MenuScreen.cs` and `MatchHud.cs`, the same files this work needs, and is live but not committed.
-2. **Web lobby. Built as a test page, see §6.1.** The lobby, match select and finding a match as a web page at a test address, with the game loading behind it, the guest wallet only after START, the hatch hand-over and the phone version. **Ask the user before it replaces `/` on the live site.**
+2. **Web lobby. Built as a test page, see §6.1.** The lobby, match select and finding a match as a web page at a test address, with the game loading behind it, the guest wallet only after START, the hatch hand-over and the phone version. Live as `/` since 2027-01-01, on the user's request.
 3. **Kit. Built.** New `UiKit` in Unity, for everything inside a match.
 4. **Match screens. Built.** Round intro, in-match, result, round table, spectate.
 5. **Walkthrough. Built.** In the web lobby, on the first START.
-6. **Rank screens. Built.** Rank, leaderboard, rank up. They show only where the server has ranks (doc 23); the live server does not yet.
+6. **Rank screens. Built.** Rank, leaderboard, rank up. They show only where the server has ranks (doc 23); the live server has them.
 7. **The rest. Built.** Rushlings, missions, settings, receipt.
 8. **Check.** All screens at 1280 × 720, 1920 × 1080 and a small laptop window, frame rate before and after, then one real match from START to PLAY AGAIN.
 

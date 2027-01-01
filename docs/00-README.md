@@ -17,9 +17,9 @@ Built for **MagicBlock Solana Blitz V10** (Entertainment Finance). Window: Nov 2
 | 17 | [Art Direction](17-ART-DIRECTION.md) | Rushlings, world, palette, shading, feel, UI, audio, originality guardrails |
 | 21 | [Characters and skins](21-CHARACTERS-AND-SKINS.md) | Tumble and his 7 skins are live (2027-01-01); 6 more characters and the other skins are proposed |
 | 22 | [You Claim](22-MISSIONS-AND-CLAIM.md) | Live: missions, the reward chest, how players get Tumble |
-| 23 | [Ranks and leaderboard](23-RANKS-AND-LEADERBOARD.md) | Built on localhost: tiers, points, leaderboard |
-| 24 | [Game UI](24-GAME-UI.md) | Built on localhost: the lobby, match screens, the chest, sharing |
-| 25 | [Poster contest](25-POSTER-CONTEST.md) | Plan: players make a poster in the lobby and post it on X |
+| 23 | [Ranks and leaderboard](23-RANKS-AND-LEADERBOARD.md) | **Live**: tiers, points, leaderboard |
+| 24 | [Game UI](24-GAME-UI.md) | **Live** as the front page: the lobby, match screens, the chest, sharing |
+| 25 | [Poster contest](25-POSTER-CONTEST.md) | Booth **live** in the lobby. The contest itself is a plan, not announced |
 | 08 | [Maps & Obstacle Kit](08-MAP-DESIGN.md) | 4 (+1) maps, deterministic hazard kit, QA |
 | 02 | [PRD](02-PRD.md) | Requirements, priorities, acceptance criteria |
 | 03 | [Architecture](03-TECHNICAL-ARCHITECTURE.md) | System diagram, source of truth, repo layout |

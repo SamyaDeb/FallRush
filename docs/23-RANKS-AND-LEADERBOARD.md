@@ -1,6 +1,6 @@
 # 23 · Ranks and leaderboard
 
-**Status:** built on this branch, 2027-01-01, and **not live**. Points, ranks, seasons and the leaderboard are in `tools/indexer/ranks.ts` (`/api/rank`, `/api/ranks`), the screens in the web lobby (docs/24 §6.1) and the rank bar inside the match (§8).
+**Status: LIVE since 2027-01-01 14:57 UTC** (200 archived matches counted first: 118 entries, 72 players). Pre-season now, Season 1 from 2027-01-11. Points, ranks, seasons and the leaderboard are in `tools/indexer/ranks.ts` (`/api/rank`, `/api/ranks`), the screens in the web lobby (docs/24 §6.1) and the rank bar inside the match (§8).
 **Asked by the user:** a PUBG-style ladder (Bronze, Silver, Gold …) where about 400 points move you up a rank, with a proper leaderboard.
 **Try it:** [rank-model.html](media/rank/rank-model.html) has a points calculator. Its badges and sample screens are replaced by [doc 24](24-GAME-UI.md).
 
