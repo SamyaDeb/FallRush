@@ -1,6 +1,6 @@
 # 25. Poster contest
 
-**State: plan.** Nothing here is built or announced. The share button and the picture maker it needs are built (doc 24 §7.2). Dates and prize money are suggestions until the user picks them.
+**State: the booth is built (2027-01-01), the contest is not announced.** The lobby has *Make a poster*: seven places, six characters (Tumble when he is yours), five poses, your own words, and Share on X with #FallRushPoster. It says nothing about a contest or a prize. Dates and prize money are suggestions until the user picks them. Code: `web/app/src/lobby/booth.ts`, `LobbyScene.hold`; check: `node tools/ui/lobby/check.mjs <dir> booth`.
 
 **The idea in one line:** players make a Fall Rush poster with their own Rushling in the lobby, post it on X, and the best posters hang in the game.
 

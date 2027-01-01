@@ -3,7 +3,7 @@ declare module '@site/three/Rushling' {
   import type { Group } from 'three';
   export class RushlingRig {
     constructor(preset: object, o?: { shadows?: boolean });
-    group: Group; tilt: Group;
+    group: Group; tilt: Group; preset: object; pose: 'auto' | 'celebrate' | string;
     update(dt: number, s: never): void;
     jump(h: number): void;
     hit(seconds?: number): void; cheer(seconds: number, hop?: boolean): void;

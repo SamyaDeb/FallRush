@@ -4,7 +4,6 @@
  * Without WebGL the cards still work as a plain guide.
  */
 import { Component, Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import '../guide.css';
 import { Coach, Crown, MedalPic, Out, Start, StepIcon, Survive, Tick, Welcome, medalFor, type Mood } from '../guide/cards';
 import { Controls, CURSOR_KEY, IS_TOUCH, type Key } from '../guide/controls';
@@ -295,11 +294,11 @@ export default function Guide() {
       </div>
 
       <header className="g-top">
-        <Link to="/" className="g-brand" aria-label="Fall Rush home">
+        <a href="/" className="g-brand" aria-label="Fall Rush home">
           <span className="word">
             FALL <span className="yellow">RUSH</span>
           </span>
-        </Link>
+        </a>
         <nav className="g-rail" aria-label="Guide steps">
           {ACTS.map((a) => (
             <div key={a.id} className={'g-act' + (step.act === a.id ? ' on' : '')}>

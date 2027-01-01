@@ -42,6 +42,7 @@ const P = {
   watch: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6', gear: 'M12 8a4 4 0 100 8 4 4 0 000-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', swap: 'M4 8h14l-4-4M20 16H6l4 4',
   lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', check: 'M4 12l6 6L20 6', users: 'M9 11a4 4 0 100-8 4 4 0 000 8M2 21a7 7 0 0114 0M17 11a3 3 0 100-6M22 20a6 6 0 00-5-6', shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', next: 'M9 5l7 7-7 7',
   sound: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.500 6.500a8 8 0 010 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5', save: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  pic: 'M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15 8.500v.1',
   clock: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3', close: 'M6 6l12 12M18 6L6 18', crown: 'M4 18h16l1-10-5 4-4-7-4 7-5-4z', help: 'M12 3a9 9 0 100 18 9 9 0 000-18M9.5 9.5a2.5 2.5 0 113.5 2.3c-.7.3-1 .8-1 1.7M12 16.8v.2', me: 'M12 12a4 4 0 100-8 4 4 0 000 8M4 21a8 8 0 0116 0',
 };
 export const ic = (n: keyof typeof P, s = 24) => `<svg class="l-ic" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true"><path d="${P[n]}"/></svg>`;
@@ -61,8 +62,8 @@ export const left = (s: Season | undefined) => {
 const toNext = (r: Rank) => (r.toStep == null ? (r.tier === 6 ? 'You hold one of the 10 seats' : 'Top 10 with 2,400 points becomes Unfallen') : r.toTier === r.toStep ? `${r.toStep} points to ${r.nextTier}` : `${r.toStep} points to the next step, ${r.toTier} to ${r.nextTier}`);
 export const safe = (tier: number) => (tier < 2 ? `You never lose points in ${TIERS[tier][0]}.` : `You cannot drop below ${TIERS[Math.min(5, tier)][0]} this season.`);
 
-const top = (t: string, right = '') => `<div class="l-tt"><button class="l-back" data-go="lobby" aria-label="Back to the lobby">${ic('back')}</button><h1 class="l-h2">${t}</h1><span class="l-sp"></span>${right}</div>`;
-const scr = (k: string, pic: string, shade: string, html: string) => `<div class="l-scr l-${k}"><div class="l-bg" style="background-image:url(${pic})"></div><div class="l-shade ${shade}"></div>${html}</div>`;
+export const top = (t: string, right = '') => `<div class="l-tt"><button class="l-back" data-go="lobby" aria-label="Back to the lobby">${ic('back')}</button><h1 class="l-h2">${t}</h1><span class="l-sp"></span>${right}</div>`;
+export const scr = (k: string, pic: string, shade: string, html: string) => `<div class="l-scr l-${k}"><div class="l-bg" style="background-image:url(${pic})"></div><div class="l-shade ${shade}"></div>${html}</div>`;
 const line = (a: string, b: string, c = '') => `<div class="l-line"><span>${a}</span><b class="${c}">${b}</b></div>`;
 const wait = (t: string) => `<div class="l-p l-cut l-empty">${t}</div>`;
 
@@ -145,7 +146,7 @@ export function rushlings(tab: string, sel: number, worn: number, m: Missions | 
   }
   return `<div class="l-scr l-rush"><div class="l-shade l-right-dark"></div>${top('Rushlings')}<div class="l-body"><div class="l-p l-cut l-who"><b class="l-h1">${name}</b><span class="l-s">${text}</span></div>
     <div class="l-pane"><div class="l-kinds">${KINDS.map(([k, t]) => `<button class="l-p" data-kind="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}</div><div class="l-grid">${cards}</div></div></div>
-    <button class="l-b1 l-cut l-wear" ${locked ? 'data-go="missions"' : 'data-wear'} ${now && !locked ? 'disabled' : ''}>${locked ? 'SEE MISSIONS' : now ? 'WORN' : 'WEAR'}</button></div>`;
+    ${tab === 'rushling' && !locked ? `<button class="l-b2 l-mk" data-go="poster">${ic('pic', 20)}Make a poster</button>` : ''}<button class="l-b1 l-cut l-wear" ${locked ? 'data-go="missions"' : 'data-wear'} ${now && !locked ? 'disabled' : ''}>${locked ? 'SEE MISSIONS' : now ? 'WORN' : 'WEAR'}</button></div>`;
 }
 
 // ------------------------------------------------------------------ missions
@@ -199,8 +200,8 @@ export function chest(b: Box, at: number, of: number, hits: number, out: boolean
       : `<div class="l-end"><button class="l-b2" data-skipbox ${hits >= 3 ? 'disabled' : ''}>Skip</button><button class="l-b1 l-cut" data-press="1" ${hits >= 3 ? 'disabled' : ''}>OPEN</button></div>`}</div>`;
 }
 /** The share window: the picture, the words, and what the button does. X has no way to take a picture from a page, so it goes through the clipboard. */
-export const share = (url: string, text: string, files: boolean) => `<div class="l-p l-cut2 l-share" role="dialog" aria-label="Share on X"><div class="l-ph"><b class="l-h2">Share on X</b><button class="l-x" data-unshare aria-label="Close">${ic('close')}</button></div><img src="${url}" alt="The picture for your post"><p class="l-h3">${esc(text)}</p>
-  <span class="l-s" id="l-sn" role="status">${files ? 'Choose X in the next window. The picture goes with it.' : 'We copy the picture and open X. Paste it into your post.'}</span><div class="l-row"><a class="l-b2" href="${url}" download="fall-rush.png">${ic('save', 18)}Save picture</a><span class="l-sp"></span><button class="l-b1 l-cut" data-post>${files ? 'SHARE' : 'OPEN X'}</button></div></div>`;
+export const share = (url: string, text: string, files: boolean, tall = false) => `<div class="l-p l-cut2 l-share ${tall ? 'l-tall' : ''}" role="dialog" aria-label="Share on X"><div class="l-ph"><b class="l-h2">Share on X</b><button class="l-x" data-unshare aria-label="Close">${ic('close')}</button></div><img src="${url}" alt="The picture for your post"><p class="l-h3">${esc(text)}</p>
+  <span class="l-s" id="l-sn" role="status">${files ? 'Choose X in the next window. The picture goes with it.' : 'We copy the picture and open X. Paste it into your post.'}</span><div class="l-row"><a class="l-b2" href="${url}" download="fall-rush${tall ? '-poster' : ''}.png">${ic('save', 18)}Save picture</a><span class="l-sp"></span><button class="l-b1 l-cut" data-post>${files ? 'SHARE' : 'OPEN X'}</button></div></div>`;
 
 // ------------------------------------------------------------------ first time
 const key = (k: string, t: string, w = false) => `<span class="l-key ${w ? 'l-w' : ''}" data-key="${k}">${t}</span>`;

@@ -1,7 +1,8 @@
 // Downloads and starts the Unity build for the lobby. Same files, Range requests and start options as pages/play.ts,
-// which stays as it is while the lobby is a test page; when the lobby replaces it, /play should use this file too.
+// which still serves the links with options (/play?judge=1, ?room=…).
+import { forget, keepOnly, kept } from '../lib/buildcache';
 declare const createUnityInstance: any;
-export interface Build { loader: string; data: string; framework: string; code: string; v: string; practice?: boolean }
+export interface Build { loader: string; data: string; framework: string; code: string; v: string; practice?: boolean; files: Record<string, Blob> }
 
 const PARTS = 5, STALL_MS = 6000, TRIES = 8;
 
@@ -17,7 +18,8 @@ async function ask(url: string, o: RequestInit, stop: AbortSignal): Promise<Resp
 }
 
 /** One file as a blob URL, in parallel ranges; a stalled range resumes from the bytes it already has. */
-async function file(url: string, parallel: boolean, total: (n: number) => void, got: (n: number) => void, stop: AbortSignal): Promise<string> {
+async function file(url: string, parallel: boolean, total: (n: number) => void, got: (n: number) => void, stop: AbortSignal, files: Record<string, Blob>): Promise<string> {
+  const old = url.includes('?v=') ? await kept(url) : null; if (old) { files[url] = old; return URL.createObjectURL(old); } // a returning player has this build already
   const n = Number((await ask(url, { method: 'HEAD' }, stop)).headers.get('content-length') ?? 0);
   if (!n || !parallel) return url;
   total(n);
@@ -41,16 +43,16 @@ async function file(url: string, parallel: boolean, total: (n: number) => void, 
     return out;
   };
   const bufs = await Promise.all(Array.from({ length: PARTS }, (_, i) => range(i)));
-  return URL.createObjectURL(new Blob(bufs as BlobPart[], { type: 'application/octet-stream' }));
+  return URL.createObjectURL((files[url] = new Blob(bufs as BlobPart[], { type: 'application/octet-stream' })));
 }
 
 /** The whole game, downloaded but not started. */
 export async function download(progress: (got: number, total: number) => void, stop: AbortSignal): Promise<Build> {
   const b = await (await ask('/unity/Build/build.json', { cache: 'no-store' }, stop)).json(), v = b.v ? `?v=${b.v}` : '', url = (f: string) => '/unity/Build/' + f + v;
-  let got = 0, total = 0;
-  const one = (f: string) => file(url(f), !!b.parallel, (n) => { total += n; }, (n) => { got += n; progress(got, total); }, stop);
+  const files: Record<string, Blob> = {}; let got = 0, total = 0;
+  const one = (f: string) => file(url(f), !!b.parallel, (n) => { total += n; }, (n) => { got += n; progress(got, total); }, stop, files);
   const [data, code] = await Promise.all([one(b.data), one(b.code)]);
-  return { loader: url(b.loader), framework: url(b.framework), data, code, v: b.v ?? '', practice: !!b.practice };
+  return { loader: url(b.loader), framework: url(b.framework), data, code, v: b.v ?? '', practice: !!b.practice, files };
 }
 
 /** Starts the game on the canvas. Unity reads the page address once here, so it must be set before. */
@@ -63,7 +65,8 @@ export async function start(canvas: HTMLCanvasElement, b: Build, progress: (p: n
   const inst = await createUnityInstance(canvas, {
     dataUrl: b.data, frameworkUrl: b.framework, codeUrl: b.code,
     streamingAssetsUrl: '/unity/StreamingAssets', companyName: 'Fall Rush', productName: 'Fall Rush', productVersion: '0.5',
-  }, progress);
+  }, progress).catch((e: unknown) => { void forget(); throw e; });
+  if (b.v) void keepOnly(b.files); b.files = {};
   for (const u of [b.data, b.code]) if (u.startsWith('blob:')) URL.revokeObjectURL(u); // the game has its own copy now
   return inst;
 }

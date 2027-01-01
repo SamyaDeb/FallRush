@@ -2,7 +2,7 @@
  * `/join` — 1 Pick · 2 Join · 3 Poster · 4 Share, over the 3D turntable.
  */
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { loadJoinScene } from '../lib/preload';
 import { PLAYABLE, kitLine, presetByName } from '../lib/presets';
 import { usePoster } from '../lib/usePoster';
@@ -45,7 +45,6 @@ export default function Join() {
   const { poster, make, fromSaved } = usePoster((s) => setSpot(s));
   const preset = PLAYABLE[sel];
   const heading = useRef<HTMLHeadingElement>(null);
-  const navigate = useNavigate();
 
   useEffect(() => {
     document.title = 'Join the waitlist — Fall Rush';
@@ -121,18 +120,18 @@ export default function Join() {
 
       <div className="ol">
         <header className="top join-top">
-          <Link to="/" className="brand" aria-label="Fall Rush home">
+          <a href="/" className="brand" aria-label="Fall Rush home">
             <span className="word">
               FALL <span className="yellow">RUSH</span>
             </span>
-          </Link>
+          </a>
           <div className="top-right">
           <button
             type="button"
             className="btn back-round"
             aria-label={step === 2 && !spot ? 'Back to picking your Rushling' : 'Back to the course'}
             title={step === 2 && !spot ? 'Back to Pick' : 'Back to the course'}
-            onClick={() => (step === 2 && !spot ? setStep(1) : navigate('/'))}
+            onClick={() => (step === 2 && !spot ? setStep(1) : location.assign('/'))}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2A1250" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M19 12H5" />
@@ -422,9 +421,9 @@ function ShareCard({ spot, name, poster }: { spot: Spot; name: string; poster: R
       <p className="center" style={{ margin: 0, fontSize: 15 }}>
         Every friend who joins from your post moves <strong className="disp">{name}</strong> up 25 spots.
       </p>
-      <Link to="/" className="linkbtn" style={{ alignSelf: 'center', display: 'inline-flex', alignItems: 'center' }}>
+      <a href="/" className="linkbtn" style={{ alignSelf: 'center', display: 'inline-flex', alignItems: 'center' }}>
         Back to the course
-      </Link>
+      </a>
     </section>
   );
 }

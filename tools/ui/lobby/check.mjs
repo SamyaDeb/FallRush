@@ -1,4 +1,4 @@
-// Checks the lobby test page.  node tools/ui/lobby/check.mjs <outDir> [ui|screens|blink|chest|calm|walk|guide|phone|plain|old|drop|practice|match|rank|reload|lost]   (default: the first eleven)
+// Checks the lobby test page.  node tools/ui/lobby/check.mjs <outDir> [ui|screens|blink|chest|calm|walk|guide|phone|plain|old|drop|booth|front|practice|match|rank|reload|lost]   (default: the first thirteen)
 // Needs local.mjs on 3112 and the page on URL (default http://localhost:5181). match, rank, reload and lost also need a game server on 7777;
 // lost stops it with the command in STOP.
 import { createRequire } from 'node:module';
@@ -8,7 +8,7 @@ import { mkdirSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 const { chromium } = createRequire(join(homedir(), '.claude/skills/cap-director/package.json'))('playwright-core');
 const URL_ = process.env.URL ?? 'http://localhost:5181', out = resolve(process.argv[2]), want = process.argv.slice(3); mkdirSync(out, { recursive: true });
-const parts = want.length ? want : ['ui', 'screens', 'blink', 'chest', 'calm', 'walk', 'guide', 'phone', 'plain', 'old', 'drop'], GPU = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'];
+const parts = want.length ? want : ['ui', 'screens', 'blink', 'chest', 'calm', 'walk', 'guide', 'phone', 'plain', 'old', 'drop', 'booth', 'front'], GPU = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'];
 const exe = { executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true };
 let bad = 0; const fail = (m) => { bad++; console.log('FAIL', m); }, is = (ok, m) => { if (!ok) fail(m); };
 const b = await chromium.launch({ ...exe, args: GPU });
@@ -27,7 +27,7 @@ const look = async (p, n) => { await p.evaluate(() => document.fonts.ready); awa
       if (own && !e.closest('#l-panel,.l-rows,.l-small .l-scr') && (r.right > W + 1 || r.bottom > H + 1 || r.left < -1 || r.top < -1)) o.push('off screen: ' + t);
       if (own && e.scrollWidth > e.clientWidth + 2 && e.clientWidth && getComputedStyle(e).display !== 'inline') o.push('text too wide: ' + t);
       if (e.matches('button,a') && r.height / k < 39.5 ) o.push('small button: ' + t); }
-    const box = [...document.querySelectorAll('.l-tl,.l-colours,.l-cards,.l-play,.l-nav,.l-note,.l-point,.l-res1,.l-ring,.l-sum,.l-prog,.l-end,.l-who,.l-pane,.l-wear,.l-cap,.l-mute')].filter(vis).map((e) => [e.className.split(' ')[0], e.getBoundingClientRect()]);
+    const box = [...document.querySelectorAll('.l-tl,.l-colours,.l-cards,.l-play,.l-nav,.l-note,.l-point,.l-res1,.l-ring,.l-sum,.l-prog,.l-end,.l-who,.l-pane,.l-wear,.l-cap,.l-mute,.l-mk')].filter(vis).map((e) => [e.className.split(' ')[0], e.getBoundingClientRect()]);
     for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length; j++) { const [a, x] = box[i], [c, y] = box[j]; if (x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1) o.push(`${a} covers ${c}`); }
     return o; })) fail(n + ': ' + m); };
 let c2;
@@ -77,6 +77,25 @@ const T = {
       return [...bad]; }, sel);
     for (const k of ['rank', 'board', 'rushlings', 'missions', 'rank']) for (const s of ['#l-n-' + k, '.l-back']) { for (const m of await watch(s)) fail(`${k} ${s === '.l-back' ? 'back' : 'open'}: ${m}`); await p.waitForTimeout(150); }
     await p.click('#l-n-rushlings'); await p.waitForTimeout(500); const again = await p.evaluate(async () => { document.querySelector('[data-sel="2"]').click(); let low = 1; for (let i = 0; i < 8; i++) { await new Promise((r) => requestAnimationFrame(r)); low = Math.min(low, +getComputedStyle(document.querySelector('.l-rush')).opacity); } return low; }); is(again === 1, 'a click inside a screen fades the whole screen'); await c.close();
+  },
+  async booth() { // the poster booth: every choice changes the picture, bad words stop it, the shared file is the whole poster
+    const c = await b.newContext({ viewport: { width: 1280, height: 720 } }), p = await open(c); await p.waitForFunction(() => window.__fr.scene); await p.waitForSelector('.l-me .l-bar'); await p.waitForTimeout(1200);
+    const sum = () => p.evaluate(() => { const c = document.querySelector('#l-pv'), d = c.getContext('2d').getImageData(0, 0, 1080, 1350).data; let h = 0; for (let i = 0; i < d.length; i += 997) h = (h * 31 + d[i]) | 0; return h; }), changes = async (what, f) => { const a = await sum(); await f(); await p.waitForTimeout(700); is((await sum()) !== a, `the poster does not change: ${what}`); };
+    await p.click('#l-poster'); await p.waitForTimeout(900); await look(p, 'booth'); is(await p.isDisabled('[data-face="5"]'), 'Tumble is free in the booth');
+    for (const s of ['[data-place="4"]', '[data-face="2"]', '[data-pose="4"]', '[data-line="2"]', '[data-mix]']) await changes(s, () => p.click(s));
+    await changes('typing', () => p.fill('#l-pl', 'My own words')); for (const w of ['sh1t', 'f.u.c.k this', 'kill']) { await p.fill('#l-pl', w); is(await p.isDisabled('[data-poster]'), 'these words pass: ' + w); } for (const w of ['Grape got me', 'Class act', '']) { await p.fill('#l-pl', w); is(!(await p.isDisabled('[data-poster]')), 'these words are stopped: ' + w); }
+    await p.fill('#l-pl', 'WWWWWWWWWWWWWWWWWWWWWWWWWWWW'); is((await p.inputValue('#l-pl')).length === 24, 'the words have no limit'); await p.waitForTimeout(300); await look(p, 'booth-wide'); await p.fill('#l-pl', 'I fell first'); const posts = p.seen.length;
+    await p.click('[data-poster]'); await p.waitForSelector('.l-share'); await look(p, 'booth-share'); const size = await p.evaluate(() => { const i = document.querySelector('.l-share img'); return [i.naturalWidth, i.naturalHeight, document.querySelector('.l-share a').download].join(); }); is(size === '1080,1350,fall-rush-poster.png', 'the shared picture is ' + size);
+    await c.grantPermissions(['clipboard-read', 'clipboard-write']); await c.route('https://x.com/**', (r) => r.fulfill({ status: 200, body: '' })); const [w] = await Promise.all([c.waitForEvent('page'), p.click('[data-post]')]); const u = decodeURIComponent(w.url().replace(/\+/g, ' ')); is(u.includes('#FallRushPoster') && u.includes('fallrush.fun'), 'the post: ' + u); await w.close();
+    is(!p.seen.slice(posts).some((x) => /\/api\//.test(x) && !/rank|missions|features/.test(x)), 'the poster goes to a server'); await p.keyboard.press('Escape'); is(await p.isHidden('#l-share'), 'Escape does not close the share window'); await p.keyboard.press('Escape'); await p.waitForTimeout(500); await look(p, 'booth-after');
+    await p.click('#l-n-rushlings'); await p.waitForTimeout(500); await p.click('[data-sel="3"]'); await p.waitForTimeout(300); await look(p, 'rushlings-poster'); await p.click('.l-mk'); await p.waitForTimeout(600); is((await p.getAttribute('[data-face="3"]', 'aria-pressed')) === 'true', 'the booth does not take the Rushling you looked at'); await c.close();
+  },
+  async front() { // the lobby is the front page; old links find it; pages with options keep theirs
+    const c = await b.newContext({ viewport: { width: 1280, height: 720 } });
+    for (const u of ['/', '/?utm_source=x', '/play', '/play/']) { const p = await open(c, { path: u }); await p.waitForSelector('#l-start').catch(() => fail('no lobby at ' + u)); is(new URL(p.url()).pathname === '/', `${u} ends at ${p.url()}`); is(await p.isHidden('#top'), 'the old header shows at ' + u); await p.close(); }
+    for (const [u, sel] of [['/live', '#top'], ['/arenas', '#top']]) { const p = await open(c, { path: u }); await p.waitForTimeout(500); is(await p.isVisible(sel), 'no header at ' + u); is(!(await p.$('#lb')), 'the lobby shows at ' + u); if (u === '/arenas') { await p.click('#nav a.play'); await p.waitForSelector('#l-start').catch(() => fail('Play in the header does not open the lobby')); await p.goBack(); await p.waitForTimeout(300); is(await p.isVisible('#top'), 'the header stays hidden after going back'); } await p.close(); }
+    { const p = await open(c, { path: '/' }); await p.waitForSelector('#l-start'); await p.click('.l-nav a[href="/live"]'); await p.waitForTimeout(600); is(await p.isVisible('#top'), 'no header after WATCH'); await p.close(); }
+    const p = await open(c, { path: '/play?room=ABCDEF' }); await p.waitForTimeout(400); is(!(await p.$('#lb')) && p.url().includes('room=ABCDEF'), 'a room link lost its page'); await c.close();
   },
   async chest() { // every prize comes out of the chest, only when the server says so, and can be shared
     const c = await b.newContext({ viewport: { width: 1280, height: 720 }, permissions: ['clipboard-read', 'clipboard-write'] }), p = await ready(c, 'r2'), sent = []; p.on('request', (r) => { if (r.url().includes('/api/missions') && r.method() === 'POST') sent.push(JSON.parse(r.postData())); });
@@ -131,7 +150,7 @@ const T = {
   },
   async old() { // the links that exist today still open the same pages
     const c = await b.newContext({ viewport: { width: 1280, height: 720 } });
-    await Promise.all([['/play', '#unity-load'], ['/play?room=ABCD', '#unity-load'], ['/play?quickplay=1', '#unity-load'], ['/live', '#app > *'], ['/season', '#app > *'], ['/me', '#app > *'], ['/arenas', '#app > *']].map(async ([u, s]) => { const p = await open(c, { path: u }); await p.waitForSelector(s).catch(() => fail(u + ' does not open')); is(!(await p.$('.lb')), u + ' opens the lobby'); if (u.includes('quick')) await p.waitForFunction(() => location.search.includes('server=')).catch(() => fail('quickplay finds no server')); }));
+    await Promise.all([['/play?room=ABCD', '#unity-load'], ['/play?quickplay=1', '#unity-load'], ['/live', '#app > *'], ['/season', '#app > *'], ['/me', '#app > *'], ['/arenas', '#app > *']].map(async ([u, s]) => { const p = await open(c, { path: u }); await p.waitForSelector(s).catch(() => fail(u + ' does not open')); is(!(await p.$('.lb')), u + ' opens the lobby'); if (u.includes('quick')) await p.waitForFunction(() => location.search.includes('server=')).catch(() => fail('quickplay finds no server')); }));
     await c.close();
   },
   async practice() { // a practice arena opens without any server

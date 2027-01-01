@@ -11,6 +11,7 @@ import { FACE, loadTumble, TumbleRig } from './tumble';
 
 type Mode = 'idle' | 'warm';
 export type Colour = 'violet' | 'ocean' | 'sunset';
+export type Pose = 'jump' | 'cheer' | 'dizzy' | 'run' | 'fall';
 interface Theme { a: string; b: string; far: string; ring: string; top: string; side: string; rim: string }
 const THEMES: Record<Colour, Theme> = {
   violet: { a: '#7E4DFF', b: '#5522DD', far: '#C7ADFF', ring: '#E6D9FF', top: '#F7F1FF', side: '#3A189C', rim: '#FFD21F' },
@@ -40,7 +41,7 @@ export class LobbyScene {
   rig!: RushlingRig; worn = -1; theme: Colour = 'violet'; mode: Mode = 'idle'; fps = 0;
   private host: HTMLElement | null = null; private raf = 0; private last = 0; private t = 0; private flow = 0; private speed = 1;
   private px = 0; private py = 0; private lx = 0; private ly = 0; private ratio = Math.min(2, devicePixelRatio || 1); private slow = 0; private before = 0; private tried = 0; private aim = 0.5; /* tall windows: see the whole stage, above the buttons */ private sharp = 1;
-  private stage = new THREE.Group(); private doors: THREE.Group[] = []; private open = 0; private wantOpen = 0; private bob = 0; private bobV = 0;
+  private tube = new THREE.Group(); private stage = new THREE.Group(); private doors: THREE.Group[] = []; private open = 0; private wantOpen = 0; private bob = 0; private bobV = 0;
   private y = 0; private vy = 0; private air = false; private landed = false; private idleT = 2.5; private glance = 0; private glanceT = 0;
   private spot: THREE.Mesh; private done: (() => void) | null = null; private doneT = 0;
   private wall: THREE.ShaderMaterial; private rings: THREE.Mesh[] = []; private end: THREE.Mesh; private hemi = new THREE.HemisphereLight('#fff', '#fff', 1.1); private back = new THREE.DirectionalLight('#fff', 2.4);
@@ -66,7 +67,7 @@ export class LobbyScene {
           #include <colorspace_fragment>
         }`,
     });
-    const tube = new THREE.Group(); tube.position.set(0, 1, 3.4); tube.rotation.x = -SLOPE; s.add(tube);
+    const tube = this.tube; tube.position.set(0, 1, 3.4); tube.rotation.x = -SLOPE; s.add(tube);
     tube.add(new THREE.Mesh(new THREE.CylinderGeometry(TUBE, TUBE, LEN, 96, 64, true).rotateX(Math.PI / 2).translate(0, 0, -LEN / 2), this.wall));
     this.end = new THREE.Mesh(new THREE.CircleGeometry(TUBE + 1, 64).translate(0, 0, -LEN + 1), new THREE.MeshBasicMaterial({ fog: false, toneMapped: false })); tube.add(this.end);
 
@@ -138,6 +139,24 @@ export class LobbyScene {
   photo(w: number, h: number, f: number): HTMLCanvasElement {
     const out = document.createElement('canvas'); out.width = w; out.height = h; const side = this.side; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = 32; this.cam.setViewOffset(w, h, w * f, 0, w, h); this.cam.updateProjectionMatrix(); this.cam.translateZ(-1); this.draw(); this.cam.translateZ(1); out.getContext('2d')!.drawImage(this.canvas, 0, 0); this.side = side; this.size(); this.draw(); return out;
   }
+  /** One character holding one pose, as a picture of its own (the poster booth). `bg` is a lobby colour or a picture of the same size. The lobby must be paused; its next mount draws it again. */
+  async hold(w: number, h: number, who: number, pose: Pose, bg: Colour | HTMLCanvasElement): Promise<HTMLCanvasElement> {
+    if (who > 4) await loadTumble(); if (this.freed) throw new Error('no 3D any more');
+    const rig = (who > 4 ? new TumbleRig() : new RushlingRig(PRESETS[who], { shadows: true })) as RushlingRig, was = this.theme, seen = [this.rig, ...this.fall.map((f) => f.rig)].map((x) => [x.group, x.group.visible] as const), all = this.fall.map((f) => [f.rig.group, f.rig.group.position.clone(), f.rig.group.rotation.clone()] as const);
+    const st = this.stage, at = [st.position.y, st.rotation.z], spot = this.spot.material as THREE.MeshBasicMaterial, op = spot.opacity, air = pose === 'jump' || pose === 'fall'; let map: THREE.CanvasTexture | null = null;
+    try {
+      if (typeof bg === 'string') this.paint(bg); else { map = new THREE.CanvasTexture(bg); map.colorSpace = THREE.SRGBColorSpace; this.s.background = map; this.tube.visible = false; }
+      for (const [g] of seen) g.visible = false; st.position.y = st.rotation.z = 0; for (const d of this.doors) d.rotation.z = 0; st.visible = pose !== 'fall'; spot.opacity = pose === 'jump' ? 0.3 : 0.5;
+      const G = rig.group; this.s.add(G); if (pose === 'jump' || pose === 'cheer') rig.cheer(9, false); if (pose === 'cheer' && who < 5) rig.pose = 'celebrate'; if (pose === 'dizzy') rig.hit(1.25);
+      for (let i = 0; i < (pose === 'dizzy' ? 36 : 44); i++) rig.update(1 / 60, { run: pose === 'run' ? 1 : 0, ext: air ? { air: true, vy: pose === 'jump' ? 2 : -4, dive: 0 } : undefined } as never);
+      G.position.set(0, pose === 'jump' ? 0.17 : pose === 'run' ? 0.05 : 0, 0); G.rotation.set(0, -0.16, 0); if (pose === 'run') G.rotation.set(0.1, 0.75, -0.3); if (pose === 'dizzy') { if (who < 5) { G.rotation.set(0.75, 1.3, 0); G.position.set(0.2, 0.1, 0.05); } else { G.rotation.set(0.1, 0.15, 1.3); G.position.set(0.42, 0.34, 0.1); } } // on the back; Tumble on his side, his tail is in the way if (pose === 'fall') { G.rotation.set(0.25, -0.35, 2.55); G.position.set(0.28, 1.02, 0); } // head first
+      // the others fall past, where the words and the stage leave room
+      const spots: [number, number, number, number][] = pose === 'fall' ? [[-0.95, 0.1, -1.4, 0.9], [1.25, -0.05, -2.2, -2.2]] : [[1.05, 1.0, -1.1, -2.4]]; spots.forEach(([x, y, z, turn], i) => { const f = this.fall[(i + (who === this.fallWho(i) ? 1 : 0)) % 3].rig.group; f.position.set(x, y, z); f.rotation.set(0.3, -0.5, turn); f.visible = true; });
+      this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = 32; this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.cam.position.set(0, 1.2, 4.9); this.cam.lookAt(0, 0.93, 0); this.draw();
+      const out = document.createElement('canvas'); out.width = w; out.height = h; out.getContext('2d')!.drawImage(this.canvas, 0, 0); return out;
+    } finally { rig.dispose(); map?.dispose(); this.tube.visible = st.visible = true; [st.position.y, st.rotation.z] = at; spot.opacity = op; for (const [g, v] of seen) g.visible = v; for (const [g, p, r] of all) { g.position.copy(p); g.rotation.copy(r); } this.paint(was); }
+  }
+  private fallWho(i: number) { return (PRESETS as object[]).indexOf(this.fall[i].rig.preset); }
   private stepBox(dt: number) {
     const c = this.chest!, out = this.outT >= 0; this.rig.group.visible = false;
     if (c.update(dt).land) { this.bobV = -0.8; sound('land'); } this.burst!.update(dt);

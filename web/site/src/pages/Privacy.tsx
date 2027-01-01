@@ -11,11 +11,11 @@ export default function Privacy() {
     <div className="page privacy-page">
       <div className="ol" style={{ position: 'relative' }}>
         <header className="top">
-          <Link to="/" className="brand" aria-label="Fall Rush home">
+          <a href="/" className="brand" aria-label="Fall Rush home">
             <span className="word">
               FALL <span className="yellow">RUSH</span>
             </span>
-          </Link>
+          </a>
           <Link to="/join" className="playfree btn">
             Join waitlist
           </Link>
@@ -69,9 +69,9 @@ export default function Privacy() {
             </p>
 
             <p style={{ marginTop: 18 }}>
-              <Link to="/" className="linkbtn" style={{ padding: 0 }}>
+              <a href="/" className="linkbtn" style={{ padding: 0 }}>
                 ← Back to the course
-              </Link>
+              </a>
             </p>
           </article>
         </main>

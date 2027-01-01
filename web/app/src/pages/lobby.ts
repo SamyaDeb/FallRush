@@ -1,4 +1,4 @@
-// The lobby (docs/24 §5–6), a test page: only in builds with LOBBY=1, so a normal build of the site does not contain it.
+// The lobby (docs/24 §5–6), the front page of fallrush.fun (also at /lobby). Only in builds with LOBBY=1.
 // It shows at once, downloads the game behind itself, and START hands over to the real game through the address options
 // Unity already reads (?quickplay, server, room, preset, name). No wallet, gas or chips before START.
 import './lobby.css';
@@ -9,6 +9,7 @@ import { getBoard, getMissions, getRank, guestWallet, load, mission, putOn, save
 import * as S from '../lobby/screens';
 import { card, postUrl, words } from '../lobby/share';
 import { mute, muted } from '../lobby/sound';
+import * as B from '../lobby/booth';
 import pPosterViolet from '../lobby/img/poster-violet.webp';
 import pPosterOcean from '../lobby/img/poster-ocean.webp';
 import pPosterSunset from '../lobby/img/poster-sunset.webp';
@@ -23,8 +24,9 @@ const wait = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 const cleanName = (s: string) => s.replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, 16); // GameSettings.CleanName
 const cleanCode = (s: string | null) => { const c = (s ?? '').trim().toUpperCase(); return /^[A-Z0-9]{4,8}$/.test(c) ? c : null; }; // the server makes 6, the game takes 4 to 8
 
+const HOME = location.pathname.startsWith('/lobby') ? '/lobby' : '/';
 type State = 'idle' | 'queued' | 'opening' | 'playing';
-type Screen = 'lobby' | 'match' | 'rank' | 'board' | 'rushlings' | 'missions' | 'result' | 'chest' | 'guide';
+type Screen = 'lobby' | 'match' | 'rank' | 'board' | 'rushlings' | 'missions' | 'result' | 'chest' | 'guide' | 'poster';
 
 export function lobby(root: HTMLElement) {
   const ua = navigator.userAgent;
@@ -50,7 +52,9 @@ export function lobby(root: HTMLElement) {
   let kind = 'rushling', sel = worn, seeing = 'tumble', line: Line | null = null, up = false;
   // the chest: what waits in line, which one is open, how often it was pressed
   let pictures: HTMLImageElement[] = [];
-  let boxes: S.Box[] = [], boxAt = 0, hits = 0, out = false, flat = false, err = '', boxTurn = 0, claimed: Promise<unknown> = Promise.resolve(), picture: { blob: Blob; url: string; box: S.Box } | null = null;
+  let boxes: S.Box[] = [], boxAt = 0, hits = 0, out = false, flat = false, err = '', boxTurn = 0, claimed: Promise<unknown> = Promise.resolve(), picture: { blob: Blob; url: string; text: string; file: string } | null = null;
+  // the poster booth: what is picked, and the picture under the words
+  let poster: B.Poster = { bg: 0, who: -1, pose: 0, text: B.LINES[0] }, shot: HTMLCanvasElement | null = null, shotOf = '', shotTurn = 0;
 
   const top = document.getElementById('top')!, foot = document.getElementById('foot')!, title = document.title;
   top.style.display = foot.style.display = 'none';
@@ -63,12 +67,13 @@ export function lobby(root: HTMLElement) {
         ${phone ? '' : `<button class="l-do l-p" data-way="create">${ic('users')}<b class="l-h3">Play with friends</b>${ic('next', 18)}</button><button class="l-do l-p" id="l-prac" data-way="practice">${ic('shield')}<b class="l-h3">Practice</b>${ic('next', 18)}</button><button class="l-do l-p" id="l-how" data-go="guide">${ic('help')}<b class="l-h3">How to play</b><span class="l-s l-g" id="l-new">New? Start here</span>${ic('next', 18)}</button>`}</div>
       <div class="l-colours" role="group" aria-label="Lobby colour">${COLOURS.map((c) => `<button data-colour="${c[0]}" aria-label="${c[1]}" title="${c[1]}"><i style="background:${c[2]}"></i></button>`).join('')}<button id="l-gear" data-open="set" aria-label="Settings" title="Settings">${ic('gear')}</button></div>
       <div class="l-cards"><button class="l-card l-cut" id="l-mission" data-go="missions" hidden></button>
-        <button class="l-card l-cut l-season" id="l-season" data-go="board" hidden><span class="l-pic" style="background-image:url(${S.BG.star})"></span><span class="l-row"><b class="l-h3" id="l-sname"></b><span class="l-s l-nw">${ic('clock', 16)}<span id="l-left"></span></span></span></button></div>
+        <button class="l-card l-cut l-season" id="l-season" data-go="board" hidden><span class="l-pic" style="background-image:url(${S.BG.star})"></span><span class="l-row"><b class="l-h3" id="l-sname"></b><span class="l-s l-nw">${ic('clock', 16)}<span id="l-left"></span></span></span></button>
+        <button class="l-card l-cut l-mkc" id="l-poster" data-go="poster">${ic('pic', 34)}<span class="l-col"><b class="l-h3">Make a poster</b><span class="l-s">Your Rushling, your words</span></span></button></div>
       <div class="l-foot"></div>
       <div class="l-play">
         ${phone ? '' : `<button class="l-mode l-card l-cut" id="l-mode" data-go="match"><span class="l-pic" id="l-mpic"><b class="l-h3" id="l-mt"></b></span><span class="l-row"><span class="l-s" id="l-ms"></span>${ic('swap', 20)}</span></button>`}
-        ${phone ? `<a class="l-b1 l-cut l-start" href="/live" data-link id="l-watch">WATCH LIVE</a><button class="l-b2" id="l-copy">Copy link for my computer</button>`
-    : `<button class="l-b1 l-cut l-start" id="l-start"><span id="l-st">START</span><i class="l-load" id="l-load"></i></button>`}
+        ${phone ? `<a class="l-b1 l-cut l-start" href="/live" data-link id="l-watch">WATCH LIVE</a><button class="l-b2" id="l-copy">Copy link for my computer</button><button class="l-b2" data-go="poster">Make a poster</button>`
+    : `<button class="l-b1 l-cut l-start" id="l-start"><span id="l-st">START</span><i class="l-load" id="l-load"></i></button><button class="l-b2 l-sm" data-go="poster">Make a poster</button>`}
       </div>
       <nav class="l-nav" aria-label="Lobby">${nav('rank', 'rank', 'RANK')}${nav('board', 'board', 'LEADERBOARD')}${nav('rushlings', 'suit', 'RUSHLINGS')}${nav('missions', 'mission', 'MISSIONS')}<a href="/live" data-link>${ic('watch')}WATCH</a></nav>
       <div class="l-panel l-p" id="l-panel" role="dialog" aria-label="Settings" hidden></div><div id="l-pt"></div></div>
@@ -116,7 +121,8 @@ export function lobby(root: HTMLElement) {
     const at = (document.activeElement as HTMLElement | null)?.closest('#l-screen') ? [...(document.activeElement as HTMLElement).attributes].find((a) => a.name.startsWith('data-')) : null, y = el.querySelector('.l-rows')?.scrollTop ?? 0;
     const img = RUSHLINGS[look()][2];
     html(el, screen === 'match' ? S.match(mode, ranks() ? rank : null, practice) : screen === 'rank' ? S.rank(rank!) : screen === 'board' ? S.board(boards[tab], tab, { name, img }) : screen === 'rushlings' ? S.rushlings(kind, sel, look(), mis)
-      : screen === 'missions' ? S.missions(mis, S.NEW, seeing) : screen === 'guide' ? S.guide(ranks() ? rank : null, /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'https://fallrush.fun/guide' : '/guide') : screen === 'result' ? S.result(rank!, line!, mis, waiting().length + Number(up)) : S.chest(boxes[boxAt], boxAt, boxes.length, hits, out, flat, muted(), err));
+      : screen === 'missions' ? S.missions(mis, S.NEW, seeing) : screen === 'guide' ? S.guide(ranks() ? rank : null, /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'https://fallrush.fun/guide' : '/guide') : screen === 'poster' ? B.booth(poster, hasTumble(), !scene, B.rude(poster.text)) : screen === 'result' ? S.result(rank!, line!, mis, waiting().length + Number(up)) : S.chest(boxes[boxAt], boxAt, boxes.length, hits, out, flat, muted(), err));
+    if (screen === 'poster') { const i = $<HTMLInputElement>('#l-pl'); if (i.value !== poster.text) i.value = poster.text; void drawPoster(); }
     el.hidden = false; const rows = el.querySelector('.l-rows'); if (rows) rows.scrollTop = y;
     if (at) el.querySelector<HTMLElement>(`[${at.name}="${CSS.escape(at.value)}"]`)?.focus();
   };
@@ -129,6 +135,7 @@ export function lobby(root: HTMLElement) {
     // the 3D scene runs only where it is seen
     if (scene) { const on = k === 'lobby' || k === 'rushlings' || k === 'chest'; if (from === 'chest') scene.unbox(); if (on) { const live = from === 'lobby' || from === 'rushlings'; scene[live && k !== 'chest' ? 'glide' : 'shift'](k === 'rushlings' && !lb.classList.contains('l-small') ? 0.2 : 0); if (from !== 'lobby' && from !== 'rushlings' && !(from === 'chest' && !flat)) scene.mount(gl, 'idle'); scene.wear(look(), RUSHLINGS[look()][2]); } else scene.pause(); }
     if (k === 'chest') { boxAt = 0; newBox(); }
+    if (k === 'poster') { if (from === 'rushlings' && kind === 'rushling' && (sel < TUMBLE || hasTumble())) poster.who = sel; else if (poster.who < 0) poster.who = look(); }
     paint(true); draw();
     if (k === 'lobby') { if (from !== 'lobby') ui.querySelector<HTMLElement>(`#l-n-${from}`)?.focus({ preventScroll: true }); hint(); }
     else if (k === 'chest') ui.querySelector<HTMLElement>('[data-press="1"]')?.focus({ preventScroll: true });
@@ -232,10 +239,10 @@ export function lobby(root: HTMLElement) {
       if (sv.room) q.set('room', sv.room);
       if (name) q.set('name', name);
       try { const eq = JSON.parse(load('fallrush.equip') ?? 'null'), w = wallet(); if (eq?.asset && eq.wallet && (!w || w.burner === eq.wallet)) { q.set('shell', eq.asset); q.set('wallet', eq.wallet); } } catch { /* none */ }
-      history.replaceState({}, '', '/lobby?' + q);
+      history.replaceState({}, '', HOME + '?' + q);
       if (!alone && mode.kind === 'quick' && ranks()) save(KEY.played, JSON.stringify({ t: Date.now(), m: rank!.log[0]?.m ?? '' }));
       note(mode.kind === 'create' ? `Your room is ${sv.room}` : 'Opening your match');
-      if (mode.kind === 'create') { const b = $('#l-link'); b.hidden = false; b.onclick = () => { void navigator.clipboard?.writeText(`${location.origin}/lobby?room=${sv.room}`).then(() => { b.textContent = 'Copied'; }); }; }
+      if (mode.kind === 'create') { const b = $('#l-link'); b.hidden = false; b.onclick = () => { void navigator.clipboard?.writeText(`${location.origin}${HOME}?room=${sv.room}`).then(() => { b.textContent = 'Copied'; }); }; }
       const inRoom = alone ? practiceOn() : joined(sv.url);
       const unity = await start($<HTMLCanvasElement>('#unity-canvas'), files, () => {});
       mark('unity'); (window as any).__fr.unity = unity;
@@ -246,7 +253,7 @@ export function lobby(root: HTMLElement) {
       handOver(); mark('playing');
     } catch (e) {
       if (left()) return;
-      history.replaceState({}, '', '/lobby');
+      history.replaceState({}, '', HOME);
       back2idle('Could not start: ' + String((e as Error)?.message ?? e));
     }
   };
@@ -259,7 +266,7 @@ export function lobby(root: HTMLElement) {
   // A fresh page is the only way to give all of the game's memory back.
   const toLobby = () => {
     if (leaving) return; leaving = true; observer?.disconnect(); lb.classList.add('l-leaving');
-    setTimeout(() => location.replace('/lobby'), 400);
+    setTimeout(() => location.replace(HOME), 400);
   };
   const handOver = () => {
     state = 'playing'; draw(); note('');
@@ -308,7 +315,7 @@ export function lobby(root: HTMLElement) {
     const d = t.dataset;
     if (t.id === 'l-start' || t.id === 'l-go' || t.id === 'l-again') { if (t.id === 'l-again') { mode = { kind: 'quick' }; draw(); } void go(); }
     else if (t.id === 'l-cancel') { if (state !== 'queued') return; turn++; back2idle(''); }
-    else if (t.id === 'l-copy') { const u = location.origin + '/lobby'; (navigator.clipboard?.writeText(u) ?? Promise.reject()).then(() => note('Link copied. Open it on a computer.'), () => note('Open this on a computer: ' + u)); }
+    else if (t.id === 'l-copy') { const u = location.origin + HOME; (navigator.clipboard?.writeText(u) ?? Promise.reject()).then(() => note('Link copied. Open it on a computer.'), () => note('Open this on a computer: ' + u)); }
     else if (d.colour) { colour = d.colour as Colour; save(KEY.colour, colour); scene?.paint(colour); draw(); }
     else if (d.chest) { const all = waiting(), first = all.filter((x) => x.id === d.chest); openBoxes([...(up && ranks() ? [S.rankBox(rank!)] : []), ...first, ...all.filter((x) => !first.includes(x))]); }
     else if (d.press) press(Number(d.press));
@@ -317,6 +324,12 @@ export function lobby(root: HTMLElement) {
     else if ('puton' in d) { const x = boxes[boxAt]; if (demo) { /* only a look */ } else if (x.kind === 'character') { worn = TUMBLE; save(KEY.worn, String(TUMBLE)); } else putOn(x.kind, x.item); next(); }
     else if ('mute' in d) { mute(!muted()); paint(); }
     else if ('share' in d) void makeShare(t);
+    else if (d.place) repose({ bg: +d.place });
+    else if (d.face) repose({ who: +d.face });
+    else if (d.pose) repose({ pose: +d.pose });
+    else if (d.line) repose({ text: B.LINES[+d.line] });
+    else if ('mix' in d) repose(B.shuffle(poster, hasTumble()));
+    else if ('poster' in d) void sharePoster(t as HTMLButtonElement);
     else if ('unshare' in d) unshare(true);
     else if ('post' in d) void post();
     else if (d.open) settings(!panel);
@@ -359,19 +372,42 @@ export function lobby(root: HTMLElement) {
   };
   const next = () => { if (boxAt + 1 < boxes.length) { boxAt++; newBox(); paint(); ui.querySelector<HTMLElement>('[data-press="1"]')?.focus({ preventScroll: true }); } else open(boxes[boxAt].kind === 'rank' ? 'rank' : 'lobby'); };
 
+  // ---- the poster booth: the 3D picture is taken again only when place, character or pose change; the words are drawn on top of it
+  const drawPoster = async () => {
+    const mine = ++shotTurn, of = [poster.bg, poster.who, poster.pose, !!scene].join();
+    try {
+      if (of !== shotOf || !shot) { const s = await B.shoot(poster, scene, POSTER); if (gone || mine !== shotTurn || screen !== 'poster') return; shot = s; shotOf = of; }
+      const c = root.querySelector<HTMLCanvasElement>('#l-pv'); if (c) await B.compose(c, shot, B.rude(poster.text) ? '' : poster.text, B.rude(name) ? '' : name);
+    } catch (e) { console.warn('[lobby] poster:', e); }
+  };
+  const repose = (p: Partial<B.Poster>) => { poster = { ...poster, ...p }; paint(); };
+  const onType = (e: Event) => {
+    const i = e.target as HTMLInputElement; if (i.id !== 'l-pl') return; poster.text = B.clean(i.value); if (i.value !== poster.text && !(e as InputEvent).isComposing) i.value = poster.text; const bad = B.rude(poster.text);
+    $('#l-pe').textContent = bad ? 'Pick other words for your poster.' : ''; $<HTMLButtonElement>('[data-poster]').disabled = bad; for (const b of root.querySelectorAll<HTMLElement>('[data-line]')) b.setAttribute('aria-pressed', String(B.LINES[+b.dataset.line!] === poster.text)); void drawPoster();
+  };
+  root.addEventListener('input', onType);
+  const sharePoster = async (b: HTMLButtonElement) => {
+    b.disabled = true;
+    try {
+      await drawPoster(); const blob = await new Promise<Blob | null>((ok) => $<HTMLCanvasElement>('#l-pv').toBlob(ok, 'image/png')); if (gone || screen !== 'poster') return; if (!blob) throw new Error('no picture');
+      showShare(blob, B.words, 'fall-rush-poster.png');
+    } catch (e) { console.warn('[lobby] poster:', e); if (b.isConnected) b.textContent = 'TRY AGAIN'; } finally { b.disabled = false; }
+  };
+
   // ---- share on X: the page makes the picture, the player posts it
-  const files = () => phone && !!picture && !!navigator.canShare?.({ files: [new File([picture.blob], 'fall-rush.png', { type: 'image/png' })] });
+  const files = () => phone && !!picture && !!navigator.canShare?.({ files: [new File([picture.blob], picture.file, { type: 'image/png' })] });
+  const showShare = (blob: Blob, text: string, file: string) => { unshare(); picture = { blob, url: URL.createObjectURL(blob), text, file }; const e = $('#l-share'); html(e, S.share(picture.url, text, files(), file.includes('poster'))); e.hidden = false; e.querySelector<HTMLElement>('[data-post]')?.focus(); };
   const makeShare = async (b: HTMLButtonElement | HTMLElement) => {
     const x = boxes[boxAt], mine = boxTurn; (b as HTMLButtonElement).disabled = true;
     try {
       const shot = scene && !flat ? scene.photo(1200, 675, x.kind === 'character' ? -0.16 : -0.2) : null, blob = await card(x, name, shot, x.kind === 'rank' ? S.TIERS[x.tier!][2] : x.kind === 'character' ? RUSHLINGS[TUMBLE][2] : S.CHEST); if (gone || mine !== boxTurn) return;
-      unshare(); picture = { blob, url: URL.createObjectURL(blob), box: x }; const e = $('#l-share'); html(e, S.share(picture.url, words(x), files())); e.hidden = false; e.querySelector<HTMLElement>('[data-post]')?.focus();
+      showShare(blob, words(x), 'fall-rush.png');
     } catch (e) { console.warn('[lobby] share:', e); if (b.isConnected) b.textContent = 'Not made. Try again'; } finally { (b as HTMLButtonElement).disabled = false; }
   };
-  const unshare = (focus = false) => { if (!picture) return; URL.revokeObjectURL(picture.url); picture = null; const e = $('#l-share'); e.hidden = true; html(e, ''); if (focus) ui.querySelector<HTMLElement>('[data-share]')?.focus(); };
+  const unshare = (focus = false) => { if (!picture) return; URL.revokeObjectURL(picture.url); picture = null; const e = $('#l-share'); e.hidden = true; html(e, ''); if (focus) ui.querySelector<HTMLElement>('[data-share],[data-poster]')?.focus(); };
   const post = async () => {
-    const p = picture; if (!p) return; const say = (s: string) => { const e = root.querySelector('#l-sn'); if (e) e.textContent = s; }, text = words(p.box);
-    if (files()) { try { await navigator.share({ files: [new File([p.blob], 'fall-rush.png', { type: 'image/png' })], text: `${text} https://fallrush.fun` }); } catch { /* closed by the player */ } return; }
+    const p = picture; if (!p) return; const say = (s: string) => { const e = root.querySelector('#l-sn'); if (e) e.textContent = s; }, text = p.text;
+    if (files()) { try { await navigator.share({ files: [new File([p.blob], p.file, { type: 'image/png' })], text: `${text} https://fallrush.fun` }); } catch { /* closed by the player */ } return; }
     let copied = false; try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': p.blob })]); copied = true; } catch { /* not allowed here */ }
     const w = window.open(postUrl(text), '_blank'); if (w) w.opener = null;
     say(!w ? 'Your browser stopped the new window. Allow it and press again.' : copied ? `Picture copied. Paste it into your post with ${/Mac/.test(ua) ? 'Cmd' : 'Ctrl'} + V.` : 'Save the picture and add it to your post.');
@@ -398,14 +434,14 @@ export function lobby(root: HTMLElement) {
     if (gone || state === 'playing') return;
     scene = new LobbyScene(); (window as any).__fr.scene = scene;
     scene.paint(colour); scene.wear(look(), RUSHLINGS[look()][2]); scene.shift(screen === 'rushlings' ? 0.2 : 0);
-    if (!walking && (screen === 'lobby' || screen === 'rushlings')) scene.mount(gl, state === 'idle' ? 'idle' : 'warm'); mark('scene');
+    if (!walking && (screen === 'lobby' || screen === 'rushlings')) scene.mount(gl, state === 'idle' ? 'idle' : 'warm'); mark('scene'); if (screen === 'poster') paint();
     // the other screens' pictures, ready before they are needed
     setTimeout(() => { if (!gone) pictures = [...Object.values(S.BG), ...S.TIERS.map((t) => t[2])].map((u) => { const i = new Image(); i.src = u; void i.decode().catch(() => {}); return i; }); }, 600);
   }).catch((e) => console.warn('[lobby] no 3D here, the picture stays:', e)).finally(() => { gl.classList.remove('l-wait'); if (demo && !gone) openBoxes([S.boxOf({ id: 'tumble', item: 'char.tumble', kind: 'character', name: 'Tumble' }), ...samples()]); if (!(navigator as any).connection?.saveData) fetchGame(); if (back && !phone) void go(); });
 
   return () => {
     gone = true; turn++; stop.abort(); observer?.disconnect(); unlisten(); walking?.free(); walking = null; scene?.free(); scene = null;
-    root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit);
+    root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit); root.removeEventListener('input', onType);
     removeEventListener('keydown', onKey); removeEventListener('resize', size); removeEventListener('fallrush', onGame);
     top.style.display = foot.style.display = ''; document.title = title;
     if (state === 'opening' || state === 'playing') location.reload(); // the game cannot be stopped any other way

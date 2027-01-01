@@ -14,6 +14,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/about" element={<Home />} />{/* fallrush.fun/ is the lobby (web/app); this page moved here */}
       <Route path="/join" element={<Join />} />
       <Route path="/guide" element={<Suspense fallback={<div className="guide" />}><Guide /></Suspense>} />
       <Route path="/privacy" element={<Privacy />} />
