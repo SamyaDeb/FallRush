@@ -7,7 +7,7 @@ const SITE = resolve(process.env.SITE), out = resolve(process.argv[2]), what = p
 const req = createRequire(join(SITE, 'package.json')), esbuild = createRequire(req.resolve('vite'))('esbuild');
 const { chromium } = createRequire(join(homedir(), '.claude/skills/cap-director/package.json'))('playwright-core');
 mkdirSync(out, { recursive: true });
-const b = await esbuild.build({ entryPoints: [join(here, 'main.ts')], bundle: true, write: false, format: 'iife', jsx: 'automatic', nodePaths: [join(SITE, 'node_modules')], alias: { '@site': join(SITE, 'src') }, define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' }, logLevel: 'error' });
+const b = await esbuild.build({ entryPoints: [join(here, 'main.ts')], bundle: true, write: false, format: 'iife', jsx: 'automatic', nodePaths: [join(SITE, 'node_modules')], alias: { '@site': join(SITE, 'src'), three: join(SITE, 'node_modules/three') }, define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}' }, logLevel: 'error' });
 const br = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--force-color-profile=srgb'] });
 const p = await br.newPage(); p.on('pageerror', (e) => { console.log('pageerror', e.message); process.exitCode = 1; });
 await p.setContent('<canvas></canvas>'); await p.addScriptTag({ content: b.outputFiles[0].text }); await p.waitForFunction('window.ready===true', null, { timeout: 20000 });

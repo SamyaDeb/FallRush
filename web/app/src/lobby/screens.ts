@@ -21,6 +21,7 @@ import rMinty from './img/r-minty.webp';
 import rGrape from './img/r-grape.webp';
 import rTumble from './img/r-tumble.webp';
 import CHEST from './img/chest.webp';
+import { COATS } from './coats';
 export { CHEST };
 
 export const BG = { cap: bCap, gate: bGate, goo: bGoo, star: bStar, low: bLow, lid: bLid };
@@ -168,40 +169,54 @@ export const NEW: Mission[] = ([['tumble', 'tumble', 'First match: get Tumble', 
 // ------------------------------------------------------------------ after a match
 const RES: Record<string, [string, string, string]> = { crown: ['1st', 'You won the Crown', 'Last one standing in Lid Flip Final.'], second: ['2nd', 'You made it to the Final', 'One more and it was yours.'], third: ['3rd', 'You made it to the Final', 'Out in Lid Flip Final.'], r3: ['Top 5', 'You made it to round 3', 'Out in Star Fountain.'], r2: ['Top 8', 'You made it to round 2', 'Out in Goo Tower.'], r1: ['Round 1', 'Out in round 1', 'Out in Capsule Run.'], left: ['Left', 'You left this match', 'No points without playing. Move to count.'] };
 const C = 2 * Math.PI * 176;
-export function result(r: Rank, l: Line, m: Missions | null, waiting: number): string {
+const ROMAN = ['IV', 'III', 'II', 'I'];
+/** The rank at a number of points, in words (the same steps as tools/indexer/ranks.ts). Unfallen is given, not counted. */
+const at = (pts: number) => (pts >= 2000 ? 'Ace' : `${TIERS[Math.floor(pts / 400)][0]} ${ROMAN[Math.floor((pts % 400) / 100)]}`);
+/** up: a new rank waits to be shown, so this still shows the old one, its bar full. back: everything has been counted already. */
+export function result(r: Rank, l: Line, m: Missions | null, waiting: number, up: boolean, back: boolean): string {
   const d = l.to - l.from, [a, b, c] = RES[l.out], list = (m?.missions ?? []).filter((x) => x.have > 0 && x.state !== 'claimed').slice(0, 3);
   return scr('result', BG[(['cap', 'goo', 'star', 'lid'] as const)[l.map]], 'l-deep', `
     <div class="l-res1"><b class="l-big1">${a}</b><div class="l-col"><b class="l-h2">${b}</b><span class="l-s">${c} ${l.humans > 1 ? `${l.humans} real players.` : ''}</span></div></div>
-    <div class="l-ring"><svg viewBox="0 0 380 380" aria-hidden="true"><circle cx="190" cy="190" r="176"/><circle class="l-arc" cx="190" cy="190" r="176" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - fill({ ...r, pts: l.from, toStep: l.from >= 2000 ? null : 1 }))}" data-to="${C * (1 - fill(r))}"/></svg>${em(r.tier, 250, 'l-pop')}<b class="l-h1">${full(r)}</b><div class="l-row"><b class="l-h2" id="l-count" data-from="${l.from}" data-to="${l.to}">${num(l.from)}</b><b class="l-h2 ${tone(d)}">${d ? sign(d) : '+0'}</b></div><span class="l-s">${toNext(r)}</span></div>
+    <div class="l-ring"><svg viewBox="0 0 380 380" aria-hidden="true"><circle cx="190" cy="190" r="176"/><circle class="l-arc" cx="190" cy="190" r="176" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - (back ? fill(r) : fill({ ...r, pts: l.from, toStep: l.from >= 2000 ? null : 1 })))}" data-to="${up ? 0 : C * (1 - fill(r))}"/></svg>${em(up ? Math.min(5, Math.floor(l.from / 400)) : r.tier, 250, 'l-pop')}<b class="l-h1">${up ? at(l.from) : full(r)}</b><div class="l-row"><b class="l-h2" id="l-count" data-from="${back ? l.to : l.from}" data-to="${l.to}">${num(back ? l.to : l.from)}</b><b class="l-h2 ${tone(d)}">${d ? sign(d) : '+0'}</b></div><span class="l-s">${up ? 'You ranked up' : toNext(r)}</span></div>
     <div class="l-p l-cut l-list l-up l-sum"><b class="l-h3">Rank points</b>${l.parts.map(([t, n]) => line(t, sign(n) || '0', tone(n))).join('')}${line('Total', d ? sign(d) : '0', `l-tot ${tone(d)}`)}</div>
     <div class="l-p l-cut l-list l-up l-prog"><b class="l-h3">Missions</b>${list.length ? list.map((x) => `<div class="l-mini"><span>${x.title}</span><div class="l-row">${bar(x.have / x.goal, 'l-mint')}<b>${Math.min(x.have, x.goal)} / ${x.goal}</b></div></div>`).join('') : '<span class="l-s l-tip">Survive a round to move your missions.</span>'}</div>
-    <div class="l-end"><button class="l-b2" data-go="lobby">Lobby</button><span class="l-sp"></span><a class="l-b2" href="/receipt/${l.m}" data-link>Match record</a>${waiting ? '<button class="l-b2" id="l-again">Play again</button><button class="l-b1 l-cut" data-chest="all">OPEN CHEST</button>' : '<button class="l-b1 l-cut" id="l-again">PLAY AGAIN</button>'}</div>`);
+    <div class="l-end"><button class="l-b2" data-go="lobby">Lobby</button><span class="l-sp"></span><a class="l-b2" href="/receipt/${l.m}" data-link>Match record</a>${up ? '<button class="l-b1 l-cut" data-rankup>NEW RANK</button>' : waiting ? '<button class="l-b2" id="l-again">Play again</button><button class="l-b1 l-cut" data-chest="all">OPEN CHEST</button>' : '<button class="l-b1 l-cut" id="l-again">PLAY AGAIN</button>'}</div>`);
 }
 
 // ------------------------------------------------------------------ the chest: every special thing comes out of it
-export type Box = { id: string; item: string; kind: string; name: string; text: string; tier?: number };
-const KIND: Record<string, string> = { character: 'New character', title: 'New title', puff: 'New landing cloud', confetti: 'New confetti', sock: 'You got', rank: 'New rank' };
+export type Box = { id: string; item: string; kind: string; name: string; text: string };
+const KIND: Record<string, string> = { character: 'New character', title: 'New title', puff: 'New landing cloud', confetti: 'New confetti', sock: 'You got' };
 const ABOUT: Record<string, string> = { title: 'It stands next to your name.', puff: 'The cloud you make when you land.', confetti: 'Your confetti when you win.', sock: 'You already have every surprise. The other sock is still missing.' };
 export const tumbleText = RUSHLINGS[TUMBLE][1];
 /** A prize as the chest shows it. */
 export const boxOf = (p: { id: string; item: string; kind: string; name: string }): Box => ({ ...p, text: p.kind === 'character' ? tumbleText : ABOUT[p.kind] ?? '' });
-export const rankBox = (r: Rank): Box => ({ id: 'rank', item: 'rank', kind: 'rank', name: full(r), text: safe(r.tier), tier: r.tier });
 const X = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
-const flatPic = (b: Box) => (b.kind === 'rank' ? em(b.tier!, 300) : b.kind === 'character' ? `<img class="l-hero2" src="${rTumble}" alt="">` : b.kind === 'sock' ? '<b class="l-q">🧦</b>' : item(LOOKS.find((l) => l.id === b.item) ?? LOOKS[0]));
+const flatPic = (b: Box) => (b.kind === 'character' ? `<img class="l-hero2" src="${rTumble}" alt="">` : b.kind === 'sock' ? '<b class="l-q">🧦</b>' : item(LOOKS.find((l) => l.id === b.item) ?? LOOKS[0]));
+export const muteKey = (quiet: boolean) => `<button class="l-x l-mute" data-mute aria-label="${quiet ? 'Sound on' : 'Sound off'}" title="${quiet ? 'Sound on' : 'Sound off'}">${ic(quiet ? 'mute' : 'sound', 22)}</button>`;
 /** at: which chest of how many. hits: presses so far. out: the prize is out. flat: no 3D on this computer. */
 export function chest(b: Box, at: number, of: number, hits: number, out: boolean, flat: boolean, quiet: boolean, err: string): string {
   const more = at + 1 < of, wearable = b.kind in { character: 1, title: 1, puff: 1, confetti: 1 };
   return `<div class="l-scr l-chest ${out ? 'l-out' : ''} ${b.kind === 'character' ? 'l-char' : ''}"><div class="l-shade l-vig"></div>${flat ? `<div class="l-flat ${out ? 'l-pop' : ''}">${out ? flatPic(b) : `<img class="l-hero2" src="${CHEST}" alt="">`}</div>` : ''}
     ${out ? '' : '<button class="l-hit" data-press="2" tabindex="-1" aria-hidden="true"></button>'}
     <div class="l-cap" role="status">${out ? `<span class="l-h3 l-kind">${KIND[b.kind] ?? 'New'}</span><b class="l-big1 l-slam">${esc(b.name)}</b><b class="l-h3 l-late">${b.text}</b>`
-      : `<span class="l-h3 l-kind">${b.kind === 'rank' ? 'You ranked up' : of > 1 ? `Chest ${at + 1} of ${of}` : 'Your chest'}</span><b class="l-h1">${err ? esc(err) : ['Open it', 'Again', 'One more', 'Here it comes'][Math.min(3, hits)]}</b><div class="l-dots" aria-hidden="true">${[0, 1, 2].map((k) => `<i class="${k < hits ? 'l-full' : ''}"></i>`).join('')}</div>`}</div>
-    <button class="l-x l-mute" data-mute aria-label="${quiet ? 'Sound on' : 'Sound off'}" title="${quiet ? 'Sound on' : 'Sound off'}">${ic(quiet ? 'mute' : 'sound', 22)}</button>
+      : `<span class="l-h3 l-kind">${of > 1 ? `Chest ${at + 1} of ${of}` : 'Your chest'}</span><b class="l-h1">${err ? esc(err) : ['Open it', 'Again', 'One more', 'Here it comes'][Math.min(3, hits)]}</b><div class="l-dots" aria-hidden="true">${[0, 1, 2].map((k) => `<i class="${k < hits ? 'l-full' : ''}"></i>`).join('')}</div>`}</div>
+    ${muteKey(quiet)}
     ${out ? `<div class="l-end l-late"><button class="l-b2" data-share>${X}Share on X</button>${wearable ? `<button class="l-b2" data-next>${more ? 'Next chest' : 'Lobby'}</button>` : ''}<button class="l-b1 l-cut" ${wearable ? 'data-puton' : 'data-next'}>${wearable ? 'PUT IT ON' : more ? 'NEXT CHEST' : 'CONTINUE'}</button></div>`
       : `<div class="l-end"><button class="l-b2" data-skipbox ${hits >= 3 ? 'disabled' : ''}>Skip</button><button class="l-b1 l-cut" data-press="1" ${hits >= 3 ? 'disabled' : ''}>OPEN</button></div>`}</div>`;
 }
 /** The share window: the picture, the words, and what the button does. X has no way to take a picture from a page, so it goes through the clipboard. */
 export const share = (url: string, text: string, files: boolean, tall = false) => `<div class="l-p l-cut2 l-share ${tall ? 'l-tall' : ''}" role="dialog" aria-label="Share on X"><div class="l-ph"><b class="l-h2">Share on X</b><button class="l-x" data-unshare aria-label="Close">${ic('close')}</button></div><img src="${url}" alt="The picture for your post"><p class="l-h3">${esc(text)}</p>
   <span class="l-s" id="l-sn" role="status">${files ? 'Choose X in the next window. The picture goes with it.' : 'We copy the picture and open X. Paste it into your post.'}</span><div class="l-row"><a class="l-b2" href="${url}" download="fall-rush${tall ? '-poster' : ''}.png">${ic('save', 18)}Save picture</a><span class="l-sp"></span><button class="l-b1 l-cut" data-post>${files ? 'SHARE' : 'OPEN X'}</button></div></div>`;
+
+// ------------------------------------------------------------------ a new rank (docs/24 §7.3): its own show, then the poster
+/** pic: the poster and its words, once the show is over. flat: no 3D on this computer. */
+export function rankup(w: { from: number; tier: number; name: string }, out: boolean, pic: { url: string; text: string; file: string } | null, face: string, flat: boolean, files: boolean, quiet: boolean): string {
+  const c = COATS[out ? w.tier : w.from];
+  return `<div class="l-scr l-rise ${out ? 'l-out' : ''} ${out && pic ? 'l-two2' : ''}" ${flat ? `style="background:radial-gradient(circle at ${out && pic ? 31.5 : 50}% 36%, ${c.far}, ${c.a} 42%, ${c.b})"` : ''}><div class="l-shade l-riseup"></div>${flat ? `<div class="l-flat l-pop" data-tier="${out ? w.tier : w.from}">${em(out ? w.tier : w.from, 250)}<img src="${face}" alt=""></div>` : ''}
+    <div class="l-won" role="status">${out ? `<span class="l-h3 l-kind">You ranked up</span><b class="l-big1 l-slam">${esc(w.name)}</b><b class="l-h3 l-late">${safe(w.tier)}</b>` : ''}</div>${muteKey(quiet)}
+    ${out && pic ? `<i class="l-flash" aria-hidden="true"></i><section class="l-snap" aria-label="Your poster"><img class="l-print" src="${pic.url}" alt="Your rank-up poster: ${esc(w.name)}"><div class="l-col l-late2"><p class="l-h3 l-words2">${esc(pic.text)} <span class="l-y">fallrush.fun</span></p><span class="l-s" id="l-sn" role="status">${files ? 'Choose X in the next window. The poster goes with it.' : 'We copy the poster and open X with these words. Paste it in.'}</span><div class="l-row"><a class="l-b2" href="${pic.url}" download="${pic.file}">${ic('save', 20)}Save poster</a><button class="l-b1 l-cut" data-postrank>${X}POST ON X</button></div></div></section>` : ''}
+    <div class="l-end">${out ? '<button class="l-b2 l-late2" data-onward>Continue</button>' : '<button class="l-b2" data-skiprank>Skip</button>'}</div></div>`;
+}
 
 // ------------------------------------------------------------------ first time
 const key = (k: string, t: string, w = false) => `<span class="l-key ${w ? 'l-w' : ''}" data-key="${k}">${t}</span>`;

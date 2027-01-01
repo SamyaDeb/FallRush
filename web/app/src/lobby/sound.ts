@@ -1,12 +1,16 @@
-// The chest's sounds: made here, no files. Quiet, and only after a press.
+// The sounds of the chest and of a rank-up: made here, no files. Quiet, and only after a press.
 let ctx: AudioContext | null = null; const MUTE = 'fr.lobby.mute';
 export const muted = () => { try { return localStorage.getItem(MUTE) === '1'; } catch { return false; } };
 export const mute = (on: boolean) => { try { localStorage.setItem(MUTE, on ? '1' : '0'); } catch { /* private mode */ } };
-export function sound(k: 'tap' | 'land' | 'shake' | 'open' | 'prize', n = 0) {
+export function sound(k: 'tap' | 'land' | 'shake' | 'open' | 'prize' | 'rise' | 'crack' | 'clang' | 'pop' | 'tick' | 'crown' | 'fanfare' | 'photo', n = 0) {
   if (muted()) return; try { ctx ??= new AudioContext(); void ctx.resume(); } catch { return; }
   const c = ctx, t = c.currentTime + 0.01, out = c.createGain(); out.gain.value = 0.16; out.connect(c.destination);
   const note = (f: number, to: number, at: number, len: number, type: OscillatorType = 'sine', v = 1) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t + at); o.frequency.exponentialRampToValueAtTime(to, t + at + len); g.gain.setValueAtTime(0.0001, t + at); g.gain.exponentialRampToValueAtTime(v, t + at + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + at + len); o.connect(g).connect(out); o.start(t + at); o.stop(t + at + len + 0.02); };
   const hiss = (at: number, len: number, f: number, v = 1) => { const b = c.createBuffer(1, c.sampleRate * len, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 2; const s = c.createBufferSource(), q = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; q.type = 'bandpass'; q.frequency.value = f; g.gain.value = v; s.connect(q).connect(g).connect(out); s.start(t + at); };
   if (k === 'land') { note(150, 52, 0, 0.2, 'sine', 1.1); hiss(0, 0.09, 700, 0.6); } else if (k === 'tap') { note(210 + n * 50, 80 + n * 20, 0, 0.13, 'triangle', 1.2); hiss(0, 0.06, 1500, 0.7); note(700 + n * 260, 980 + n * 300, 0.05, 0.14, 'sine', 0.4); }
+  else if (k === 'rise') { note(90, 620, 0, 0.95, 'sine', 0.45); note(180, 1240, 0.1, 0.85, 'triangle', 0.16); } else if (k === 'crack') { hiss(0, 0.3, 1800, 1.1); note(320, 60, 0, 0.24, 'triangle', 1.1); note(140, 1100, 0.08, 0.5, 'sine', 0.35); }
+  else if (k === 'clang') { const f = [392, 494, 587, 784][n] ?? 392; note(110, 48, 0, 0.22, 'sine', 1.3); hiss(0, 0.07, 3200, 0.7); [1, 2.76, 5.4].forEach((m, i) => note(f * m, f * m * 0.995, 0, 0.5 - i * 0.12, 'sine', 0.5 / (i + 1))); } else if (k === 'pop') note(300, 720, 0, 0.1, 'sine', 0.7); else if (k === 'tick') note(900 + (n % 16) * 70, 920 + (n % 16) * 70, 0, 0.07, 'triangle', 0.25);
+  else if (k === 'crown') { note(130, 50, 0, 0.3, 'sine', 1.2); [1047, 1568, 2093, 2637].forEach((f, i) => note(f, f, 0.03 + i * 0.05, 0.9, 'sine', 0.3)); } else if (k === 'photo') { hiss(0, 0.05, 4200, 0.9); hiss(0.09, 0.07, 2600, 0.7); }
+  else if (k === 'fanfare') { const b = 392 * 2 ** (n / 12); [1, 1.26, 1.5, 2].forEach((m, i) => note(b * m, b * m, i * 0.1, i === 3 ? 0.9 : 0.24, 'triangle', 0.55)); [1, 1.26, 1.5].forEach((m) => note(b * m, b * m, 0.3, 1, 'sine', 0.25)); }
   else if (k === 'shake') { for (let i = 0; i < 9; i++) { note(150 + i * 14, 90 + i * 12, i * 0.075, 0.06, 'triangle', 0.35 + i * 0.07); } note(220, 880, 0, 0.72, 'sine', 0.3); } else if (k === 'open') { note(120, 46, 0, 0.3, 'sine', 1.4); hiss(0, 0.5, 2600, 0.9); [523, 659, 784, 1047, 1319].forEach((f, i) => note(f, f * 1.003, 0.05 + i * 0.06, 0.5, 'triangle', 0.5)); } else [784, 1175, 1568].forEach((f, i) => note(f, f, i * 0.08, 0.7, 'sine', 0.45));
 }

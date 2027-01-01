@@ -235,7 +235,7 @@ About 30 seconds, with Skip on every step. It uses the practice arena code that 
 
 ### 7.1 Built: the chest
 
-Everything special comes out of one chest: Tumble, titles, landing clouds, confetti, the week card's surprise and a new rank. Stamps, points and normal progress do not, so the chest stays special.
+Everything special comes out of one chest: Tumble, titles, landing clouds, confetti and the week card's surprise. A new rank has its own show (§7.3). Stamps, points and normal progress do not, so the chest stays special.
 
 | Moment | What you see |
 |---|---|
@@ -257,6 +257,29 @@ Everything special comes out of one chest: Tumble, titles, landing clouds, confe
 
 After a prize, **Share on X** makes a picture (1200 × 675) from the 3D scene with the prize, your name and fallrush.fun. X cannot take a picture from a web page, so on a computer the page copies it, opens X with the words ready, and says to paste. On a phone the picture goes along through the phone's own share window. Nothing is posted without the player. File: `web/app/src/lobby/share.ts`. The poster contest (doc 25) uses the same parts.
 
+### 7.3 Built: the rank-up and its poster
+
+A new rank does not come out of the chest. After a match the result shows the old rank with its bar full, and about 2.5 seconds later the rank-up starts by itself (NEW RANK starts it at once). The old emblem shakes and breaks, the lobby shoots up into the new rank's colours, and the real 3D emblem puts itself together. Every rank does that in its own way:
+
+| Rank | How it arrives |
+|---|---|
+| Silver | Stamped: three plates slam in from the front, one after the other |
+| Gold | Smashed: two mallets hit each other and the shield bursts out |
+| Platinum | Blooms: the plates turn open, then the laurel grows leaf by leaf |
+| Diamond | Crystals: the pieces hang in the air, then snap together, and the wings unfold |
+| Ace | A comet: it falls from the sky, and the blow throws the wings and the ribbon open |
+| Unfallen | The hatch opens under you and you stay up. The emblem rises, the crown drops last |
+
+Then a flash, and the photo is the poster (1080 × 1350): your Rushling in front of the emblem, the rank, your name, your points and the season. On the same screen:
+
+- **The caption is ready.** It names the rank, how the match went and @FallRushdotfun, and the link follows. Example: "I won the Crown and ranked up to Gold IV in @FallRushdotfun! Come and race me: fallrush.fun".
+- **POST ON X** copies the poster and opens X with the caption. X cannot take a picture from a page, so the player pastes it. On a phone the poster goes along by itself.
+- **Save poster** downloads it. **Continue** goes back to the result, where the chest still waits.
+- Skip and Escape go straight to the end. Reduced motion and computers without 3D get the poster too.
+- It shows for a new rank (Bronze to Silver), not for a step (Silver IV to III). Unfallen is given at 00:00 UTC, so its show plays after the next counted match.
+- Try it on localhost without playing: `/lobby?rankup=1` (Silver) to `6` (Unfallen), with made-up points.
+- Files: `web/app/src/lobby/rankup.ts` (the shows), `emblems.ts` (the pieces), `rankcard.ts` (poster and caption). Checks: `rankup` and `rankup2` in `tools/ui/lobby/check.mjs`.
+
 ## 8. Rank emblems
 
 3D metal medals, rendered from our own parts. They replace the flat badges in the first rank mock-up.
@@ -274,7 +297,7 @@ After a prize, **Share on X** makes a picture (1200 × 675) from the 3D scene wi
 - The mallets are our toy mallets, not weapons.
 - The step (IV to I) is written next to the name, not drawn on the medal.
 - They still read at 32 px beside a name.
-- Source: `tools/ui/art/emblems.ts`. `SITE=<web/site folder with node_modules> node tools/ui/art/render.mjs <out folder> emblems` makes new PNGs.
+- Source: `web/app/src/lobby/emblems.ts`. `SITE=<web/site folder with node_modules> node tools/ui/art/render.mjs <out folder> emblems` makes new PNGs.
 
 ## 9. How it goes into Unity
 

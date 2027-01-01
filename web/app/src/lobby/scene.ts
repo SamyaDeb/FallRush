@@ -6,13 +6,14 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { RushlingRig } from '@site/three/Rushling';
 import { PRESETS } from '@site/lib/presets';
 import { Burst, Chest, thing, type Inside } from './chest';
+import { COATS, type Theme } from './coats';
+import { blend, RankUp } from './rankup';
 import { sound } from './sound';
 import { FACE, loadTumble, TumbleRig } from './tumble';
 
 type Mode = 'idle' | 'warm';
 export type Colour = 'violet' | 'ocean' | 'sunset';
 export type Pose = 'jump' | 'cheer' | 'dizzy' | 'run' | 'fall';
-interface Theme { a: string; b: string; far: string; ring: string; top: string; side: string; rim: string }
 const THEMES: Record<Colour, Theme> = {
   violet: { a: '#7E4DFF', b: '#5522DD', far: '#C7ADFF', ring: '#E6D9FF', top: '#F7F1FF', side: '#3A189C', rim: '#FFD21F' },
   ocean: { a: '#25A6F5', b: '#0B74CC', far: '#A4E2FF', ring: '#D6F3FF', top: '#F2FBFF', side: '#0C4C9E', rim: '#FFD21F' },
@@ -32,6 +33,7 @@ class Flat {
   update(dt: number) { this.t += dt; this.v -= 9.5 * dt; const y = Math.max(0, this.m.position.y + this.v * dt); if (!y) this.v = Math.max(0, this.v); this.m.position.y = y; this.tilt.position.y = 0.5 + y; this.m.scale.y = 1 + Math.sin(this.t * 2.4) * 0.012; this.m.rotation.y = -this.group.rotation.y; }
   dispose() { this.m.geometry.dispose(); this.m.material.map?.dispose(); this.m.material.dispose(); this.group.removeFromParent(); }
 }
+const BACK = -4.2; // how far the camera stands back for a rank-up
 const ease = (k: number, dt: number) => 1 - Math.exp(-k * dt), clamp = THREE.MathUtils.clamp;
 
 export class LobbyScene {
@@ -48,6 +50,8 @@ export class LobbyScene {
   private mats: Record<'top' | 'side' | 'rim' | 'ring' | 'halo', THREE.MeshStandardMaterial | THREE.MeshBasicMaterial | THREE.SpriteMaterial>;
   // the prize chest (chest.ts): it takes your Rushling's place on the stage
   private chest: Chest | null = null; private burst: Burst | null = null; private prize: THREE.Group | null = null; private hero: TumbleRig | null = null; private outT = -1; private from = new THREE.Vector3(); private heroUp = false; private heroV = 0; private sideTo = 0; private near = 0; private up = 0;
+  // the rank-up (rankup.ts): your Rushling stays on the stage, the emblem hangs above
+  private rise: RankUp | null = null; private rising = false; private riseDone: (() => void) | null = null;
   private fall: { rig: RushlingRig; d: number; x: number; y: number; v: number; spin: THREE.Vector3; wait: number }[] = [];
 
   constructor() {
@@ -100,7 +104,10 @@ export class LobbyScene {
   private point = (e: PointerEvent) => { if (!this.host) return; const b = this.host.getBoundingClientRect(); this.px = clamp(((e.clientX - b.left) / b.width) * 2 - 1, -1, 1); this.py = clamp(((e.clientY - b.top) / b.height) * 2 - 1, -1, 1); };
 
   paint(k: Colour) {
-    const t = THEMES[k] ?? THEMES.violet, u = this.wall.uniforms; this.theme = k; u.a.value.set(t.a); u.b.value.set(t.b); u.far.value.set(t.far);
+    this.theme = k; this.coat(THEMES[k] ?? THEMES.violet);
+  }
+  private coat(t: Theme) {
+    const u = this.wall.uniforms; u.a.value.set(t.a); u.b.value.set(t.b); u.far.value.set(t.far);
     (this.end.material as THREE.MeshBasicMaterial).color.set(t.far); (this.s.fog as THREE.Fog).color.set(t.far); this.s.background = new THREE.Color(t.far); this.hemi.color.set(t.far); this.hemi.groundColor.set(t.a); this.back.color.set(t.far);
     for (const n of ['top', 'side', 'rim', 'ring'] as const) this.mats[n].color.set(t[n]); this.mats.halo.color.set(t.far); if (STILL) this.draw();
   }
@@ -132,6 +139,25 @@ export class LobbyScene {
     this.s.add(this.prize); if (STILL) { this.outT = 9; this.heroUp = true; this.still(); } else this.burst!.fire(0.55, -0.1);
   }
   unbox() { for (const x of [this.chest, this.burst]) x?.dispose(); if (this.hero) this.hero.dispose(); else this.prize?.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const x of [m.material].flat()) { (x as THREE.MeshBasicMaterial | undefined)?.map?.dispose(); x?.dispose(); } }); this.prize?.removeFromParent(); if (this.chest) { this.near = this.up = 0; this.y = 0; this.dropIn(); if (STILL) { this.y = 0; this.air = false; } } this.chest = this.burst = this.prize = this.hero = null; this.outT = -1; }
+  // ---- the rank-up: forge (while another screen covers the lobby) → climb → ground
+  /** Builds both emblems ahead of time, so nothing stops for a moment when the rank-up starts. */
+  forge(from: number, to: number): RankUp { if (this.rise?.from !== from || this.rise.to !== to) { this.ground(); this.rise = new RankUp(from, to, this.r); } return this.rise; }
+  /** Plays the rank-up; done when the new emblem stands. */
+  climb(from: number, to: number): Promise<void> {
+    const c = this.forge(from, to); this.rising = true; this.burst?.dispose(); this.burst = new Burst(); c.group.position.set(0, 1.5, -0.5); this.s.add(c.group, this.burst.mesh); this.mode = 'idle'; this.y = this.vy = 0; this.air = false; this.near = BACK; this.coat(COATS[from]); this.rig.group.visible = true;
+    return new Promise((ok) => { this.riseDone = ok; if (STILL) this.land(); });
+  }
+  /** Straight to the end of it. */
+  land() { const c = this.rise; if (!c || !this.rising) return; for (let i = 0; i < 400 && !c.update(1 / 60, true).done; i++); this.coat(COATS[c.to]); if (c.to < 6) this.wantOpen = this.open = 0; this.rig.cheer(3, false); this.riseDone?.(); this.riseDone = null; if (STILL) this.still(); }
+  /** Back to the plain lobby. */
+  ground() { if (!this.rise) return; this.rise.dispose(); this.rise = null; this.riseDone?.(); this.riseDone = null; if (!this.rising) return; this.rising = false; this.burst?.dispose(); this.burst = null; this.near = 0; this.y = 0; this.air = false; this.wantOpen = this.open = 0; this.coat(THEMES[this.theme]); }
+  private stepRise(dt: number) {
+    const c = this.rise!, b = c.update(dt), six = c.to === 6, u = c.building; this.burst!.update(dt); this.coat(c.coat >= 1 ? COATS[c.to] : blend(COATS[c.from], COATS[c.to], c.coat));
+    this.speed += ((c.rushing ? 9 : 1) - this.speed) * ease(c.rushing ? 9 : 3, dt); if (b.bump) { this.bobV = -0.7 * b.bump; if (b.bump > 0.9 && !six) this.rig.jump(0.35); } if (b.burst) this.burst!.fire(1.1, 0.8, b.done ? undefined : 50, b.done ? 1 : 0.8);
+    // Unfallen: the hatch opens under you, and you stay up
+    if (six) { this.wantOpen = u > -0.25 && u < 2.55 ? 1 : 0; const up = u > -0.1 ? 0.16 + Math.sin(this.t * 2.6) * 0.035 : 0; this.y += ((u < 2.6 ? up : 0) - this.y) * ease(u < 2.6 ? 5 : 9, dt); }
+    if (b.done) { this.rig.cheer(3, false); this.rig.jump(0.7); this.riseDone?.(); this.riseDone = null; }
+  }
   /** Moves the picture sideways without a jump. */
   glide(f: number) { this.sideTo = f; if (STILL) { this.side = f; this.size(); this.draw(); } }
   private still() { for (let i = 0; i < 50; i++) this.step(1 / 60); this.draw(); }
@@ -139,22 +165,22 @@ export class LobbyScene {
   photo(w: number, h: number, f: number): HTMLCanvasElement {
     const out = document.createElement('canvas'); out.width = w; out.height = h; const side = this.side; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = 32; this.cam.setViewOffset(w, h, w * f, 0, w, h); this.cam.updateProjectionMatrix(); this.cam.translateZ(-1); this.draw(); this.cam.translateZ(1); out.getContext('2d')!.drawImage(this.canvas, 0, 0); this.side = side; this.size(); this.draw(); return out;
   }
-  /** One character holding one pose, as a picture of its own (the poster booth). `bg` is a lobby colour or a picture of the same size. The lobby must be paused; its next mount draws it again. */
-  async hold(w: number, h: number, who: number, pose: Pose, bg: Colour | HTMLCanvasElement): Promise<HTMLCanvasElement> {
+  /** One character holding one pose, as a picture of its own (the poster booth). `bg` is a lobby colour, a picture of the same size, or a rank-up: its emblem hangs behind the character, in its colours. */
+  async hold(w: number, h: number, who: number, pose: Pose, bg: Colour | HTMLCanvasElement | RankUp): Promise<HTMLCanvasElement> {
     if (who > 4) await loadTumble(); if (this.freed) throw new Error('no 3D any more');
     const rig = (who > 4 ? new TumbleRig() : new RushlingRig(PRESETS[who], { shadows: true })) as RushlingRig, was = this.theme, seen = [this.rig, ...this.fall.map((f) => f.rig)].map((x) => [x.group, x.group.visible] as const), all = this.fall.map((f) => [f.rig.group, f.rig.group.position.clone(), f.rig.group.rotation.clone()] as const);
-    const st = this.stage, at = [st.position.y, st.rotation.z], spot = this.spot.material as THREE.MeshBasicMaterial, op = spot.opacity, air = pose === 'jump' || pose === 'fall'; let map: THREE.CanvasTexture | null = null;
+    const st = this.stage, at = [st.position.y, st.rotation.z], spot = this.spot.material as THREE.MeshBasicMaterial, op = spot.opacity, air = pose === 'jump' || pose === 'fall', rank = bg instanceof RankUp ? bg : null; let map: THREE.CanvasTexture | null = null, undo = () => {};
     try {
-      if (typeof bg === 'string') this.paint(bg); else { map = new THREE.CanvasTexture(bg); map.colorSpace = THREE.SRGBColorSpace; this.s.background = map; this.tube.visible = false; }
-      for (const [g] of seen) g.visible = false; st.position.y = st.rotation.z = 0; for (const d of this.doors) d.rotation.z = 0; st.visible = pose !== 'fall'; spot.opacity = pose === 'jump' ? 0.3 : 0.5;
+      if (typeof bg === 'string') this.paint(bg); else if (rank) { this.coat(COATS[rank.to]); undo = rank.show(); const e = rank.now; e.position.set(0, 1.35, -0.55); e.scale.setScalar(rank.to === 6 ? 0.44 : 0.48); this.s.add(e); } else { map = new THREE.CanvasTexture(bg as HTMLCanvasElement); map.colorSpace = THREE.SRGBColorSpace; this.s.background = map; this.tube.visible = false; }
+      for (const [g] of seen) g.visible = false; st.position.y = st.rotation.z = 0; this.doors.forEach((d, i) => { d.rotation.z = rank?.to === 6 ? (i ? 1.45 : -1.45) : 0; }); st.visible = pose !== 'fall'; spot.opacity = pose === 'jump' ? 0.3 : 0.5;
       const G = rig.group; this.s.add(G); if (pose === 'jump' || pose === 'cheer') rig.cheer(9, false); if (pose === 'cheer' && who < 5) rig.pose = 'celebrate'; if (pose === 'dizzy') rig.hit(1.25);
       for (let i = 0; i < (pose === 'dizzy' ? 36 : 44); i++) rig.update(1 / 60, { run: pose === 'run' ? 1 : 0, ext: air ? { air: true, vy: pose === 'jump' ? 2 : -4, dive: 0 } : undefined } as never);
-      G.position.set(0, pose === 'jump' ? 0.17 : pose === 'run' ? 0.05 : 0, 0); G.rotation.set(0, -0.16, 0); if (pose === 'run') G.rotation.set(0.1, 0.75, -0.3); if (pose === 'dizzy') { if (who < 5) { G.rotation.set(0.75, 1.3, 0); G.position.set(0.2, 0.1, 0.05); } else { G.rotation.set(0.1, 0.15, 1.3); G.position.set(0.42, 0.34, 0.1); } } // on the back; Tumble on his side, his tail is in the way if (pose === 'fall') { G.rotation.set(0.25, -0.35, 2.55); G.position.set(0.28, 1.02, 0); } // head first
+      G.position.set(0, pose === 'jump' ? (rank ? 0.08 : 0.17) : pose === 'run' ? 0.05 : 0, 0); G.rotation.set(0, -0.16, 0); if (pose === 'run') G.rotation.set(0.1, 0.75, -0.3); if (pose === 'dizzy') { if (who < 5) { G.rotation.set(0.75, 1.3, 0); G.position.set(0.2, 0.1, 0.05); } else { G.rotation.set(0.1, 0.15, 1.3); G.position.set(0.42, 0.34, 0.1); } } // on the back; Tumble on his side, his tail is in the way if (pose === 'fall') { G.rotation.set(0.25, -0.35, 2.55); G.position.set(0.28, 1.02, 0); } // head first
       // the others fall past, where the words and the stage leave room
-      const spots: [number, number, number, number][] = pose === 'fall' ? [[-0.95, 0.1, -1.4, 0.9], [1.25, -0.05, -2.2, -2.2]] : [[1.05, 1.0, -1.1, -2.4]]; spots.forEach(([x, y, z, turn], i) => { const f = this.fall[(i + (who === this.fallWho(i) ? 1 : 0)) % 3].rig.group; f.position.set(x, y, z); f.rotation.set(0.3, -0.5, turn); f.visible = true; });
-      this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = 32; this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.cam.position.set(0, 1.2, 4.9); this.cam.lookAt(0, 0.93, 0); this.draw();
+      const spots: [number, number, number, number][] = rank ? (rank.to === 6 ? [[-0.92, 0.35, -0.9, 2.6], [1.0, 0.1, -1.3, -2.2]] : []) : pose === 'fall' ? [[-0.95, 0.1, -1.4, 0.9], [1.25, -0.05, -2.2, -2.2]] : [[1.05, 1.0, -1.1, -2.4]]; spots.forEach(([x, y, z, turn], i) => { const f = this.fall[(i + (who === this.fallWho(i) ? 1 : 0)) % 3].rig.group; f.position.set(x, y, z); f.rotation.set(0.3, -0.5, turn); f.visible = true; });
+      this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = 32; this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); this.cam.position.set(0, 1.2, rank ? 5.3 : 4.9); this.cam.lookAt(0, rank ? 1.14 : 0.93, 0); this.draw();
       const out = document.createElement('canvas'); out.width = w; out.height = h; out.getContext('2d')!.drawImage(this.canvas, 0, 0); return out;
-    } finally { rig.dispose(); map?.dispose(); this.tube.visible = st.visible = true; [st.position.y, st.rotation.z] = at; spot.opacity = op; for (const [g, v] of seen) g.visible = v; for (const [g, p, r] of all) { g.position.copy(p); g.rotation.copy(r); } this.paint(was); }
+    } finally { undo(); rig.dispose(); map?.dispose(); this.tube.visible = st.visible = true; [st.position.y, st.rotation.z] = at; spot.opacity = op; for (const [g, v] of seen) g.visible = v; for (const [g, p, r] of all) { g.position.copy(p); g.rotation.copy(r); } this.paint(was); if (this.host) { this.size(); this.draw(); } }
   }
   private fallWho(i: number) { return (PRESETS as object[]).indexOf(this.fall[i].rig.preset); }
   private stepBox(dt: number) {
@@ -175,7 +201,7 @@ export class LobbyScene {
       g.position.set(0, 0.5 + 0.44 * pop + Math.sin(t * 1.7) * 0.025 * q, 0.05); g.scale.setScalar(Math.max(0.05, pop) * 1.08); g.rotation.set(0, (1 - q) ** 2 * -14 + Math.sin(t * 1.15) * 0.42 * q + this.lx * 0.5, Math.sin(t * 0.9) * 0.05);
     }
   }
-  private hop(stars = 1.2) { if (this.air || this.chest) return; this.rig.cheer(stars, false); this.rig.jump(0.6); }
+  private hop(stars = 1.2) { if (this.air || this.chest || this.rising) return; this.rig.cheer(stars, false); this.rig.jump(0.6); }
   private dropIn() { this.y = 3.2; this.vy = -1; this.air = true; this.wantOpen = this.open = 0; }
 
   mount(el: HTMLElement, mode: Mode = 'idle') {
@@ -187,7 +213,7 @@ export class LobbyScene {
   unmount() { this.pause(); this.canvas.remove(); }
   /** Gives the graphics memory back (the game needs it). The scene cannot be used after this. */
   free() {
-    this.freed = true; this.unbox(); this.unmount(); removeEventListener('pointermove', this.point); this.rig.dispose(); for (const f of this.fall) f.rig.dispose();
+    this.freed = true; this.unbox(); this.ground(); this.unmount(); removeEventListener('pointermove', this.point); this.rig.dispose(); for (const f of this.fall) f.rig.dispose();
     this.s.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const x of [m.material].flat()) { (x as THREE.MeshBasicMaterial | undefined)?.map?.dispose(); x?.dispose(); } });
     this.s.environment?.dispose(); this.s.clear(); this.r.dispose(); this.r.forceContextLoss();
   }
@@ -208,9 +234,9 @@ export class LobbyScene {
   };
 
   private step(dt: number) {
-    const warm = this.mode === 'warm', out = this.wantOpen > 0; this.t += dt;
+    const warm = this.mode === 'warm', out = this.wantOpen > 0 && !this.rising, up = this.rising; this.t += dt;
     if (Math.abs(this.sideTo - this.side) > 0.001) { this.side += (this.sideTo - this.side) * ease(7, dt); this.view(); }
-    this.speed += ((out ? 4.5 : warm ? 2.4 : 1) - this.speed) * ease(2.5, dt); this.flow += dt * 0.05 * this.speed; this.wall.uniforms.flow.value = this.flow;
+    if (!up) this.speed += ((out ? 4.5 : warm ? 2.4 : 1) - this.speed) * ease(2.5, dt); this.flow += dt * 0.05 * this.speed; this.wall.uniforms.flow.value = this.flow;
     for (const m of this.rings) { m.userData.d -= dt * 2.6 * this.speed; if (m.userData.d < 9) m.userData.d += 52; m.position.z = -m.userData.d; }
 
     // Your Rushling: falls in, lands, idles; gravity is its own so the landing can push the stage.
@@ -219,26 +245,26 @@ export class LobbyScene {
       this.vy -= 9.5 * dt; this.y += this.vy * dt; ext = { air: true, vy: this.vy, dive: 0 };
       if (!out && this.y <= 0) { this.y = 0; this.air = false; this.bobV = -0.55; this.landed = true; ext = { air: false, vy: 0, dive: 0 }; }
     } else if (this.landed) { this.landed = false; this.idleT = 2.2; }
-    this.open += (this.wantOpen - this.open) * ease(out ? 13 : 7, dt); this.doors[0].rotation.z = -this.open * 1.45; this.doors[1].rotation.z = this.open * 1.45;
+    this.open += (this.wantOpen - this.open) * ease(this.wantOpen ? 13 : 7, dt); this.doors[0].rotation.z = -this.open * 1.45; this.doors[1].rotation.z = this.open * 1.45;
     this.bobV += (-this.bob * 130 - this.bobV * 9) * dt; this.bob += this.bobV * dt; this.stage.position.y = this.bob + Math.sin(this.t * 1.1) * 0.012; this.stage.rotation.z = Math.sin(this.t * 0.7) * 0.008;
 
-    if (!this.chest && !this.air && !warm && (this.idleT -= dt) < 0) { const n = Math.random(); if (n < 0.3) this.rig.jump(0.5); else if (n < 0.5) this.hop(); else { this.glance = (Math.random() < 0.5 ? -1 : 1) * 0.55; this.glanceT = 1.3; } this.idleT = 3 + Math.random() * 3; }
+    if (!this.chest && !up && !this.air && !warm && (this.idleT -= dt) < 0) { const n = Math.random(); if (n < 0.3) this.rig.jump(0.5); else if (n < 0.5) this.hop(); else { this.glance = (Math.random() < 0.5 ? -1 : 1) * 0.55; this.glanceT = 1.3; } this.idleT = 3 + Math.random() * 3; }
     this.glanceT -= dt; const look = this.glanceT > 0 ? this.glance : this.px * 0.42; this.lx += (look - this.lx) * ease(6, dt); this.ly += (this.py - this.ly) * ease(4, dt);
     this.rig.update(dt, { run: warm && !this.air ? 0.75 : 0, ext } as never); const G = this.rig.group; G.position.y = this.y + (this.y >= 0 ? this.stage.position.y : 0); G.rotation.set(this.air ? 0 : this.ly * 0.06, -0.16 + this.lx + (out ? (1.05 - this.doneT) * 3 : 0), 0); G.visible = this.y > -3.2;
     const lift = this.y + Math.max(0, this.rig.tilt.position.y - 0.5); (this.spot.material as THREE.MeshBasicMaterial).opacity = out ? 0 : 0.5 / (1 + lift * 3);
 
-    if (this.chest) this.stepBox(dt);
+    if (this.chest) this.stepBox(dt); else if (this.rising) this.stepRise(dt);
 
     // The others drop in from above the frame, beside your Rushling, and shrink into the light behind it.
     for (const f of this.fall) {
-      if (this.chest && f.rig.group.position.z < 90) f.rig.group.visible = false; // the chest is alone on the stage
-      if (f.wait > 0) { f.wait -= dt; if (f.wait <= 0) { const k = Math.random() < 0.5 ? -1 : 1; f.d = 6; f.x = k * (1.9 + Math.random() * 0.7); f.y = 2.6 + Math.random() * 0.5; f.v = 2.6 + Math.random(); f.spin.set(Math.random() - 0.5, k * 0.8, k * 0.9); f.rig.group.rotation.set(0.2, -k * 0.6, k * 0.3); f.rig.group.visible = true; } continue; }
-      f.d += dt * f.v * (0.7 + 0.3 * this.speed); const u = (f.d - 6) / 46, g = f.rig.group; f.v += dt * 1.6; g.position.set(f.x * (1 + u * 1.2) * (1 - u), 0.6 - SLOPE * f.d + f.y * (1 - u) ** 6 * (1 - u), 3.4 - f.d);
+      const alone = !!this.chest || (up && this.rise!.to < 6); if (alone) f.rig.group.visible = false; // the chest and the emblem are alone on the stage
+      if (f.wait > 0) { f.wait -= dt; if (f.wait <= 0) { const k = Math.random() < 0.5 ? -1 : 1; f.d = 6; f.x = k * (1.9 + Math.random() * 0.7); f.y = 2.6 + Math.random() * 0.5; f.v = 2.6 + Math.random(); f.spin.set(Math.random() - 0.5, k * 0.8, k * 0.9); f.rig.group.rotation.set(0.2, -k * 0.6, k * 0.3); } continue; }
+      f.d += dt * f.v * (0.7 + 0.3 * this.speed); const u = (f.d - 6) / 46, g = f.rig.group; f.v += dt * 1.6; g.position.set(f.x * (1 + u * 1.2) * (1 - u), 0.6 - SLOPE * f.d + f.y * (1 - u) ** 6 * (1 - u), 3.4 - f.d); g.visible = !alone;
       g.rotation.x += f.spin.x * dt; g.rotation.y += f.spin.y * dt; g.rotation.z += f.spin.z * dt; f.rig.update(dt, { run: 0, ext: { air: true, vy: -3, dive: 0 } } as never);
       if (f.d > 51) { g.visible = false; f.wait = 0.6 + Math.random() * 3; }
     }
 
-    this.cam.position.set(Math.sin(this.t * 0.25) * 0.05 + this.lx * 0.1, 1.02 - this.ly * 0.05 + (this.chest ? 0.12 : 0), 3.5 - this.near * 0.55); this.cam.lookAt(0, this.aim + (this.chest ? 0.14 + this.up * (this.cam.aspect < 1 ? 0.1 : 0.24) : 0), 0);
+    this.cam.position.set(Math.sin(this.t * 0.25) * 0.05 + this.lx * 0.1, 1.02 - this.ly * 0.05 + (this.chest ? 0.12 : 0), 3.5 - this.near * 0.55); this.cam.lookAt(0, this.aim + (up ? 0.15 : 0) + (this.chest ? 0.14 + this.up * (this.cam.aspect < 1 ? 0.1 : 0.24) : 0), 0);
     if (this.done && (this.doneT -= dt) <= 0) { const d = this.done; this.done = null; d(); }
   }
   draw() { this.r.render(this.s, this.cam); }

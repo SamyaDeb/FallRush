@@ -2,10 +2,10 @@
 import type { Box } from './screens';
 
 const SITE = 'https://fallrush.fun', AT = '@FallRushdotfun';
-export const words = (b: Box) => (b.kind === 'rank' ? `I just reached ${b.name} in ${AT}` : b.kind === 'character' ? `${b.name} just jumped out of my chest in ${AT}` : b.kind === 'sock' ? `I opened a chest in ${AT} and got one sock.` : `Out of my chest in ${AT}: ${b.name}`);
+export const words = (b: Box) => (b.kind === 'character' ? `${b.name} just jumped out of my chest in ${AT}` : b.kind === 'sock' ? `I opened a chest in ${AT} and got one sock.` : `Out of my chest in ${AT}: ${b.name}`);
 export const postUrl = (text: string) => 'https://x.com/intent/post?' + new URLSearchParams({ text, url: SITE });
 
-const KIND: Record<string, string> = { character: 'NEW CHARACTER', title: 'NEW TITLE', puff: 'NEW LANDING CLOUD', confetti: 'NEW CONFETTI', sock: 'FROM THE CHEST', rank: 'NEW RANK' };
+const KIND: Record<string, string> = { character: 'NEW CHARACTER', title: 'NEW TITLE', puff: 'NEW LANDING CLOUD', confetti: 'NEW CONFETTI', sock: 'FROM THE CHEST' };
 /** 1200 × 675, the size X shows without cutting. `shot` is the 3D picture with the prize on the right; without 3D, `flat` is the prize's own picture. */
 export async function card(b: Box, name: string, shot: HTMLCanvasElement | null, flat: string | null): Promise<Blob> {
   await Promise.all(['italic 700 90px BC', '700 30px BC', '600 30px BC'].map((f) => document.fonts.load(f))).catch(() => {});
@@ -21,7 +21,7 @@ export async function card(b: Box, name: string, shot: HTMLCanvasElement | null,
   const parts = b.name.toUpperCase().split(' '), lines: string[] = []; let size = 168;
   for (; size > 60; size -= 6) { g.font = `italic 700 ${size}px BC`; lines.length = 0; let l = ''; for (const p of parts) { const n = l ? l + ' ' + p : p; if (l && g.measureText(n).width > 620) { lines.push(l); l = p; } else l = n; } lines.push(l); if (lines.length <= 2 && lines.every((x) => g.measureText(x).width <= 620)) break; }
   const y0 = 400 - ((lines.length - 1) * size * 0.9) / 2; say(KIND[b.kind] ?? 'NEW', 60, y0 - size * 0.86, '700 34px BC', '#5BE3B5'); lines.forEach((l, i) => say(l, 56, y0 + i * size * 0.9, `italic 700 ${size}px BC`, '#FFD21F'));
-  say(b.kind === 'rank' ? name : name ? `${name} has it.` : 'It is mine.', 60, y0 + (lines.length - 1) * size * 0.9 + 56, '600 34px BC', '#fff');
+  say(name ? `${name} has it.` : 'It is mine.', 60, y0 + (lines.length - 1) * size * 0.9 + 56, '600 34px BC', '#fff');
   g.fillStyle = '#FFD21F'; g.beginPath(); g.moveTo(60, 560); g.lineTo(346, 560); g.lineTo(360, 574); g.lineTo(360, 622); g.lineTo(60, 622); g.fill(); say('FALLRUSH.FUN', 82, 605, 'italic 700 42px BC', '#150A2B');
   return new Promise((ok, no) => c.toBlob((x) => (x ? ok(x) : no(new Error('no picture'))), 'image/png'));
 }
