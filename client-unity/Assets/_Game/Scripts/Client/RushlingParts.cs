@@ -411,7 +411,7 @@ namespace FallRush.Client
                 return Fix(Make("Swirl", v, n, t));
             }
 
-            private static Mesh Cylinder(int sides)
+            public static Mesh Cylinder(int sides)
             {
                 // Unit cylinder like Unity's primitive: radius 0.5, y −1..1.
                 var v = new List<Vector3>();

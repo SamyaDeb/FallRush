@@ -107,7 +107,7 @@ namespace FallRush.OnChain
                 }
                 Debug.Log($"[onchain] pre-join: {cfg.target} arena {f.arena} match {f.match}, slot {slot}");
                 var s = OnChainSession.StartFinal(cfg, cs.ServerMatch, slot);
-                s.MatchHex = f.match;
+                s.MatchHex = s.ServerMatchHex = f.match;
                 s.FullMatch = f.all; // fullchain: join for rounds 1–4
                 return;
             }
@@ -121,6 +121,7 @@ namespace FallRush.OnChain
             }
             Debug.Log($"[onchain] switch: {(f.all ? "whole match" : "Final")} on {f.arena} ({cfg.url}), {(slot >= 0 ? "playing slot " + slot : "spectating")}");
             var st = OnChainSession.StartFinal(cfg, cs.ServerMatch, slot);
+            st.ServerMatchHex = f.match;
             st.FullMatch = f.all;
         }
     }

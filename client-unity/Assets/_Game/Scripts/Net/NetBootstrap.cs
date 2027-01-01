@@ -137,6 +137,8 @@ namespace FallRush.Net
 
         /// <summary>G2.2 "My Rushling" preset id sent in hello (set by the menu from the saved choice); −1 = the config's.</summary>
         public static int PreferredPreset = -1;
+        /// <summary>docs/22: the earned character worn + the guest wallet that earned it (null = none).</summary>
+        public static string CharacterItem, CharacterWallet;
 
         private static string ShellArg(int part)
         {
@@ -669,8 +671,9 @@ namespace FallRush.Net
                 Name = ClientName() ?? string.Empty,
                 Token = SessionToken.Load(), // M4-6: a reconnect within 20 s takes the same slot
                 // P5 task 4: an owned capsule equipped on /me (?shell=<asset>&wallet=<owner>; desktop -fallrushShell asset:wallet)
-                ShellAsset = NetTargets.GetQueryParam(Application.absoluteURL, "shell") ?? ShellArg(0),
-                ShellWallet = NetTargets.GetQueryParam(Application.absoluteURL, "wallet") ?? ShellArg(1),
+                // docs/22: an earned character (Tumble) uses the same two fields and goes first
+                ShellAsset = CharacterItem ?? NetTargets.GetQueryParam(Application.absoluteURL, "shell") ?? ShellArg(0),
+                ShellWallet = CharacterItem != null ? CharacterWallet : NetTargets.GetQueryParam(Application.absoluteURL, "wallet") ?? ShellArg(1),
                 // P7-UX: the private room picked in the play hub (or ?room= from an invite link) + the skill tier
                 RoomCode = RoomCode ?? Protocol.CleanRoom(GetArgValue("-fallrushRoom")), // ?room= is read once by the play hub
                 SkillTier = SkillTier,

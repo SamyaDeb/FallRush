@@ -358,6 +358,7 @@ namespace FallRush.OnChain
                     Name = inBase ? bs.Name : Names[s] ?? (w.IsBot(s) ? $"Bot {s}" : $"Player {s}"),
                     Places = inBase && bs.Places != null ? (byte[])bs.Places.Clone() : new byte[4],
                     Preset = inBase ? bs.Preset : (byte)s,
+                    Character = inBase ? bs.Character : (byte)0,
                     Tier = inBase ? bs.Tier : default,
                     Reason = inBase ? bs.Reason : default,
                     EliminatedRound = inBase ? bs.EliminatedRound : (byte)0,
@@ -393,6 +394,23 @@ namespace FallRush.OnChain
             return m;
         }
 
+        /// <summary>
+        /// The match's id. The base message is often taken at the pre-join, before the server has dealt: its id is still all
+        /// zeros, so every match looked like the same one. The pre-join itself names the match (<paramref name="hex"/>).
+        /// </summary>
+        public static void CopyMatchId(byte[] fromBase, string hex, byte[] into)
+        {
+            Buffer.BlockCopy(fromBase, 0, into, 0, 16);
+            if (Array.Exists(into, x => x != 0) || hex == null || hex.Length != 32)
+                return;
+            for (var i = 0; i < 16; i++)
+                if (!byte.TryParse(hex.Substring(i * 2, 2), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out into[i]))
+                {
+                    Array.Clear(into, 0, 16);
+                    return;
+                }
+        }
+
         /// <summary>fullchain: the match screen of a whole on-chain match, from the World's director.</summary>
         private MatchStateMessage BuildFullMatch(in WorldView w, double now)
         {
@@ -416,7 +434,7 @@ namespace FallRush.OnChain
                 EventCount = d.EventCount,
             };
             if (b != null)
-                Buffer.BlockCopy(b.MatchId, 0, m.MatchId, 0, 16); // the keeper creates the Match with the server's id
+                CopyMatchId(b.MatchId, OnChainSession.Instance != null ? OnChainSession.Instance.ServerMatchHex : null, m.MatchId); // the keeper creates the Match with the server's id
             d.Seed(m.Seed); // the arena's VRF seed (≠ the Classic seed)
             d.Transcript(m.Transcript);
             if (b == null)
@@ -451,6 +469,7 @@ namespace FallRush.OnChain
                     Name = inBase ? bs.Name : Names[s] ?? (bot ? $"Bot {s}" : $"Player {s}"),
                     Places = _places[s] != null ? (byte[])_places[s].Clone() : new byte[4],
                     Preset = inBase ? bs.Preset : (byte)s,
+                    Character = inBase ? bs.Character : (byte)0,
                     Tier = inBase ? bs.Tier : default,
                     Reason = (ElimReason)d.ElimReason(s),
                     EliminatedRound = (byte)d.ElimRound(s),

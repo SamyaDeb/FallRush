@@ -19,18 +19,22 @@ namespace FallRush.Client
     /// </summary>
     public sealed class MenuScreen : MonoBehaviour
     {
-        private enum Page : byte { Title, Pick, Hub, Busy }
+        private enum Page : byte { Title, Pick, Hub, Busy, Claim }
         private enum Mode : byte { Quick, Create, Join }
 
         private TMP_Text _target;
         private TMP_Text _wallet;
         private TMP_Text _presetName, _presetInfo, _hubName, _hubTier, _hubTierInfo, _status, _busyText, _playLabel;
         private Image _presetSwatch;
+        private RectTransform _skinRow;
+        private Button[] _skinDots;
         private Button _walletButton, _play;
         private bool _walletBusy;
         private GameObject _settings;
         private static bool _quickPlayed, _seenTitle;
         private RushlingRing _ring;
+        private ClaimRoom _claim;
+        private Button _select;
         private RectTransform _titleGroup, _pickGroup, _hubGroup, _busyGroup, _devPanel;
         private RectTransform _logo, _tagline;
         private TMP_InputField _codeField;
@@ -57,6 +61,9 @@ namespace FallRush.Client
             BuildPick(canvas);
             BuildHub(canvas);
             BuildBusy(canvas);
+            _claim = ClaimRoom.Create((RectTransform)canvas, _hubGroup, cam, _ring, () => Show(Page.Claim), () => Show(Page.Hub), OnMissions);
+            _claim.Group.gameObject.SetActive(false);
+            MissionsClient.Begin();
 
             var ver = UiKit.Label(canvas, $"build {Application.version} · protocol v{Protocol.Version} · devnet", 11, UiKit.Grape);
             var vrt = (RectTransform)ver.transform;
@@ -159,16 +166,29 @@ namespace FallRush.Client
             UiKit.RoundButton(_pickGroup, UiIcon.None, "▶", UiKit.Magenta, 76f, () => Turn(1), Color.white);
             Place((RectTransform)_pickGroup.GetChild(_pickGroup.childCount - 1), new Vector2(0.5f, 0.5f), new Vector2(330f, 10f), new Vector2(76f, 76f));
 
-            var card = UiKit.MakeCard(_pickGroup, UiKit.CardSize.M, UiKit.CardHue.Grape, "MY RUSHLING", new Vector2(520f, 196f), UiIcon.Capsule);
-            Place(card.Root, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(520f, 196f));
+            var card = UiKit.MakeCard(_pickGroup, UiKit.CardSize.M, UiKit.CardHue.Grape, "MY RUSHLING", new Vector2(520f, 214f), UiIcon.Capsule);
+            Place(card.Root, new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(520f, 214f));
             var top = UiKit.Row(card.Body, 40f, 10f, TextAnchor.MiddleCenter);
             _presetSwatch = UiKit.Dot(top, Color.white, 22f);
             _presetName = UiKit.Label(top, string.Empty, 32, UiKit.Ink, FontStyle.Bold, 40);
             _presetName.GetComponent<LayoutElement>().preferredWidth = 260;
             _presetInfo = UiKit.Label(card.Body, string.Empty, 14, UiKit.Grape, FontStyle.Bold, 20);
+            _skinRow = UiKit.Row(card.Body, 34f, 10f, TextAnchor.MiddleCenter); // Tumble's skins, in place of the info line
+            _skinRow.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = false; // round dots
+            _skinDots = new Button[Characters.Skins.Length];
+            for (var i = 0; i < _skinDots.Length; i++)
+            {
+                var skin = i;
+                _skinDots[i] = UiKit.RoundButton(_skinRow, UiIcon.None, string.Empty, Characters.SkinMain(i), 32f, () => PickSkin(skin), Color.white);
+                var dot = UiKit.Dot(_skinDots[i].transform, Characters.SkinAccent(i), 13f).rectTransform.parent;
+                var drt = (RectTransform)dot;
+                drt.anchorMin = drt.anchorMax = drt.pivot = new Vector2(0.5f, 0.5f);
+                drt.anchoredPosition = Vector2.zero;
+            }
+
             var row = UiKit.Row(card.Body, 54f, 10f, TextAnchor.MiddleCenter);
             NameField(row, 250f);
-            var select = UiKit.Button(row, "SELECT", UiKit.SunYellow, () => Show(Page.Hub));
+            var select = _select = UiKit.Button(row, "SELECT", UiKit.SunYellow, Select);
             var sle = select.GetComponent<LayoutElement>();
             sle.preferredWidth = sle.minWidth = 180f;
             sle.minHeight = 52f;
@@ -260,9 +280,9 @@ namespace FallRush.Client
 
             // dev (?dev=1): the old dev entries behind one button
             _wallet = UiKit.Label(_hubGroup, string.Empty, 12, UiKit.Ink, FontStyle.Normal, 18);
-            Place((RectTransform)_wallet.transform, new Vector2(0f, 0f), new Vector2(24f, 30f), new Vector2(460f, 18f));
+            Place((RectTransform)_wallet.transform, new Vector2(0f, 0f), new Vector2(510f, 30f), new Vector2(300f, 18f));
             _target = UiKit.Label(_hubGroup, string.Empty, 12, UiKit.Grey, FontStyle.Normal, 18);
-            Place((RectTransform)_target.transform, new Vector2(0f, 0f), new Vector2(24f, 10f), new Vector2(460f, 18f));
+            Place((RectTransform)_target.transform, new Vector2(0f, 0f), new Vector2(510f, 10f), new Vector2(300f, 18f));
             _devPanel = UiKit.Panel(_hubGroup, new Vector2(420f, 520f), UiKit.CloudWhite);
             Place(_devPanel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(420f, 520f));
             _walletButton = UiKit.Button(_devPanel, "Connect Wallet (dev)", UiKit.Mint, OnConnectWallet);
@@ -373,12 +393,19 @@ namespace FallRush.Client
             SetGroup(_pickGroup, s == Page.Pick);
             SetGroup(_hubGroup, s == Page.Hub);
             SetGroup(_busyGroup, s == Page.Busy);
-            _ring.Layout(s == Page.Hub || s == Page.Busy, false, s == Page.Pick);
+            SetGroup(_claim.Group, s == Page.Claim);
+            _ring.Layout(s == Page.Hub || s == Page.Busy || s == Page.Claim, false, s == Page.Pick);
+            if (s != Page.Pick && _ring.Picked != RushlingRing.Wearing)
+                _ring.Pick(RushlingRing.Wearing, false); // looked at Tumble without having him: back to your own
+            _claim.OnPage(s == Page.Hub, s == Page.Claim);
             if (s == Page.Title)
             {
                 UiMotion.SlideIn(_logo, new Vector2(0f, 160f));
                 UiMotion.Show(_tagline, 0.12f);
             }
+
+            if (s == Page.Pick)
+                ShowPreset(); // Tumble may be the one in front
 
             if (s == Page.Hub)
             {
@@ -405,17 +432,57 @@ namespace FallRush.Client
         private void Turn(int d)
         {
             _ring.Step(d);
-            GameSettings.CosmeticPreset = _ring.Picked;
-            NetBootstrap.PreferredPreset = GameSettings.CosmeticPreset;
+            TakePicked();
+            GameAudio.Ui(GameAudio.UiCue.Pop);
+        }
+
+        /// <summary>The one in front becomes yours: a Rushling, or Tumble when you have him (locked, you only look at him).</summary>
+        private void TakePicked()
+        {
+            if (_ring.Picked < RushlingRing.TumbleAt)
+            {
+                GameSettings.CosmeticPreset = _ring.Picked;
+                NetBootstrap.PreferredPreset = GameSettings.CosmeticPreset;
+                if (MissionsClient.Worn("character") != null)
+                    MissionsClient.Wear("character", null);
+            }
+            else if (MissionsClient.Owns(MissionsClient.TumbleItem))
+                MissionsClient.Wear("character", MissionsClient.TumbleItem);
+            ShowPreset();
+        }
+
+        /// <summary>One of Tumble's skins (they all come with him).</summary>
+        private void PickSkin(int skin)
+        {
+            if (!Characters.HasTumble || skin == Characters.TumbleSkin)
+                return;
+            Characters.TumbleSkin = skin;
+            _ring.TumbleSkinPicked();
             GameAudio.Ui(GameAudio.UiCue.Pop);
             ShowPreset();
+        }
+
+        private void Select() => Show(_ring.Picked == RushlingRing.TumbleAt && !Characters.HasTumble ? Page.Claim : Page.Hub);
+
+        /// <summary>New mission progress, a prize, or something worn.</summary>
+        private void OnMissions()
+        {
+            _ring.ShowTumble(MissionsClient.On || Characters.HasTumble);
+            if (_screen != Page.Pick && _ring.Picked != RushlingRing.Wearing)
+                _ring.Pick(RushlingRing.Wearing, false);
+            if (_screen == Page.Hub)
+                RefreshHub();
+            else if (_screen == Page.Pick)
+                ShowPreset();
         }
 
         private void Update()
         {
             var kb = UnityEngine.InputSystem.Keyboard.current;
             var mouse = UnityEngine.InputSystem.Mouse.current;
-            var typing = _codeField != null && _codeField.isFocused || UnityEngine.EventSystems.EventSystem.current?.currentSelectedGameObject?.GetComponent<TMP_InputField>() != null;
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            var picked = es != null ? es.currentSelectedGameObject : null; // (a rebuilt mission row destroys the button just clicked: Unity's null check, not ?.)
+            var typing = _codeField != null && _codeField.isFocused || picked != null && picked.GetComponent<TMP_InputField>() != null;
             switch (_screen)
             {
                 case Page.Title:
@@ -430,7 +497,7 @@ namespace FallRush.Client
                         if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)
                             Turn(1);
                         if (kb.enterKey.wasPressedThisFrame)
-                            Show(Page.Hub);
+                            Select();
                     }
 
                     // drag (over the 3D ring, not on a panel) or scroll turns the ring
@@ -453,12 +520,10 @@ namespace FallRush.Client
                         {
                             _dragging = false;
                             _ring.Snap();
-                            if (_ring.Picked != GameSettings.CosmeticPreset)
-                            {
-                                GameSettings.CosmeticPreset = _ring.Picked;
-                                NetBootstrap.PreferredPreset = GameSettings.CosmeticPreset;
+                            if (_ring.Picked != RushlingRing.Wearing)
+                                TakePicked();
+                            else
                                 ShowPreset();
-                            }
                         }
 
                         var sc = mouse.scroll.ReadValue().y;
@@ -466,6 +531,10 @@ namespace FallRush.Client
                             Turn(sc > 0f ? -1 : 1);
                     }
 
+                    break;
+                case Page.Claim:
+                    if (kb != null && kb.escapeKey.wasPressedThisFrame && !_claim.Busy)
+                        Show(Page.Hub);
                     break;
                 case Page.Hub:
                     if (kb != null && kb.enterKey.wasPressedThisFrame && !typing)
@@ -480,7 +549,9 @@ namespace FallRush.Client
                 return;
             var p = CosmeticPresets.Get(GameSettings.CosmeticPreset);
             var nm = string.IsNullOrWhiteSpace(GameSettings.PlayerName) ? "Guest" : GameSettings.PlayerName;
-            _hubName.text = $"{nm}\n<size=15><color=#7B2FF7>{p.Name}</color></size>";
+            var title = MissionsClient.Worn("title");
+            var look = Characters.IdOf(Characters.Mine) == Characters.Dino ? TumbleName() : p.Name;
+            _hubName.text = $"{nm}\n<size=15><color=#7B2FF7>{(title != null ? $"{MissionsClient.NameOf(title)} · {look}" : look)}</color></size>";
             _hubTier.text = $"Your tier: <color=#7B2FF7>{PlayerTier.Name}</color>";
             _hubTierInfo.text = PlayerTier.Tier < 2 ? $"{PlayerTier.ToNext} pts to {PlayerTier.Names[PlayerTier.Tier + 1]} · rounds +1, Finals +4, crowns +10" : $"Top tier · {PlayerTier.Crowns} crowns";
             for (var i = 0; i < 3; i++)
@@ -650,6 +721,8 @@ namespace FallRush.Client
             if (boot == null)
                 return;
             NetBootstrap.SkillTier = PlayerTier.Tier;
+            NetBootstrap.CharacterItem = MissionsClient.Worn("character") == MissionsClient.TumbleItem ? CharacterCheck.ItemOf(Characters.TumbleSkin) : null;
+            NetBootstrap.CharacterWallet = MissionsClient.Now?.wallet;
             boot.ResolveTarget();
             boot.Connect();
             ScreenFx.Close();
@@ -711,12 +784,36 @@ namespace FallRush.Client
 
         private void ShowPreset()
         {
+            if (_ring != null && _ring.Picked == RushlingRing.TumbleAt)
+            {
+                var yours = Characters.HasTumble;
+                var skin = Characters.TumbleSkin;
+                _presetName.text = yours ? TumbleName() : "Tumble";
+                _presetSwatch.color = yours ? Characters.SkinMain(skin) : Color.white;
+                _presetInfo.text = $"Win 1 Crown, or collect his 5 spikes · {Characters.Skins.Length} skins";
+                ShowSkins(yours);
+                for (var i = 0; i < _skinDots.Length; i++)
+                    _skinDots[i].transform.localScale = Vector3.one * (i == skin ? 1.25f : 0.9f);
+                UiKit.SetButtonText(_select, yours ? "SELECT" : "HOW?");
+                return;
+            }
+
+            ShowSkins(false);
+            UiKit.SetButtonText(_select, "SELECT");
             var p = CosmeticPresets.Get(GameSettings.CosmeticPreset);
             _presetName.text = p.Name;
             _presetSwatch.color = UiKit.Hex(p.Shell);
             _presetInfo.text = $"{p.Emblem} emblem · {Topper(p.Topper)} · {p.Face.ToString().ToLowerInvariant()} face · {p.Key.ToString().ToLowerInvariant()} key";
             if (_ring != null)
-                _ring.Pick(GameSettings.CosmeticPreset, false);
+                _ring.Pick(GameSettings.CosmeticPreset, false); // (Tumble returned above)
+        }
+
+        private static string TumbleName() => Characters.TumbleSkin > 0 ? "Tumble " + Characters.Skins[Characters.TumbleSkin] : "Tumble";
+
+        private void ShowSkins(bool on)
+        {
+            _skinRow.gameObject.SetActive(on);
+            _presetInfo.gameObject.SetActive(!on);
         }
 
         private static string Topper(CosmeticPresets.Topper t) => t switch

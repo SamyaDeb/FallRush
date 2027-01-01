@@ -9,6 +9,9 @@
 //   POST /api/faucet-gate {burner} the per-IP / per-session soft limit for the chips faucet (signs nothing; on-chain
 //                                 the faucet is limited per wallet only)
 //   GET  /api/features            P7-UX: {rooms, mm} kill switches read by the game's play hub
+//   GET  /api/missions?wallet=    You Claim (docs/22): missions, week card, Tumble's spikes, the chest, what is owned
+//   POST /api/missions {action, id, wallet, t, sig}  claim | open, signed by the guest wallet (no transaction)
+//   GET  /api/missions/owns?wallet=&item=  the game servers ask this before they show a character to the others
 //   POST /api/room {botMix}       P7-UX: a private room: reserves an idle server (an arena while another arena stays
 //                                 public, else a Classic-only server) and writes ROOMS/<gs>.json for it → {code, url}
 //   GET  /api/room/:code          P7-UX: the room's server URL + state (invite links)
@@ -22,6 +25,7 @@ import { readFileSync, existsSync, readdirSync, statSync, writeFileSync, rmSync,
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
+import { Missions } from "./missions.ts";
 import { serverIdle, keeperIdle, idle, lowFlags, seasonPause, PUBLIC_PHASES, LOW_DEFAULTS } from "./policy.ts";
 
 const PORT = Number(process.env.PORT ?? 3112);
@@ -34,6 +38,8 @@ const STATUS_FILES: Record<string, string> = parseMap(process.env.STATUS_FILES);
 const ROOMS = process.env.ROOMS ?? "";
 const ROOMS_ON = process.env.ROOMS_ON !== "0" && !!ROOMS;
 const MM_ON = process.env.MM_ON !== "0";
+// You Claim (docs/22): missions + the reward chest; MISSIONS_ON=0 hides them in the game
+const MISSIONS_ON = process.env.MISSIONS_ON !== "0";
 // submission: judge mode (POST /api/judge): a private room on an on-chain arena (full mode: all 4 rounds on-chain; hybrid fallback: rounds 1–3 fast-forwarded)
 const JUDGE_ON = process.env.JUDGE_ON !== "0" && ROOMS_ON;
 const JUDGE_PER_IP_HOUR = Number(process.env.JUDGE_PER_IP_HOUR ?? 4);
@@ -288,6 +294,20 @@ async function housekeeping() {
   for (const d of ds.slice(KEEP)) { try { rmSync(join(ARCHIVE, d.id), { recursive: true, force: true }); } catch {} }
 }
 setInterval(() => { housekeeping().catch(() => {}); }, 30_000);
+
+// ------------------------------------------------------------------ You Claim: missions (missions.ts)
+const missions = MISSIONS_ON ? new Missions(join(ARCHIVE, "missions.json")) : null;
+let missionsAt = 0;
+/** Newest matches last, so days and stamps are counted in order; summaries are cached, so this is cheap. */
+function countMissions() {
+  if (!missions || Date.now() - missionsAt < 3000) return;
+  missionsAt = Date.now();
+  try { const n = missions.ingest(matchDirs().map((d) => d.id).reverse(), summaryOf); if (n) console.log(`[missions] counted ${n} match(es)`); }
+  catch (e: any) { console.warn("[missions] count", e?.message ?? e); }
+}
+if (missions) { setTimeout(countMissions, 1000); setInterval(countMissions, 10_000); }
+const missionIp: Record<string, number[]> = {};
+setInterval(() => { for (const k of Object.keys(missionIp)) if (!recent(missionIp[k], 60_000).length) delete missionIp[k]; }, 600_000);
 
 // ------------------------------------------------------------------ gas + faucet gate
 const ipOf0 = (req: IncomingMessage) => String(req.headers["x-real-ip"] ?? req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?").split(",")[0].trim();
@@ -551,7 +571,23 @@ createServer(async (req, res) => {
       // beta audit: a file pruned mid-stream used to throw an uncaught error and crash the indexer (rooms lost)
       return void createReadStream(f).on("error", () => res.destroy()).pipe(res);
     }
-    if (p === "/features") return send(res, 200, { ok: true, rooms: ROOMS_ON, mm: MM_ON, judge: JUDGE_ON });
+    if (p === "/features") return send(res, 200, { ok: true, rooms: ROOMS_ON, mm: MM_ON, judge: JUDGE_ON, missions: MISSIONS_ON });
+    if (p === "/missions" || p === "/missions/owns") {
+      if (!missions) return send(res, 503, { ok: false, error: "missions are off right now" });
+      countMissions();
+      if (req.method === "POST" && p === "/missions") {
+        const ip = ipOf(req);
+        missionIp[ip] = recent(missionIp[ip], 60_000);
+        if (missionIp[ip].length >= 60) return send(res, 429, { ok: false, error: "too fast: try again in a minute" });
+        missionIp[ip].push(Date.now());
+        const r = missions.act(await bodyOf(req));
+        return send(res, r.code, r.body);
+      }
+      const w = u.searchParams.get("wallet") ?? "";
+      if (!SAFE.test(w)) return send(res, 400, { ok: false, error: "bad wallet" });
+      if (p === "/missions/owns") return send(res, 200, { ok: true, owns: missions.owns(w, u.searchParams.get("item") ?? "") });
+      return send(res, 200, { ok: true, ...missions.view(w) });
+    }
     if (p === "/judge" && req.method === "POST") { const r = await createJudge(ipOf(req)); return send(res, r.code, r.body); }
     if (p === "/room" && req.method === "POST") { const b = await bodyOf(req); const r = await createRoom(ipOf(req), Number(b.botMix ?? 1)); return send(res, r.code, r.body); }
     m = p.match(/^\/room\/([A-Za-z0-9]{4,8})$/);

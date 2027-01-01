@@ -10,6 +10,9 @@
 //  * travelling chevron light for conveyor belts (uv2.x = chevron index, _Scroll = wave position, MPB)
 //  * Rushling extras (uv2.y flags): 1 = LED screen face (atlas _FaceMap, offset _FaceST, emissive, unlit),
 //    2 = wind-up key vertices (spun about the key shaft by _KeyAngle in object space), 3 = no outline hull
+//  * Characters (docs/21, mesh from tools/blender/characters/game.py): _Drawn = flat colour with one crisp shade like the
+//    sketches; uv2.y 5 = eyes (_FaceST.zw picks the expression in _BaseMap), 6 + 0..0.98 = tail (wags by _KeyAngle about
+//    _KeyPivot), 8 = thin outline (teeth, tongue); uv2.x = 1 = the crest (flops with the lid hinge)
 //  * _Unlit blends lighting out (clouds, effects, the silhouette test); _Emission adds glow; alpha from _BaseColor.a
 //    when the material is set up as transparent (_SrcBlend/_DstBlend/_ZWrite, queue 3000)
 //  * Outline pass (LightMode SRPDefaultUnlit): only enabled on Rushling materials (Material.SetShaderPassEnabled)
@@ -57,6 +60,7 @@ Shader "FallRush/Toon"
         _LidPivot("Lid hinge (object)", Vector) = (0, 0.54, -0.31, 0)
         _OutlineColor("Outline colour", Color) = (0.165, 0.07, 0.31, 1)
         _OutlineWidth("Outline width (m)", Float) = 0.016
+        _Drawn("Drawn character (flat, one crisp shade)", Range(0,1)) = 0
         _ShadowKeep("Sun kept in full cast shadow (soft look)", Range(0,1)) = 0.25
         [HideInInspector] _SrcBlend("_SrcBlend", Float) = 1
         [HideInInspector] _DstBlend("_DstBlend", Float) = 0
@@ -100,6 +104,7 @@ Shader "FallRush/Toon"
             half4 _OutlineColor;
             float _OutlineWidth;
             half _ShadowKeep;
+            half _Drawn;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
@@ -117,6 +122,13 @@ Shader "FallRush/Toon"
                 float s = sin(_KeyAngle), c = cos(_KeyAngle);
                 float3 q = p - _KeyPivot.xyz;
                 q.xy = float2(q.x * c - q.y * s, q.x * s + q.y * c);
+                p = q + _KeyPivot.xyz;
+            }
+            else if (flag > 5.9 && flag < 7.0) // a character's tail: bends more towards the tip
+            {
+                float s = sin(_KeyAngle * (flag - 6.0)), c = cos(_KeyAngle * (flag - 6.0));
+                float3 q = p - _KeyPivot.xyz;
+                q.xz = float2(q.x * c - q.z * s, q.x * s + q.z * c);
                 p = q + _KeyPivot.xyz;
             }
             return p;
@@ -151,6 +163,11 @@ Shader "FallRush/Toon"
             {
                 float s = sin(_KeyAngle), c = cos(_KeyAngle);
                 n.xy = float2(n.x * c - n.y * s, n.x * s + n.y * c);
+            }
+            else if (flag > 5.9 && flag < 7.0)
+            {
+                float s = sin(_KeyAngle * (flag - 6.0)), c = cos(_KeyAngle * (flag - 6.0));
+                n.xz = float2(n.x * c - n.z * s, n.x * s + n.z * c);
             }
             return n;
         }
@@ -245,6 +262,8 @@ Shader "FallRush/Toon"
                 o.positionWS = pos.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(n);
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                if (abs(v.uv2.y - 5.0) < 0.5)
+                    o.uv += _FaceST.zw; // a character's eyes: the expression's cell
                 o.uv2 = v.uv2;
                 o.positionOS = p;
                 o.color = v.color;
@@ -270,6 +289,8 @@ Shader "FallRush/Toon"
                 }
                 half3 albedo = tex.rgb * _BaseColor.rgb * vcol;
                 albedo = lerp(albedo, dot(albedo, half3(0.3h, 0.59h, 0.11h)).xxx, _Desat);
+                if (_Drawn > 0.5h && _Desat > 0.5h)
+                    albedo = lerp(half3(0.023h, 0.006h, 0.077h), 0.97h, smoothstep(0.25h, 0.8h, albedo.r)); // an unpainted character: paper white, the ink lines stay
 
                 // Travelling chevron light (conveyors): the chevron whose index matches the wave is lit.
                 if (_Scroll > -999.0 && i.uv2.x > 0.5 && _RushlingMesh < 0.5)
@@ -351,6 +372,15 @@ Shader "FallRush/Toon"
                     lit += _FR_SkyHorizon.rgb * (fres * fres * 0.22h * notTop) * step(0.5h, i.dual.w);
                 }
 
+                if (_Drawn > 0.5h)
+                {
+                    // Flat paint, one crisp shade on the side away from the sun; a cast shadow shades it the same way.
+                    half t = smoothstep(0.36h, 0.38h, ndl) * lerp(1.0h, smoothstep(0.3h, 0.7h, sun.shadowAttenuation), soft);
+                    if (i.uv2.y > 7.5)
+                        t = 1.0h; // teeth and tongue stay bright
+                    lit = albedo * lerp(half3(0.66h, 0.66h, 0.72h), half3(1, 1, 1), t);
+                }
+
                 half3 col = lerp(lit, albedo, _Unlit) + _Emission.rgb;
 
                 // LED screen face: emissive glyph atlas (unlit), flagged by uv2.y = 1.
@@ -406,7 +436,7 @@ Shader "FallRush/Toon"
                 float3 p = Lid(SpinKey(v.positionOS.xyz, v.uv2.y), v.uv2.x * _RushlingMesh);
                 float3 n = LidN(SpinKeyN(v.normalOS, v.uv2.y), v.uv2.x * _RushlingMesh);
                 // Small parts (face, goggles, seam, emblem: uv2.y = 1 or 3) get no hull of their own.
-                if (abs(v.uv2.y - 1.0) < 0.5 || abs(v.uv2.y - 3.0) < 0.5)
+                if (abs(v.uv2.y - 1.0) < 0.5 || abs(v.uv2.y - 3.0) < 0.5 || abs(v.uv2.y - 5.0) < 0.5)
                 {
                     o.positionCS = float4(0, 0, -10, 1);
                     return o;
@@ -414,7 +444,7 @@ Shader "FallRush/Toon"
                 float3 ws = TransformObjectToWorld(p);
                 float3 nws = normalize(TransformObjectToWorldNormal(n));
                 float dist = length(GetCameraPositionWS() - ws);
-                ws += nws * _OutlineWidth * clamp(dist * 0.06, 1.0, 2.6);
+                ws += nws * _OutlineWidth * (v.uv2.y > 7.5 ? 0.55 : 1.0) * clamp(dist * 0.06, 1.0, 2.6);
                 o.positionCS = TransformWorldToHClip(ws);
                 o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;

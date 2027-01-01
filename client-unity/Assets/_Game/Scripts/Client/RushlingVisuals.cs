@@ -118,6 +118,76 @@ namespace FallRush.Client
         /// <summary>The cosmetic preset currently shown (G2.2 "My Rushling").</summary>
         public int Preset => _preset;
 
+        private Characters _char; // null = the Rushling
+        private int _charId;
+        private static readonly int DrawnId = Shader.PropertyToID("_Drawn");
+
+        /// <summary>The look shown (<see cref="Characters.Look"/>: character + skin; 0 = the Rushling).</summary>
+        public int Character => _charId;
+
+        /// <summary>Swaps the whole body for a character (visual only: same capsule, same moves). Cheap when unchanged.</summary>
+        public void SetCharacter(int id)
+        {
+            if (id == _charId)
+                return;
+            _charId = id;
+            _char = Characters.Get(id);
+            _bodyF.sharedMesh = _char != null ? _char.Body : RushlingParts.Body(_preset);
+            FillLimbMesh();
+            _armsInit = false;
+            _feetInit = false;
+            LimbMaterial();
+            PlainBlock();
+            ApplyBody();
+        }
+
+        private bool _blank;
+        private static readonly int DesatId = Shader.PropertyToID("_Desat");
+
+        /// <summary>A character you do not have yet: white, unpainted, only the ink line (docs/21 teaser look).</summary>
+        public void SetUnpainted(bool on)
+        {
+            if (on == _blank)
+                return;
+            _blank = on;
+            FillLimbMesh();
+            _armsInit = _feetInit = false;
+            PlainBlock();
+            ApplyBody();
+        }
+
+        /// <summary>You Claim: a cartoon roll about the body's centre (degrees; x = somersault, z = sideways). Menu scenes only.</summary>
+        public Vector2 Roll;
+
+        public void ClearDizzy() => _starsLeft = 0f;
+
+        /// <summary>A drawn character's arms and feet have the ink outline too (near the camera, like the body); the noodles never do.</summary>
+        private void LimbMaterial() => _limbsR.sharedMaterial = _char != null && _outline ? _hullMat ??= _bodyR.sharedMaterial : NoHull();
+
+        /// <summary>The limbs' shader values: outline width, grey / silhouette, drawn paint.</summary>
+        private void PlainBlock()
+        {
+            _plainMpb.Clear();
+            _plainMpb.SetFloat(OutlineWidthId, _char != null ? _char.Outline : LimbOutline);
+            if (_char != null)
+                _plainMpb.SetFloat(DrawnId, 1f);
+            if (_grey)
+                _plainMpb.SetFloat("_Desat", 1f);
+            else if (_blank && _char != null)
+            {
+                _plainMpb.SetFloat(DesatId, 1f);
+                _plainMpb.SetColor(BaseColorId, new Color(2.3f, 2.3f, 2.35f, 1f));
+            }
+
+            if (Silhouette)
+            {
+                _plainMpb.SetColor(BaseColorId, Color.black);
+                _plainMpb.SetFloat(UnlitId, 1f);
+            }
+
+            _limbsR.SetPropertyBlock(_plainMpb);
+        }
+
         public void Build(int slot, Material lit, Material unlit) => Build(slot, CosmeticPresets.ForBot(slot), lit, unlit);
 
         public void Build(int slot, int preset, Material lit, Material unlit)
@@ -175,7 +245,8 @@ namespace FallRush.Client
             if (preset == _preset)
                 return;
             _preset = preset;
-            _bodyF.sharedMesh = RushlingParts.Body(preset);
+            if (_char == null)
+                _bodyF.sharedMesh = RushlingParts.Body(preset);
             _faceTint = RushlingParts.FaceTint(CosmeticPresets.Get(preset).Face);
             ApplyBody();
         }
@@ -210,6 +281,8 @@ namespace FallRush.Client
             _outline = on;
             _hullMat ??= _bodyR.sharedMaterial;
             _bodyR.sharedMaterial = on ? _hullMat : NoHull();
+            if (_char != null)
+                LimbMaterial();
         }
 
         private void BuildLimbs()
@@ -217,12 +290,46 @@ namespace FallRush.Client
             var go = new GameObject("Limbs");
             go.transform.SetParent(transform.parent, false);
             go.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            _limbMesh = new Mesh { name = "Limbs" };
+            _limbMesh.MarkDynamic();
+            FillLimbMesh();
+            go.AddComponent<MeshFilter>().sharedMesh = _limbMesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = NoHull();
+            mr.shadowCastingMode = ShadowCastingMode.On;
+            mr.receiveShadows = true;
+            mr.lightProbeUsage = LightProbeUsage.Off;
+            mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            _limbsR = mr;
+            PlainBlock();
+            _armGo[0] = go;
+        }
+
+        /// <summary>Lays out the limb mesh (arms, hands, feet) for the current look; the positions are written every frame.</summary>
+        private void FillLimbMesh()
+        {
             var mitt = RushlingParts.Shapes.Sphere(RushlingParts.MittSeg, RushlingParts.MittRings);
-            var foot = ProcMeshCylinder8();
+            var foot = _char != null ? RushlingParts.Shapes.Sphere(Characters.FootSeg, Characters.FootRings) : ProcMeshCylinder8();
             _mittV = mitt.vertices;
             _mittN = mitt.normals;
             _footV = foot.vertices;
             _footN = foot.normals;
+            for (var i = 0; i < _footV.Length; i++)
+            {
+                var v = _footV[i];
+                if (_char == null)
+                {
+                    _footV[i] = new Vector3(v.x * 0.1f, v.y * 0.05f + 0.05f, v.z * 0.12f);
+                    continue;
+                }
+
+                // A round toe-first foot, flat underneath.
+                var s = _char.FootSize;
+                _footV[i] = new Vector3(v.x * 2f * s.x, Mathf.Max(0.004f, v.y * 2f * s.y + s.y * 0.9f), v.z * 2f * s.z + 0.035f);
+                var n = _footN[i];
+                _footN[i] = new Vector3(n.x / s.x, n.y / s.y, n.z / s.z).normalized;
+            }
+
             var rings = TubeSegments + 1;
             var armN = rings * TubeSides;
             _mittOff0 = 2 * armN;
@@ -232,7 +339,7 @@ namespace FallRush.Client
             _ln = new Vector3[total];
             var cols = new Color[total];
             for (var i = 0; i < total; i++)
-                cols[i] = i < _footOff0 ? DomeWhite : FootColor;
+                cols[i] = _char != null ? (_blank ? Color.white : _char.Limbs) : i < _footOff0 ? DomeWhite : FootColor;
             var tris = new System.Collections.Generic.List<int>();
             var tube = TubeTriangles(rings);
             for (var a = 0; a < 2; a++)
@@ -246,23 +353,11 @@ namespace FallRush.Client
             for (var a = 0; a < 2; a++)
                 foreach (var t in ft)
                     tris.Add(_footOff0 + a * _footV.Length + t);
-            _limbMesh = new Mesh { name = "Limbs" };
-            _limbMesh.MarkDynamic();
+            _limbMesh.Clear();
             _limbMesh.vertices = _lv;
             _limbMesh.normals = _ln;
             _limbMesh.colors = cols;
             _limbMesh.SetTriangles(tris, 0);
-            go.AddComponent<MeshFilter>().sharedMesh = _limbMesh;
-            var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = NoHull();
-            mr.shadowCastingMode = ShadowCastingMode.On;
-            mr.receiveShadows = true;
-            mr.lightProbeUsage = LightProbeUsage.Off;
-            mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
-            _limbsR = mr;
-            _plainMpb.SetFloat(OutlineWidthId, LimbOutline);
-            mr.SetPropertyBlock(_plainMpb);
-            _armGo[0] = go;
         }
 
         private static Mesh ProcMeshCylinder8() => RushlingParts.Shapes.Cylinder8;
@@ -270,7 +365,7 @@ namespace FallRush.Client
         private void WriteMitt(int a, Vector3 c)
         {
             var o = _mittOff0 + a * _mittV.Length;
-            var d = MittRadius * 2f;
+            var d = (_char != null ? _char.HandRadius : MittRadius) * 2f;
             for (var i = 0; i < _mittV.Length; i++)
             {
                 _lv[o + i] = c + _mittV[i] * d;
@@ -284,11 +379,9 @@ namespace FallRush.Client
             var t = _feet[f];
             var pos = t.position;
             var rot = t.rotation;
-            var scale = new Vector3(0.1f, 0.05f, 0.12f);
             for (var i = 0; i < _footV.Length; i++)
             {
-                var v = _footV[i];
-                _lv[o + i] = pos + rot * new Vector3(v.x * scale.x, v.y * scale.y + 0.05f, v.z * scale.z);
+                _lv[o + i] = pos + rot * _footV[i];
                 _ln[o + i] = rot * _footN[i];
             }
         }
@@ -360,11 +453,7 @@ namespace FallRush.Client
             if (_grey == on)
                 return;
             _grey = on;
-            _plainMpb.Clear();
-            _plainMpb.SetFloat(OutlineWidthId, LimbOutline);
-            if (on)
-                _plainMpb.SetFloat("_Desat", 1f);
-            _limbsR.SetPropertyBlock(_plainMpb);
+            PlainBlock();
             ApplyBody();
         }
 
@@ -372,15 +461,7 @@ namespace FallRush.Client
         public void SetSilhouette(bool on)
         {
             Silhouette = on;
-            _plainMpb.Clear();
-            _plainMpb.SetFloat(OutlineWidthId, LimbOutline);
-            if (on)
-            {
-                _plainMpb.SetColor(BaseColorId, Color.black);
-                _plainMpb.SetFloat(UnlitId, 1f);
-            }
-
-            _limbsR.SetPropertyBlock(_plainMpb);
+            PlainBlock();
             if (on)
                 _starsR.SetPropertyBlock(_plainMpb);
             else
@@ -775,6 +856,8 @@ namespace FallRush.Client
                 _hop += Mathf.Sin(u * Mathf.PI) * 0.18f;
             }
 
+            if (Roll != Vector2.zero)
+                rot = Quaternion.Euler(0f, 0f, Roll.y) * Quaternion.Euler(Roll.x, 0f, 0f) * rot;
             _tilt.localRotation = rot;
             // Lying down lowers the body centre (0.5 m standing → ~0.32 m on its side) so it rests on the floor.
             _tilt.localPosition = new Vector3(0f, 0.5f - 0.18f * lie + bob + _hop, 0f);
@@ -786,6 +869,17 @@ namespace FallRush.Client
             // ---- key ----
             _keyBoost = Mathf.Max(0f, _keyBoost - dt);
             _keyAngle = Mathf.Repeat(_keyAngle + (60f + hspeed * 110f + _keyBoost * 900f) * (diving || sliding ? 3f : 1f) * (1f - 0.9f * woozy) * dt, 360f); // tired: the wind-up key runs down
+            if (_char != null)
+            {
+                // The tail: a lazy wag standing still, a quick one running, a happy one cheering; it drags behind turns.
+                var happy = _emote != 0 || _pose == Pose.Qualified || _pose == Pose.Champion;
+                var rateHz = woozy > 0f ? 0.4f : happy ? 3f : 0.7f + hspeed * 0.32f;
+                _tailPhase = Mathf.Repeat(_tailPhase + rateHz * dt * Mathf.PI * 2f, Mathf.PI * 2f);
+                var amp = reduced ? 4f : happy ? 26f : Mathf.Lerp(11f, 20f, speedN);
+                var tail = Mathf.Sin(_tailPhase) * amp + Mathf.Clamp(_yawRate * 0.06f, -28f, 28f);
+                _tailDeg = Mathf.Lerp(_tailDeg, tail, 1f - Mathf.Exp(-dt * 14f));
+            }
+
             ApplyBody();
 
             // ---- dizzy swirls ----
@@ -799,7 +893,7 @@ namespace FallRush.Client
             {
                 // Classic orbit: the ring spins and wobbles, and bobs a little (reduced motion: still, no spin).
                 _starsRoot.localRotation = reduced ? Quaternion.Euler(8f, 0f, 0f) : Quaternion.Euler(10f + Mathf.Sin(_time * 5f) * 7f, -_time * 6f * Mathf.Rad2Deg, 0f);
-                _starsRoot.localPosition = new Vector3(0f, 1.2f + (reduced ? 0f : Mathf.Sin(_time * 9f) * 0.02f), 0f);
+                _starsRoot.localPosition = new Vector3(0f, 1.2f + (_char != null ? _char.StarsUp : 0f) + (reduced ? 0f : Mathf.Sin(_time * 9f) * 0.02f), 0f);
                 var outro = stun > 0 ? 1f : Mathf.Clamp01(_starsLeft / 0.3f); // shrink away in the last 0.3 s
                 var twinkle = reduced ? 1f : 1f + Mathf.Sin(_time * 14f) * 0.08f;
                 _starsRoot.localScale = Vector3.one * (Mathf.SmoothStep(0f, 1f, outro) * twinkle);
@@ -839,6 +933,9 @@ namespace FallRush.Client
                 g = ProcMesh.Glyph.Smug;
             else
                 g = ProcMesh.Glyph.Idle;
+            // A drawn character winks at you while standing still, instead of getting sleepy.
+            if (_char != null && idle && _starsLeft <= 0f && (g == ProcMesh.Glyph.Idle || g == ProcMesh.Glyph.Sleepy))
+                g = Mathf.Repeat(_idleT, 4f) > 2.2f ? ProcMesh.Glyph.Wink : ProcMesh.Glyph.Idle;
             if ((g == ProcMesh.Glyph.Idle || g == ProcMesh.Glyph.Running) && _time >= _blinkAt)
             {
                 _blinkUntil = _time + 0.12f;
@@ -850,7 +947,7 @@ namespace FallRush.Client
             SetGlyph(g);
 
             _flail = !grounded && !diving && stun == 0 ? Mathf.MoveTowards(_flail, 1f, dt * 4f) : Mathf.MoveTowards(_flail, 0f, dt * 6f);
-            var bodyPose = !grounded || diving || sliding || _tumbleT >= 0f || _getUpT >= 0f || _hop > 0.01f || _emote == 4;
+            var bodyPose = !grounded || diving || sliding || _tumbleT >= 0f || _getUpT >= 0f || _hop > 0.01f || _emote == 4 || Roll != Vector2.zero;
             UpdateFeet(feet, vel, grounded && !bodyPose, walking, hspeed, dt);
             UpdateArms(vel, grounded, diving || sliding, stumbling || _stumbleT >= 0f, dt);
             WriteFoot(0);
@@ -859,6 +956,7 @@ namespace FallRush.Client
         }
 
         private float _keyBoost;
+        private float _tailPhase, _tailDeg;
         private float _angryUntil, _smugUntil;
 
         /// <summary>Seconds the stars and woozy look stay after the get-up (visual only; the sim stun is 0.35–0.6 s).</summary>
@@ -888,7 +986,8 @@ namespace FallRush.Client
             var u = Mathf.Repeat(_gait / Mathf.PI, 1f);
             for (var f = 0; f < 2; f++)
             {
-                var side = f == 0 ? -0.12f : 0.12f;
+                var footX = _char != null ? _char.FootX : 0.12f;
+                var side = f == 0 ? -footX : footX;
                 var rest = feet + rot * new Vector3(side, 0f, 0f);
                 if (!_feetInit)
                 {
@@ -960,6 +1059,7 @@ namespace FallRush.Client
         private void UpdateArms(Vector3 vel, bool grounded, bool flat, bool stumbling, float dt)
         {
             var body = _squash;
+            var seg = _char != null ? _char.ArmSegment : ArmSegment;
             var fwd = body.forward;
             var up = body.up;
             var right = body.right;
@@ -968,7 +1068,7 @@ namespace FallRush.Client
             for (var a = 0; a < 2; a++)
             {
                 var side = a == 0 ? -1f : 1f;
-                var shoulder = body.TransformPoint(new Vector3(side * (ProcMesh.R - 0.01f), 0.5f, 0.02f));
+                var shoulder = body.TransformPoint(new Vector3(side * (_char != null ? _char.ShoulderX : ProcMesh.R - 0.01f), 0.5f, 0.02f));
 
                 // Pose the chain wants (loose; the verlet springs lag behind it).
                 Vector3 dir;
@@ -1005,7 +1105,7 @@ namespace FallRush.Client
                 if (!_armsInit)
                 {
                     for (var i = 0; i < ArmPoints; i++)
-                        _arm[a, i] = _armPrev[a, i] = shoulder + dir * (i * ArmSegment);
+                        _arm[a, i] = _armPrev[a, i] = shoulder + dir * (i * seg);
                 }
 
                 // Verlet integration with damping, gravity and a spring toward the pose.
@@ -1014,7 +1114,7 @@ namespace FallRush.Client
                 for (var i = 1; i < ArmPoints; i++)
                 {
                     var p = _arm[a, i];
-                    var target = shoulder + dir * (i * ArmSegment);
+                    var target = shoulder + dir * (i * seg);
                     var accel = (target - p) * k + Vector3.down * 6f;
                     var next = p + (p - _armPrev[a, i]) * 0.86f + accel * dt2;
                     _armPrev[a, i] = p;
@@ -1030,7 +1130,7 @@ namespace FallRush.Client
                         var l = d.magnitude;
                         if (l < 1e-5f)
                             continue;
-                        var corr = d * ((l - ArmSegment) / l);
+                        var corr = d * ((l - seg) / l);
                         if (i == 1)
                             _arm[a, i] -= corr;
                         else
@@ -1097,7 +1197,7 @@ namespace FallRush.Client
 
                 n.Normalize();
                 var b = Vector3.Cross(tangent, n);
-                var radius = TubeRadius * (s == 0 ? 0.9f : 1f);
+                var radius = (_char != null ? _char.ArmRadius : TubeRadius) * (s == 0 ? 0.9f : 1f);
                 for (var k = 0; k < TubeSides; k++)
                 {
                     var ang = k * (Mathf.PI * 2f / TubeSides);
@@ -1157,10 +1257,28 @@ namespace FallRush.Client
             _bodyMpb.SetVector(KeyPivotId, RushlingParts.KeyPivot);
             _bodyMpb.SetFloat(LidAngleId, _lidRad);
             _bodyMpb.SetVector(LidPivotId, RushlingParts.LidPivot);
+            if (_char != null)
+            {
+                _bodyMpb.SetTexture(BaseMapId, _char.Paint);
+                _bodyMpb.SetFloat(DrawnId, 1f);
+                _bodyMpb.SetFloat(OutlineWidthId, _char.Outline);
+                var eyes = Characters.EyeOffset(Characters.For(_glyph == (ProcMesh.Glyph)255 ? ProcMesh.Glyph.Idle : _glyph));
+                _bodyMpb.SetVector(FaceStId, new Vector4(1f, 1f, eyes.x, eyes.y));
+                _bodyMpb.SetFloat(KeyAngleId, _tailDeg * Mathf.Deg2Rad);
+                _bodyMpb.SetVector(KeyPivotId, _char.TailPivot);
+                _bodyMpb.SetFloat(LidAngleId, Mathf.Min(_lidRad * 0.7f, 0.5f)); // the crest flops back when hit
+                _bodyMpb.SetVector(LidPivotId, _char.CrestPivot);
+            }
+
             if (Silhouette)
             {
                 _bodyMpb.SetColor(BaseColorId, Color.black);
                 _bodyMpb.SetFloat(UnlitId, 1f);
+            }
+            else if (_blank && _char != null)
+            {
+                _bodyMpb.SetFloat(DesatId, 1f);
+                _bodyMpb.SetColor(BaseColorId, new Color(5f, 5f, 5f, 1f));
             }
             else if (_grey)
             {

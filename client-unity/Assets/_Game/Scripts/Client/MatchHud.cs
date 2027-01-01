@@ -105,6 +105,7 @@ namespace FallRush.Client
                 _prevRank[i] = -1;
             var canvas = UiKit.CreateCanvas("MatchHudCanvas");
             canvas.SetParent(transform, false);
+            _canvasRoot = canvas;
 
             // ---- corners
             // P7-UX2 (OC-50): the corners are outlined type over the world (no pills): top-left the round label over the map
@@ -567,7 +568,7 @@ namespace FallRush.Client
                 case RaceEventType.Qualified:
                     _banner.Show(Mode() == "Survival" ? "ESCAPED!" : "QUALIFIED!", UiKit.Mint);
                     GameAudio.Play2D(GameAudio.Sfx.Qualify);
-                    Fx.Confetti(View != null ? View.OwnFeet + Vector3.up : Vector3.zero);
+                    Fx.OwnConfetti(View != null ? View.OwnFeet + Vector3.up : Vector3.zero);
                     FollowCamera.Punch(0.07f);
                     break;
                 case RaceEventType.Eliminated:
@@ -1006,6 +1007,7 @@ namespace FallRush.Client
                         sub = "You won the crown!";
                     break;
                 case MatchPhase.Done:
+                    Missions(cs, m, true);
                     RecordTier(cs, m);
                     ShowReceipt(cs, m, now);
                     break;
@@ -1016,6 +1018,8 @@ namespace FallRush.Client
                     break;
             }
 
+            if (m.Phase == MatchPhase.RoundResult || m.Phase == MatchPhase.Intermission)
+                Missions(cs, m, false);
             if (m.Phase >= MatchPhase.RoundIntro && m.Phase <= MatchPhase.Intermission && (cs.MatchSlot == 255 || Spectating(cs)))
             {
                 var mine = cs.MatchSlot != 255 && cs.TryGetSlotInfo(cs.MatchSlot, out var info) ? info : default;
@@ -1096,6 +1100,22 @@ namespace FallRush.Client
 
         private static string TierLabel(MatchStateMessage m) => $"{PlayerTier.Name} lobby";
 
+        private string _missionsShown;
+        private Transform _canvasRoot;
+
+        /// <summary>docs/22 §2: the mission bars fill when your match is over for you: knocked out, or at the end.</summary>
+        private void Missions(ClientSim cs, MatchStateMessage m, bool done)
+        {
+            if (!RecordedMatch && !MissionBars.LocalTest || !MissionsClient.On || cs.MatchSlot == 255 || m.MatchId == null || !cs.TryGetSlotInfo(cs.MatchSlot, out var me) || !me.Has(MatchSlotInfo.Rostered))
+                return;
+            var id = Sha256Hex(m.MatchId);
+            if (id == _missionsShown || !done && me.EliminatedRound == 0)
+                return;
+            _missionsShown = id;
+            var final = me.EliminatedRound == 0 || me.EliminatedRound >= m.RoundCount;
+            MissionBars.Show(_canvasRoot, id, me.EliminatedRound > 0 ? me.EliminatedRound - 1 : m.RoundCount, final, m.Champion == cs.MatchSlot);
+        }
+
         private string _tierRecorded;
 
         /// <summary>P7-UX (OC-47): this browser's match history for the skill tier (once per match, at the receipt).</summary>
@@ -1165,7 +1185,7 @@ namespace FallRush.Client
                 if (!bot)
                     humans++;
                 r.Conn.color = s.Has(MatchSlotInfo.Connected) ? UiKit.Mint : UiKit.Magenta;
-                r.Swatch.color = UiKit.Hex(CosmeticPresets.Get(s.Preset).Shell);
+                r.Swatch.color = Characters.Dot(s);
                 r.Name.text = s.Slot == cs.MatchSlot ? $"<b>{s.Name}</b> <color=#FF3EA5>(you)</color>" : s.Name;
                 r.Tag.text = s.Has(MatchSlotInfo.Host) ? "♛ HOST" : bot ? "BOT" : string.Empty;
             }
@@ -1698,7 +1718,13 @@ namespace FallRush.Client
                 GameAudio.Ui(GameAudio.UiCue.Whoosh);
                 FollowCamera.Punch(0.1f);
                 if (_podium != null)
-                    Fx.Confetti(_podium.FocusPoint + Vector3.up * 1.2f, GameSettings.ReducedMotion ? 30 : 110);
+                {
+                    var at = _podium.FocusPoint + Vector3.up * 1.2f;
+                    if (you)
+                        Fx.OwnConfetti(at, 110);
+                    else
+                        Fx.Confetti(at, GameSettings.ReducedMotion ? 30 : 110);
+                }
             }
 
             if (!_champLanded || ChampionExtrasProvider == null)

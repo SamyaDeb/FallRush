@@ -372,6 +372,7 @@ namespace FallRush.Client
                 }
 
                 vis.SetPreset(cs.TryGetSlotInfo(i, out var slotInfo) ? slotInfo.Preset : CosmeticPresets.ForBot(i)); // G2.2 (cheap when unchanged)
+                vis.SetCharacter(i == own && Characters.Mine != Characters.Rushling ? Characters.Mine : slotInfo.Character); // docs/22: checked by the server; you always see your own
                 vis.SetPose(PoseFor(cs, match, i));
                 vis.SetGrey(_claw != null && _claw.IsGrey(i));
                 if (_claw != null && _claw.Holding(i, out var held))
@@ -536,7 +537,10 @@ namespace FallRush.Client
             if (vis.LandedThisFrame && vis.LandImpact > 0.06f && Time.unscaledTime >= _landSfxAt[i])
             {
                 _landSfxAt[i] = Time.unscaledTime + LandSfxGap;
-                Fx.Dust(feet, vis.LandImpact);
+                if (own)
+                    Fx.OwnDust(feet, vis.LandImpact);
+                else
+                    Fx.Dust(feet, vis.LandImpact);
                 if (near && !vis.Staggering)
                 {
                     GameAudio.Play(GameAudio.Sfx.Land, feet, vol * Mathf.Lerp(0.4f, 1f, vis.LandImpact), 0.9f + UnityEngine.Random.value * 0.2f);

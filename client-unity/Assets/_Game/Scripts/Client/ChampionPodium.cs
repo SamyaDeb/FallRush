@@ -52,6 +52,8 @@ namespace FallRush.Client
             _rushling.SetPose(RushlingVisuals.Pose.Champion); // G1: crown pose (arms up, happy face)
             var preset = ClientSim.Instance != null && ClientSim.Instance.TryGetSlotInfo(slot, out var info) ? info.Preset : CosmeticPresets.ForBot(slot);
             _rushling.Build(slot, preset, lit, unlit);
+            var worn = ClientSim.Instance != null && ClientSim.Instance.TryGetSlotInfo(slot, out var who) ? who.Character : 0;
+            _rushling.SetCharacter(worn != 0 ? worn : ClientSim.Instance != null && ClientSim.Instance.OwnSlot == slot ? Characters.Mine : Characters.Rushling);
             _rushling.SetVisible(true);
             BuildCrownCapsule(lit);
             Fx.Confetti(_top + Vector3.up * 1.5f, 10);

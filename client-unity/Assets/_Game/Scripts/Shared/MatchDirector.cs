@@ -135,6 +135,8 @@ namespace FallRush.Shared
         public readonly string[] Names = new string[MaxSlots];
         /// <summary>G2.2 cosmetic preset per lobby slot (from hello).</summary>
         public readonly byte[] Presets = new byte[MaxSlots];
+        /// <summary>docs/22: the character worn per lobby slot, set once the missions server confirmed it.</summary>
+        public readonly byte[] Characters = new byte[MaxSlots];
         public byte[] MatchSeed { get; private set; }
         public byte[] MatchId { get; private set; }
         public byte[] RosterHashBytes { get; private set; }
@@ -189,6 +191,7 @@ namespace FallRush.Shared
             Tokens[slot] = token;
             SkillTiers[slot] = (byte)Math.Min(2, (int)tier);
             Presets[slot] = CosmeticPresets.Clamp(preset);
+            Characters[slot] = 0;
             Names[slot] = CleanName(name, slot);
             // beta audit: a public countdown keeps at least JoinGraceTicks after each arrival (capped at
             // CountdownMaxTicks from its start), so a crowd arriving over half a minute lands in one match instead of
@@ -599,6 +602,7 @@ namespace FallRush.Shared
                     Name = bot ? BotNames[i % BotNames.Length] : Names[i] ?? $"Player {i + 1}",
                     Tier = bot ? TierFor(MatchSeed, i, mix) : BotTier.Reference,
                     Preset = bot ? CosmeticPresets.ForBot(i) : Presets[i],
+                    Character = bot ? (byte)0 : Characters[i],
                 };
                 entries.Add(new RosterHash.Entry { Slot = (byte)i, Bot = bot, UserId = RosterHash.PlaceholderUserId(i, bot) }); // TODO(M5): real guest ids
             }

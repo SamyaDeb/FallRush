@@ -26,6 +26,7 @@ namespace FallRush.Client
             root.SetParent(go.transform, false);
             p._v = root.gameObject.AddComponent<RushlingVisuals>();
             p._v.Build(0, GameSettings.CosmeticPreset, Resources.Load<Material>("FallRush/Character"), null);
+            p._v.SetCharacter(Characters.Mine);
             p._v.SetVisible(true);
             return p;
         }
