@@ -7,7 +7,7 @@
 # Keepers and the host's nginx: untouched. Order: count, indexer, gs1–gs3, web.
 # Kept for rollback: web.prelobby, nginx-web.conf.prelobby, docker-compose.prelobby.yml, both images as files (the host deletes
 # unused images every night), missions.prelobby.json (a copy; rollback never restores it: nobody loses what they claimed).
-#   bash scripts/lb-vps-deploy.sh check | build | stage | count | indexer | gs1 | gs2 | gs3 | web | page | game | landing-front | rollback-web | rollback
+#   bash scripts/lb-vps-deploy.sh check | build | stage | count | node | indexer | gs1 | gs2 | gs3 | web | page | game | landing-front | rollback-web | rollback
 #   landing-front = only `/` goes back to the old landing (the lobby stays at /lobby). rollback-web = all web files. rollback = everything.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
@@ -27,7 +27,7 @@ same() { local now; now=$(others); if [ "$BEFORE" = "$now" ]; then note "$1: the
 sums() { (cd "$1" && find . -type f -exec md5 -r {} + | awk '{h=$1; sub(/^[^ ]+ /,""); print h"  "$0}' | LC_ALL=C sort -k2); }
 rsums() { "${SSH[@]}" "cd $1 && find . -type f -exec md5sum {} + | LC_ALL=C sort -k2"; }
 STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
-CMD="${1:-}"; case "$CMD" in stage|count|indexer|gs1|gs2|gs3|web|page|game|landing-front|rollback*) BEFORE=$(others) ;; esac
+CMD="${1:-}"; case "$CMD" in stage|count|node|indexer|gs1|gs2|gs3|web|page|game|landing-front|rollback*) BEFORE=$(others) ;; esac
 case "$CMD" in
   check) others; note "check: servers with people = $(busy)" ;;
   build) # the game and server builds come from scripts/p7-builds.sh
@@ -60,6 +60,11 @@ case "$CMD" in
       docker run --rm --network none --memory 64m -v /opt/fallrush/nginx-web.conf.lobby:/etc/nginx/conf.d/default.conf:ro nginx:1.27-alpine nginx -t 2>&1 | tail -1
       cat web.prelobby/unity/Build/build.json; echo; cat web.lobby/unity/Build/build.json; echo'
     note "stage: images + web.lobby ready, nothing live yet"; same stage ;;
+  node) # only the indexer's files: new image under the same tag, then restart it (rooms in use end: run it when nobody plays)
+    [ "$(busy)" = 0 ] || { note "node: people are on the servers, not changed"; exit 1; }
+    mkdir -p "$STAGE/n"; cp tools/indexer/{server,ranks,played,missions,policy,count-ranks}.ts "$STAGE/n/"; chmod -R a+rX "$STAGE"; "${SCP[@]}" "$STAGE"/n/*.ts "root@$VPS_IP:/opt/fallrush/build/node-ranks/"
+    "${SSH[@]}" 'set -e; cd /opt/fallrush; chown -R root:root build/node-ranks; docker image inspect fallrush-node:first >/dev/null 2>&1 || docker load -i build/node-first-image.tar.gz; docker build -q -t fallrush-node:ranks build/node-ranks >/dev/null; docker compose up -d --no-deps fallrush-indexer 2>&1 | tail -1'
+    sleep 2; healthy fallrush-indexer && note "node: indexer restarted with new files" || { note "node: NOT healthy"; exit 1; }; same node ;;
   count) # before the first start of the indexer with ranks; 1 CPU, lowest priority, no network
     "${SSH[@]}" 'docker run --rm --name fallrush-count --network none --cpus 1 --cpu-shares 64 --memory 384m -v /opt/fallrush/archive:/archive fallrush-node:ranks node --experimental-strip-types --no-warnings tools/indexer/count-ranks.ts' | tee "$STAGE/c"; note "count: $(tail -1 "$STAGE/c")"; same count ;;
   indexer)
@@ -93,5 +98,5 @@ case "$CMD" in
     [ "$CMD" = rollback ] && "${SSH[@]}" 'set -e; cd /opt/fallrush; docker image inspect fallrush-gameserver:skins >/dev/null 2>&1 || docker load -i build/gs-skins-image.tar.gz; docker image inspect fallrush-node:first >/dev/null 2>&1 || docker load -i build/node-first-image.tar.gz
       cp docker-compose.prelobby.yml docker-compose.yml; docker compose --profile gs2 --profile gs3 up -d --no-deps fallrush-indexer fallrush-gs1 fallrush-gs2 fallrush-gs3 2>&1 | tail -4'
     note "$CMD: done"; same "$CMD" ;;
-  *) echo "usage: $0 check|build|stage|count|indexer|gs1|gs2|gs3|web|page|game|landing-front|rollback-web|rollback"; exit 2 ;;
+  *) echo "usage: $0 check|build|stage|count|node|indexer|gs1|gs2|gs3|web|page|game|landing-front|rollback-web|rollback"; exit 2 ;;
 esac

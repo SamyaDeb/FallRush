@@ -175,13 +175,14 @@ Source: `web/app/src/lobby/scene.ts`, one copy for the real page (§6.1) and the
 | Everything, with the servers | `bash scripts/lb-vps-deploy.sh rollback` |
 | Only ranks | `RANKS_ON=0` in the server's `.env`, then start the indexer again |
 
-Small updates: `page` (lobby page and scripts) or `game` (game files), after a build. Live check: `node tools/ui/lobby/live.mjs <folder>` (pages, a real match, a second visit), and `loop` for a whole match with points and the chest.
+Small updates: `page` (lobby page and scripts) or `game` (game files), after a build; `node` (indexer files). Live check: `node tools/ui/lobby/live.mjs <folder>` (pages, a real match, a second visit), and `loop` for a whole match with points and the chest.
 
 **Found by testing live, and fixed the same day**
 
 - Leaving a page while it was still loading gave a script error. Each page now has its own element, so a late answer cannot reach the next page.
 - The poster card moved down when the season card arrived. It now appears together with it.
 - In a match on the rollup, the RUSH chips had no panel and the "got through" lines were printed over them. Both are on panels now, one below the other. A local server has no chips, so only the live site showed it.
+- After LEAVE, START could send you to the server whose arena was still playing the match you left: a 60-second wait, then a match without the chain. Quick match now takes a server with a free arena first.
 
 ## 7. First-time walkthrough
 
