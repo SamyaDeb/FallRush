@@ -22,7 +22,7 @@ services:
     healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"], interval: 30s, timeout: 3s, retries: 3 }
     <<: *logs
   fallrush-gs1:
-    image: fallrush-gameserver:skins
+    image: fallrush-gameserver:lobby
     container_name: fallrush-gs1
     restart: unless-stopped
     ports: ["127.0.0.1:7777:7777"]
@@ -45,7 +45,7 @@ services:
     mem_limit: 1g
     <<: *logs
   fallrush-gs2:
-    image: fallrush-gameserver:skins
+    image: fallrush-gameserver:lobby
     container_name: fallrush-gs2
     restart: unless-stopped
     profiles: ["gs2"]
@@ -71,7 +71,7 @@ services:
   # P7-UX (OC-46): the Classic-only room server (no arena, no keeper: its Final runs on the Classic server). It hosts a
   # private room when both arenas are busy or one must stay public. Reached as wss://<GS1_HOST>/gs3 (host nginx).
   fallrush-gs3:
-    image: fallrush-gameserver:skins
+    image: fallrush-gameserver:lobby
     container_name: fallrush-gs3
     restart: unless-stopped
     profiles: ["gs3"]
@@ -111,12 +111,12 @@ services:
     healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3111/health').then(r=>r.json()).then(j=>process.exit(j.ok?0:1)).catch(()=>process.exit(1))"], interval: 30s, timeout: 5s, retries: 3 }
   fallrush-indexer:
     <<: *node
-    image: fallrush-node:first  # docs/22: You Claim, first match gives Tumble (the keepers stay on :fc)
+    image: fallrush-node:ranks  # docs/22 You Claim + docs/23 ranks (the keepers stay on :fc)
     container_name: fallrush-indexer
     command: ["node", "--experimental-strip-types", "--no-warnings", "tools/indexer/server.ts"]
-    # You Claim kill switch: MISSIONS_ON=0 in /opt/fallrush/.env, then `docker compose up -d --no-deps fallrush-indexer`
+    # Kill switches: RANKS_ON=0 (ranks), MISSIONS_ON=0 (You Claim) in /opt/fallrush/.env, then `docker compose up -d --no-deps fallrush-indexer`
     # P7: a playtest venue shares one IP; P7-UX: rooms (ROOMS dir shared with the game servers) + gs3's status file
-    environment: { PORT: "3112", ARCHIVE: /archive, GAS_PER_IP_DAY: "60", GAS_PER_HOUR: "40", FAUCET_PER_IP_DAY: "60", ROOMS: /rooms, STATUS_FILES: "gs3=/gs3logs/status.json", MISSIONS_ON: "${MISSIONS_ON:-1}" }
+    environment: { PORT: "3112", ARCHIVE: /archive, GAS_PER_IP_DAY: "60", GAS_PER_HOUR: "40", FAUCET_PER_IP_DAY: "60", ROOMS: /rooms, STATUS_FILES: "gs3=/gs3logs/status.json", MISSIONS_ON: "${MISSIONS_ON:-1}", RANKS_ON: "${RANKS_ON:-1}", RANKS_SEASON1: "${RANKS_SEASON1:-2027-01-11}" }
     ports: ["127.0.0.1:3112:3112"]
     volumes: ["./archive:/archive", "./secrets/funder.json:/secrets/funder.json:ro", "./rooms:/rooms", "./logs/gs3:/gs3logs:ro"]
     cpus: 0.25
