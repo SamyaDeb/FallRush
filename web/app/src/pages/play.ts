@@ -3,6 +3,7 @@
 import { api } from '../lib/net';
 import { qrSvg } from '../lib/qr';
 import { ensureGuest, wallet, chainFor } from '../lib/chain';
+import { forget, keepOnly, kept } from '../lib/buildcache';
 declare const createUnityInstance: any;
 export function play(root: HTMLElement) {
   const t0 = performance.now();
@@ -84,8 +85,12 @@ export function play(root: HTMLElement) {
     const MB = (n: number) => (n / 1048576).toFixed(1);
     const show = (p: number) => { const v = Math.max(0, Math.min(1, p)); cap.style.setProperty('--p', v.toFixed(3)); pct.textContent = Math.round(v * 100) + '%'; };
     const prog = () => { const a = Object.values(got).reduce((x, y) => x + y, 0), b = Object.values(tot).reduce((x, y) => x + y, 0); if (b) { show((0.9 * a) / b); msgEl.textContent = `downloading ${MB(a)} / ${MB(b)} MB`; } };
+    const files: Record<string, Blob> = {}; // what this visit plays with; kept once the game has started
     const pfetch = async (name: string, parts = 5): Promise<string> => {
       const url = '/unity/Build/' + name + V;
+      // a returning player: the same build is still on this device (lib/buildcache.ts)
+      const old = V ? await kept(url) : null;
+      if (old) { files[url] = old; (window as any).__fr.kept = ((window as any).__fr.kept ?? 0) + 1; return URL.createObjectURL(old); }
       const n = Number((await fetch(url, { method: 'HEAD' })).headers.get('content-length') ?? 0);
       if (!n || !bj.parallel) return url;
       tot[name] = n; got[name] = 0;
@@ -110,7 +115,8 @@ export function play(root: HTMLElement) {
         bufs[i] = out;
       };
       await Promise.all(Array.from({ length: parts }, (_, i) => range(i)));
-      return URL.createObjectURL(new Blob(bufs as BlobPart[], { type: 'application/octet-stream' }));
+      files[url] = new Blob(bufs as BlobPart[], { type: 'application/octet-stream' });
+      return URL.createObjectURL(files[url]);
     };
     const [dataUrl, codeUrl] = await Promise.all([pfetch(bj.data).catch(() => '/unity/Build/' + bj.data + V), pfetch(bj.code).catch(() => '/unity/Build/' + bj.code + V)]);
     mark('download');
@@ -123,8 +129,8 @@ export function play(root: HTMLElement) {
       dataUrl, frameworkUrl: '/unity/Build/' + bj.framework + V, codeUrl,
       streamingAssetsUrl: '/unity/StreamingAssets', companyName: 'Fall Rush', productName: 'Fall Rush', productVersion: '0.5',
     }, (p: number) => { show(0.9 + p * 0.1); if (p > 0.05) msgEl.textContent = 'starting the game…'; })
-      .then((inst: any) => { mark('unity'); (window as any).__fr.unity = inst; cap.classList.add('open'); show(1); setTimeout(() => { (root.querySelector('#unity-load') as HTMLElement).style.display = 'none'; }, 450); })
-      .catch((e: any) => failed(String(e?.message ?? e)));
+      .then((inst: any) => { mark('unity'); if (V) void keepOnly(files).then(() => mark('kept')); (window as any).__fr.unity = inst; cap.classList.add('open'); show(1); setTimeout(() => { (root.querySelector('#unity-load') as HTMLElement).style.display = 'none'; }, 450); })
+      .catch((e: any) => { void forget(); failed(String(e?.message ?? e)); });
     document.body.appendChild(s);
   })();
   return () => { document.getElementById('top')!.style.display = ''; document.getElementById('foot')!.style.display = ''; location.reload(); };

@@ -451,26 +451,16 @@ namespace FallRush.Client
                 var r = RowBox(_rows, y, w, h, UiKit.Hex(0xFFE9CF), UiKit.Hex(0xFF8A2A));
                 ClaimUi.Picture(r, ClaimUi.Tumble(MissionsClient.Owns(MissionsClient.TumbleItem)), Color.white, 6f, 4f * k, 94f * k);
                 var x = 14f + 94f * k;
-                var got = 0;
-                MissionsClient.Spike next = null;
-                foreach (var s in v.spikes)
-                {
-                    if (s.done)
-                        got++;
-                    else if (next == null || s.have / (float)s.goal > next.have / (float)next.goal)
-                        next = s;
-                }
-
-                var t = ClaimUi.Text(r, tm.Claimed ? MissionsClient.Owns(MissionsClient.TumbleItem) ? "Tumble is yours" : "Something is in the chest" : "Win 1 Crown: get Tumble", 20, UiKit.Ink, true, x, 7f * k, w - x - 10f, 26f * k);
+                var t = ClaimUi.Text(r, tm.Claimed ? MissionsClient.Owns(MissionsClient.TumbleItem) ? "Tumble is yours" : "Something is in the chest" : "Play your first match: get Tumble", 20, UiKit.Ink, true, x, 7f * k, w - x - 10f, 26f * k);
                 t.font = UiKit.Display;
-                if (!tm.Claimed)
-                    for (var i = 0; i < v.spikes.Length; i++)
-                        ClaimUi.Picture(r, ClaimUi.Spike, v.spikes[i].done ? UiKit.Hex(0xFF8A2A) : new Color(1f, 1f, 1f, 0.75f), x - 4f + i * 31f * k, 35f * k, 32f * k);
                 if (tm.Ready)
                     ClaimButton(r, tm, w - 122f, 40f * k, 112f, 46f * k, "character");
                 else if (!tm.Claimed)
-                    ClaimUi.Text(r, $"or collect 5 spikes: {got} / 5", 15, UiKit.Hex(0xB4530A), true, x + 164f * k, 40f * k, 210f, 22f * k);
-                ClaimUi.Text(r, tm.Claimed ? MissionsClient.Owns(MissionsClient.TumbleItem) ? "Wear him in MY STUFF, or pick him in the ring" : "Open it. If you dare" : tm.Ready ? "He is waiting for you!" : next != null ? $"Next spike: {next.title} ({next.have} / {next.goal})" : string.Empty, 14, UiKit.Ink, false, x, 72f * k, w - x - 10f, 22f * k);
+                {
+                    BarOf(r, tm, x, 46f * k, 240f, 12f);
+                    ClaimUi.Text(r, $"{tm.have} / {tm.goal}", 13, UiKit.Hex(0xB4530A), true, x + 250f, 42f * k, 60f, 20f * k);
+                }
+                ClaimUi.Text(r, tm.Claimed ? MissionsClient.Owns(MissionsClient.TumbleItem) ? "Wear him in MY STUFF, or pick him in the ring" : "Open it. If you dare" : tm.Ready ? "He is waiting for you!" : "Counts when the match ends, even if you fall early", 14, UiKit.Ink, false, x, 72f * k, w - x - 10f, 22f * k);
                 y += h + 7f;
             }
 

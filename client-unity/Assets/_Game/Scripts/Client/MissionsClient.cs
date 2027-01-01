@@ -17,7 +17,6 @@ namespace FallRush.Client
     public sealed class MissionsClient : MonoBehaviour
     {
         [Serializable] public sealed class Mission { public string id, group, title, state, item, prize; public int have, goal; public bool Ready => state == "ready"; public bool Claimed => state == "claimed"; }
-        [Serializable] public sealed class Spike { public string title; public int have, goal; public bool done; }
         [Serializable] public sealed class Prize { public string id, item, kind, name; }
         [Serializable]
         public sealed class View
@@ -25,7 +24,6 @@ namespace FallRush.Client
             public bool ok, crowned;
             public string error, wallet;
             public Mission[] missions = Array.Empty<Mission>();
-            public Spike[] spikes = Array.Empty<Spike>();
             public Prize[] chest = Array.Empty<Prize>(), owned = Array.Empty<Prize>();
             public string[] counted = Array.Empty<string>();
             public int stamps;
@@ -219,7 +217,7 @@ namespace FallRush.Client
         /// <summary>The number on the chest: missions to claim + prizes to open.</summary>
         public static int Badge => ReadyCount + InChest;
 
-        /// <summary>The mission to push on the play menu: a finished one, else the one nearest its goal (road first).</summary>
+        /// <summary>The mission to push on the play menu: a finished one, else Tumble, else the one nearest its goal (road first).</summary>
         public static Mission Next(View v)
         {
             Mission best = null;
@@ -228,7 +226,7 @@ namespace FallRush.Client
             {
                 if (m.Claimed || m.goal <= 0)
                     continue;
-                var s = m.Ready ? 10f : m.have / (float)m.goal + (m.group == "road" ? 0.5f : m.group == "tumble" ? 0.1f : 0f);
+                var s = m.Ready ? 10f : m.have / (float)m.goal + (m.group == "road" ? 0.5f : m.group == "tumble" ? 5f : 0f);
                 if (s <= score)
                     continue;
                 score = s;
@@ -257,9 +255,9 @@ namespace FallRush.Client
 
         /// <summary>
         /// The missions one match moves, before the server confirms it (only the bars after a match use this): matches +1,
-        /// rounds + <paramref name="rounds"/>, a Final, a Crown. Finished ones first.
+        /// rounds + <paramref name="rounds"/>, a Final. Finished ones first.
         /// </summary>
-        public static List<Bar> Preview(View v, int rounds, bool final, bool crown)
+        public static List<Bar> Preview(View v, int rounds, bool final)
         {
             var bars = new List<Bar>();
             foreach (var m in v?.missions ?? Array.Empty<Mission>())
@@ -268,10 +266,9 @@ namespace FallRush.Client
                     continue;
                 var add = m.id switch
                 {
-                    "first" or "d.play2" => 1,
+                    "tumble" or "first" or "d.play2" => 1,
                     "round1" or "round5" or "d.round" => rounds,
                     "final" => final ? 1 : 0,
-                    "tumble" => crown ? 1 : 0,
                     _ => 0,
                 };
                 if (add > 0 && m.have < m.goal)

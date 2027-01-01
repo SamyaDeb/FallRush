@@ -43,12 +43,12 @@ test("a match counts once, also after a restart", () => {
   const b = new M.Missions(file);
   assert.equal(b.ingest(["x"], (i) => m[i]), 0);
   assert.equal(b.data.players.a.m, 1);
-  assert.equal(b.view("a").missions.find((x) => x.id === "first")!.state, "ready");
-  assert.equal(b.view("nobody").missions.find((x) => x.id === "first")!.state, "open");
+  assert.equal(b.view("a").missions.find((x) => x.id === "tumble")!.state, "ready");
+  assert.equal(b.view("nobody").missions.find((x) => x.id === "tumble")!.state, "open");
 });
 test("claim, then open; twice is safe and gives nothing extra", () => {
   const { file } = store(), g = guest(), s = new M.Missions(file);
-  s.ingest(["x"], () => match({ 5: g.w }));
+  s.ingest(["x", "y", "z"], () => match({ 5: g.w }));
   assert.equal(s.act(g.req("open", "first")).code, 409);
   const c = s.act(g.req("claim", "first"));
   assert.equal(c.code, 200); assert.deepEqual(c.body.chest.map((x: any) => x.item), ["title.fresh"]);
@@ -61,9 +61,9 @@ test("fake claims: wrong wallet, changed text, old request, unfinished mission, 
   const { file } = store(), g = guest(), thief = guest(), s = new M.Missions(file);
   s.ingest(["x"], () => match({ 5: g.w }));
   assert.equal(s.act(thief.req("claim", "first", Date.now(), g.w)).body.error, "bad signature");
-  assert.equal(s.act({ ...g.req("claim", "first"), id: "tumble" }).body.error, "bad signature");
+  assert.equal(s.act({ ...g.req("claim", "round1"), id: "tumble" }).body.error, "bad signature");
   assert.match(s.act(g.req("claim", "first", Date.now() - 3_600_000)).body.error, /too old/);
-  assert.equal(s.act(g.req("claim", "tumble")).code, 409);
+  assert.equal(s.act(g.req("claim", "first")).code, 409);
   assert.equal(s.act(g.req("claim", "round1")).code, 409);
   assert.equal(s.act(g.req("claim", "d.play2")).code, 409);
   assert.equal(s.act(g.req("claim", "card.1")).code, 409);
@@ -71,21 +71,25 @@ test("fake claims: wrong wallet, changed text, old request, unfinished mission, 
   for (const j of [{}, { action: "claim" }, { ...g.req("claim", "first"), sig: "0OIl" }, { ...g.req("claim", "first"), t: "x" }]) assert.equal(s.act(j).code, 400);
   assert.equal(s.view(g.w).chest.length, 0);
 });
-test("one Crown gives Tumble; without a claim nobody owns him", () => {
-  const { file } = store(), g = guest(), s = new M.Missions(file);
-  s.ingest(["x"], () => match({ 4: g.w }));
+test("the first match gives Tumble, also when you fall in round 1; without a claim nobody owns him", () => {
+  const { file } = store(), g = guest(), late = guest(), s = new M.Missions(file);
+  assert.equal(s.act(g.req("claim", "tumble")).code, 409); // no match yet
+  s.ingest(["x"], () => match({ 5: g.w })); // slot 5 is out in round 1
+  assert.deepEqual(s.view(g.w).missions.filter((x) => x.item === M.TUMBLE).map((x) => [x.have, x.goal, x.state]), [[1, 1, "ready"]]);
+  assert.equal(s.view(late.w).missions.find((x) => x.id === "tumble")!.state, "open");
   assert.equal(s.owns(g.w, M.TUMBLE), false);
   assert.equal(s.act(g.req("claim", "tumble")).code, 200);
-  assert.equal(s.owns(g.w, M.TUMBLE), true);
+  assert.equal(s.owns(g.w, M.TUMBLE), true); assert.equal(s.owns(late.w, M.TUMBLE), false);
 });
-test("five spikes give Tumble without a Crown or a Final", () => {
-  const p = M.newPlayer(), t0 = Date.parse("2027-01-01T12:00:00Z");
-  const res = { wallet: "a", rounds: 1, final: false, crown: false, friends: false };
-  for (let d = 0; d < 5; d++) for (let i = 0; i < 2; i++) M.addResult(p, res, t0 + d * 86_400_000, "");
-  assert.equal(p.stamps, 10); // 2 stamps a day: play 2, survive 1
-  assert.deepEqual(M.spikesOf(p).map((x) => x.done), [true, true, true, true, true]);
-  assert.equal(p.c, 0); assert.equal(M.tumbleReady(p), true);
-  p.stamps = 9; assert.equal(M.tumbleReady(p), false);
+test("a stopped match gives no Tumble; who earned him or Fresh Toy under the old rules keeps both", () => {
+  const { file } = store(), g = guest(), s = new M.Missions(file);
+  s.ingest(["x"], () => match({ 5: g.w }, { status: 6 }));
+  assert.equal(s.act(g.req("claim", "tumble")).code, 409);
+  s.ingest(["y"], () => match({ 5: g.w }));
+  Object.assign(s.data.players[g.w].claims, { tumble: { at: 1, item: M.TUMBLE, opened: 2 }, first: { at: 1, item: "title.fresh", opened: 2 } });
+  const v = s.view(g.w);
+  assert.deepEqual(v.owned.map((x) => x.name), ["Tumble", "Fresh Toy"]);
+  assert.deepEqual(v.missions.filter((x) => x.id === "first").map((x) => [x.have, x.goal, x.state]), [[3, 3, "claimed"]]);
 });
 test("a new day starts the daily missions again and keeps the stamps", () => {
   const p = M.newPlayer(), t = Date.parse("2027-01-01T23:59:00Z"), x = { wallet: "a", rounds: 1, final: false, crown: false, friends: true };

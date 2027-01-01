@@ -1113,7 +1113,7 @@ namespace FallRush.Client
                 return;
             _missionsShown = id;
             var final = me.EliminatedRound == 0 || me.EliminatedRound >= m.RoundCount;
-            MissionBars.Show(_canvasRoot, id, me.EliminatedRound > 0 ? me.EliminatedRound - 1 : m.RoundCount, final, m.Champion == cs.MatchSlot);
+            MissionBars.Show(_canvasRoot, id, me.EliminatedRound > 0 ? me.EliminatedRound - 1 : m.RoundCount, final);
         }
 
         private string _tierRecorded;

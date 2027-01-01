@@ -790,7 +790,7 @@ namespace FallRush.Client
                 var skin = Characters.TumbleSkin;
                 _presetName.text = yours ? TumbleName() : "Tumble";
                 _presetSwatch.color = yours ? Characters.SkinMain(skin) : Color.white;
-                _presetInfo.text = $"Win 1 Crown, or collect his 5 spikes · {Characters.Skins.Length} skins";
+                _presetInfo.text = yours ? $"Yours · pick one of his {Characters.Skins.Length} skins" : $"Play your first match to get him · {Characters.Skins.Length} skins";
                 ShowSkins(yours);
                 for (var i = 0; i < _skinDots.Length; i++)
                     _skinDots[i].transform.localScale = Vector3.one * (i == skin ? 1.25f : 0.9f);

@@ -1,4 +1,4 @@
-// You Claim (docs/22): missions, the week card, Tumble's spikes and claims. Pure rules + one small JSON store; no RPC.
+// You Claim (docs/22): missions, the week card, Tumble and claims. Pure rules + one small JSON store; no RPC.
 // Progress is counted here from the archived, finalized matches (summary.json: the on-chain receipt), never from the
 // player's browser. A claim is a message signed by the guest wallet (ed25519), not a transaction: it costs no gas.
 //   tests: node --experimental-strip-types --no-warnings --test tools/indexer/missions.test.ts
@@ -33,7 +33,7 @@ export type Player = { m: number; r: number; f: number; c: number; stamps: numbe
 export const newPlayer = (): Player => ({ m: 0, r: 0, f: 0, c: 0, stamps: 0, days: {}, claims: {}, last: [] });
 
 export const ROAD = [
-  { id: "first", title: "Play your first match", key: "m", goal: 1, item: "title.fresh" },
+  { id: "first", title: "Play 3 matches", key: "m", goal: 3, item: "title.fresh" },
   { id: "round1", title: "Survive a round", key: "r", goal: 1, item: "puff.mint" },
   { id: "round5", title: "Survive 5 rounds in total", key: "r", goal: 5, item: "confetti.star" },
   { id: "final", title: "Reach a Final", key: "f", goal: 1, item: "title.finalist" },
@@ -46,19 +46,8 @@ export const DAILY = [
 export const STAMPS_PER_CARD = 5;
 export const cardsOf = (p: Player) => Math.floor(p.stamps / STAMPS_PER_CARD);
 
-/** Tumble's five orange spikes: the long way to him for players who never win a Crown. */
-export function spikesOf(p: Player) {
-  const cards = cardsOf(p);
-  const s = (title: string, have: number, goal: number) => ({ title, have: Math.min(have, goal), goal, done: have >= goal });
-  return [
-    s("Play 5 matches", p.m, 5),
-    s("Survive 3 rounds in total", p.r, 3),
-    s("Survive 10 rounds in total", p.r, 10),
-    s("Fill a week card", cards, 1),
-    p.f >= 1 || cards < 1 ? s("Reach a Final, or fill 2 week cards", p.f, 1) : s("Reach a Final, or fill 2 week cards", cards, 2),
-  ];
-}
-export const tumbleReady = (p: Player) => p.c >= 1 || spikesOf(p).every((x) => x.done);
+/** Tumble is the prize for the first match (the user's rule, 2027-01-01; before: 1 Crown or five spikes). */
+export const tumbleReady = (p: Player) => p.m >= 1;
 
 export const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 export type Result = { wallet: string; rounds: number; final: boolean; crown: boolean; friends: boolean };
@@ -112,8 +101,8 @@ export type Row = { id: string; group: "road" | "tumble" | "day" | "card"; title
 export function missionsOf(p: Player, now: number): Row[] {
   const d = p.days[dayOf(now)] ?? { m: 0, r: 0, h: 0 };
   const st = (id: string, ready: boolean) => (p.claims[id] ? "claimed" : ready ? "ready" : "open") as Row["state"];
-  const rows: Row[] = ROAD.map((q) => ({ id: q.id, group: "road", title: q.title, have: Math.min(p[q.key], q.goal), goal: q.goal, state: st(q.id, p[q.key] >= q.goal), item: q.item, prize: itemOf(q.item)!.name }));
-  rows.push({ id: "tumble", group: "tumble", title: "Win 1 Crown", have: Math.min(p.c, 1), goal: 1, state: st("tumble", tumbleReady(p)), item: TUMBLE, prize: "Tumble" });
+  const rows: Row[] = ROAD.map((q) => ({ id: q.id, group: "road", title: q.title, have: p.claims[q.id] ? q.goal : Math.min(p[q.key], q.goal), goal: q.goal, state: st(q.id, p[q.key] >= q.goal), item: q.item, prize: itemOf(q.item)!.name }));
+  rows.push({ id: "tumble", group: "tumble", title: "First match: get Tumble", have: Math.min(p.m, 1), goal: 1, state: st("tumble", tumbleReady(p)), item: TUMBLE, prize: "Tumble" });
   for (const q of DAILY) rows.push({ id: q.id, group: "day", title: q.title, have: Math.min(d[q.key], q.goal), goal: q.goal, state: d[q.key] >= q.goal ? "claimed" : "open", item: "", prize: "1 stamp" });
   // the oldest full card not claimed yet, else the one being filled
   let n = 1;
@@ -126,8 +115,8 @@ export function missionsOf(p: Player, now: number): Row[] {
 export function viewOf(p: Player, now: number) {
   const claims = Object.entries(p.claims).sort((a, b) => a[1].at - b[1].at);
   const show = ([id, c]: [string, Claim]) => ({ id, item: c.item, kind: itemOf(c.item)?.kind ?? "sock", name: itemOf(c.item)?.name ?? c.item });
-  return {
-    missions: missionsOf(p, now), spikes: spikesOf(p), stamps: p.stamps, crowned: p.c > 0,
+  return { // spikes: always empty, only for game tabs still open from the release before
+    missions: missionsOf(p, now), spikes: [], stamps: p.stamps, crowned: p.c > 0,
     chest: claims.filter(([, c]) => !c.opened).map(show), owned: claims.filter(([, c]) => c.opened).map(show),
     counted: p.last, dayEndsAt: Date.parse(dayOf(now) + "T00:00:00Z") + 86_400_000,
   };

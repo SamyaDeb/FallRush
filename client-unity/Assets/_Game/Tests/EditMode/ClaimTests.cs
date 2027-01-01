@@ -80,7 +80,7 @@ namespace FallRush.Tests
         [Test]
         public void Bars_NullViewIsQuiet_AndPrizeMeshesExist()
         {
-            Assert.That(MissionsClient.Preview(null, 1, false, false), Is.Empty);
+            Assert.That(MissionsClient.Preview(null, 1, false), Is.Empty);
             foreach (var (kind, id) in new[] { ("title", "title.fresh"), ("puff", "puff.mint"), ("puff", "puff.sunny"), ("confetti", "confetti.star"), ("confetti", "confetti.candy"), ("sock", "sock") })
             {
                 var m = ClaimShapes.PrizeMesh(kind, id);

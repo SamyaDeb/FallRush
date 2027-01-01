@@ -16,9 +16,9 @@ namespace FallRush.Client
         /// <summary>Local builds only: <c>?bars=1</c> shows the bars for unrecorded matches too (release: always off).</summary>
         public static bool LocalTest => Net.NetBootstrap.PracticeAllowed && FallRush.Shared.NetTargets.GetQueryParam(Application.absoluteURL, "bars") == "1";
 
-        public static void Show(Transform canvas, string matchHex, int rounds, bool final, bool crown)
+        public static void Show(Transform canvas, string matchHex, int rounds, bool final)
         {
-            var bars = MissionsClient.Preview(MissionsClient.Now, rounds, final, crown);
+            var bars = MissionsClient.Preview(MissionsClient.Now, rounds, final);
             MissionsClient.Played(matchHex);
             if (bars.Count == 0)
                 return;

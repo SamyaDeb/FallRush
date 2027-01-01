@@ -136,7 +136,9 @@ Known risks:
 
 ## 9. As built (2027-01-01)
 
-**Tumble's rule used:** 1 Crown **or** 5 spikes (the suggestion in §4; the user has not picked). It lives in `tumbleReady` in `tools/indexer/missions.ts`.
+**Tumble's rule (the user, 2027-01-01): play your first match and get Tumble.** The match must finish and be recorded; falling in round 1 counts. Everyone who already played one gets him at once. This replaces "1 Crown or 5 spikes" in the plan above; the spikes are gone from the page, and the Fresh Toy badge is now for 3 matches. It lives in `tumbleReady` in `tools/indexer/missions.ts`.
+
+**Game files stay on the device (2027-01-01):** `/play` keeps the two big files (~21 MB) in the browser's Cache Storage after the game has started (`web/app/src/lib/buildcache.ts`), so a return visit downloads about 0.2 MB. A new build version (`build.json` `v`, now a hash of the contents) drops the old files. Measured on this Mac in a clean tab: 1.5 s to the title screen with nothing big downloaded. Release and undo: `scripts/fm-vps-deploy.sh`.
 
 | Part | Where |
 |---|---|
