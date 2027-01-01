@@ -13,7 +13,11 @@ namespace FallRush.Tests
         public void SetUp() => CursorPolicy.Reset();
 
         [TearDown]
-        public void TearDown() => CursorPolicy.Reset();
+        public void TearDown()
+        {
+            CursorPolicy.Reset();
+            UiKit.Classic = false;
+        }
 
         [Test]
         public void AliveClickOnGame_Locks()
@@ -315,6 +319,7 @@ namespace FallRush.Tests
         [Test]
         public void Buttons_UseTheSmallCornerSprite()
         {
+            UiKit.Classic = true; // the candy look (?ui=old)
             var root = new GameObject("root", typeof(RectTransform));
             try
             {

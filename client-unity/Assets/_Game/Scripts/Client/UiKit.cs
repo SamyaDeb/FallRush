@@ -13,7 +13,7 @@ namespace FallRush.Client
     /// atlases, so every glyph renders in WebGL). Rounded shapes are one code-generated 9-slice sprite.
     /// Minimum body size 18 px at 1080p = 12 units at the 1280 × 720 reference.
     /// </summary>
-    public static class UiKit
+    public static partial class UiKit
     {
         public static readonly Color Grape = Hex(0x7B2FF7);
         public static readonly Color Magenta = Hex(0xFF3EA5);
@@ -33,14 +33,16 @@ namespace FallRush.Client
         private static Sprite s_Round, s_Circle;
         private static Material s_DisplayOutlined;
 
-        public static TMP_FontAsset Display => s_Display != null ? s_Display : s_Display = Resources.Load<TMP_FontAsset>("FallRush/Fonts/FR_Display");
-        public static TMP_FontAsset Body => s_Body != null ? s_Body : s_Body = Resources.Load<TMP_FontAsset>("FallRush/Fonts/FR_Body");
+        public static TMP_FontAsset Display => Sharp ? CondBold : s_Display != null ? s_Display : s_Display = Resources.Load<TMP_FontAsset>("FallRush/Fonts/FR_Display");
+        public static TMP_FontAsset Body => Sharp ? Cond : s_Body != null ? s_Body : s_Body = Resources.Load<TMP_FontAsset>("FallRush/Fonts/FR_Body");
 
         /// <summary>Display face with a thick Grape outline + soft drop (banners, big numbers): one shared material.</summary>
         public static Material DisplayOutlined
         {
             get
             {
+                if (Sharp)
+                    return Shadow(ref s_BoldShadow, CondBold);
                 if (s_DisplayOutlined != null || Display == null)
                     return s_DisplayOutlined;
                 s_DisplayOutlined = new Material(Display.material) { name = "FR_Display Outlined (UI)" };
@@ -63,6 +65,8 @@ namespace FallRush.Client
         {
             get
             {
+                if (Sharp)
+                    return CondOutlined();
                 if (s_BodyOutlined != null || Body == null)
                     return s_BodyOutlined;
                 s_BodyOutlined = new Material(Body.material) { name = "FR_Body Outlined (UI)" };
@@ -134,7 +138,7 @@ namespace FallRush.Client
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
             var img = go.GetComponent<Image>();
-            img.sprite = sprite != null ? sprite : Round;
+            img.sprite = sprite != null ? sprite : Sharp ? Flat : Round;
             img.type = Image.Type.Sliced;
             img.color = c;
             img.raycastTarget = raycast;
@@ -157,6 +161,8 @@ namespace FallRush.Client
         /// </summary>
         public static Image Chunk(RectTransform rt, Color fill, Color? border = null, float outline = Outline, float drop = Drop, Sprite sprite = null)
         {
+            if (Sharp)
+                return Plate(rt, Surface(fill));
             var dropImg = Shape(rt, "Drop", new Color(Ink.r, Ink.g, Ink.b, 0.45f), sprite);
             Stretch(dropImg.rectTransform, 0f, new Vector2(0f, -drop));
             var b = Shape(rt, "Border", border ?? Grape, sprite);
@@ -175,6 +181,8 @@ namespace FallRush.Client
         /// <summary>P7 soft panel: a soft drop shadow, a saturated rim, the body, a light top bevel (no hard Ink drop).</summary>
         public static Image SoftChunk(RectTransform rt, Color fill, Color rim, float width = Outline)
         {
+            if (Sharp)
+                return Plate(rt, Surface(fill));
             var sh = Shape(rt, "Shadow", new Color(Ink.r, Ink.g, Ink.b, 0.28f), Soft);
             Stretch(sh.rectTransform, -14f, new Vector2(0f, -7f));
             var b = Shape(rt, "Border", rim);
@@ -229,9 +237,16 @@ namespace FallRush.Client
             var heading = style == FontStyle.Bold && size >= 26;
             t.font = heading ? Display : Body;
             t.text = text;
-            t.fontSize = size;
-            t.fontStyle = style == FontStyle.Bold && !heading ? FontStyles.Bold : FontStyles.Normal;
-            t.color = color;
+            t.fontSize = Sharp ? Mathf.Round(size * (heading ? 1.08f : 1.18f)) : size; // the condensed face is narrower and looks smaller
+            t.fontStyle = style == FontStyle.Bold && !heading && !Sharp ? FontStyles.Bold : FontStyles.Normal;
+            t.color = TextOn(color);
+            if (Sharp)
+            {
+                t.textPreprocessor = s_Recolour;
+                if (style == FontStyle.Bold)
+                    t.font = CondBold;
+            }
+
             t.alignment = TextAlignmentOptions.Center;
             t.textWrappingMode = TextWrappingModes.Normal;
             t.overflowMode = TextOverflowModes.Overflow;
@@ -245,8 +260,10 @@ namespace FallRush.Client
         public static TMP_Text Shout(Transform parent, string text, int size, Color face)
         {
             var t = Label(parent, text, size, face, FontStyle.Bold);
-            t.font = Display;
-            if (DisplayOutlined != null)
+            t.font = Sharp ? CondItalic : Display;
+            if (Sharp)
+                t.fontSharedMaterial = Shadow(ref s_ItalicShadow, CondItalic);
+            else if (DisplayOutlined != null)
                 t.fontSharedMaterial = DisplayOutlined;
             return t;
         }
@@ -282,9 +299,10 @@ namespace FallRush.Client
             var frt = (RectTransform)face.transform;
             frt.SetParent(rt, false);
             Stretch(frt);
-            var img = Chunk(frt, fill, Grape, 4f, 6f, RoundS); // P7-UX2: small corners, never an oval pill
+            var main = fill == SunYellow;
+            var img = Sharp ? SharpFace(frt, main) : Chunk(frt, fill, Grape, 4f, 6f, RoundS); // P7-UX2: small corners, never an oval pill
             img.raycastTarget = true;
-            var shine = Shape(img.transform, "Shine", new Color(1f, 1f, 1f, 0.35f), RoundS);
+            var shine = Shape(img.transform, "Shine", new Color(1f, 1f, 1f, Sharp ? 0f : 0.35f), RoundS);
             var srt = shine.rectTransform;
             srt.anchorMin = new Vector2(0f, 0.55f);
             srt.anchorMax = new Vector2(1f, 1f);
@@ -305,7 +323,13 @@ namespace FallRush.Client
             go.AddComponent<UiPress>().Target = frt;
 
             var label = Label(frt, text, 26, Ink, FontStyle.Bold);
-            label.font = Display;
+            label.font = Sharp && main ? CondItalic : Display;
+            if (Sharp)
+            {
+                label.color = main ? Ink : Color.white;
+                label.fontSize = main ? 32f : 22f;
+            }
+
             var lrt = (RectTransform)label.transform;
             lrt.anchorMin = Vector2.zero;
             lrt.anchorMax = Vector2.one;
@@ -341,8 +365,8 @@ namespace FallRush.Client
         public static TMP_Text Cell(Transform row, string text, float width, int size, Color c, TextAlignmentOptions align = TextAlignmentOptions.Left, bool bold = false)
         {
             var t = Label(row, text, size, c, bold ? FontStyle.Bold : FontStyle.Normal);
-            t.font = Body;
-            t.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
+            t.font = Sharp && bold ? CondBold : Body;
+            t.fontStyle = bold && !Sharp ? FontStyles.Bold : FontStyles.Normal;
             t.alignment = align;
             t.textWrappingMode = TextWrappingModes.NoWrap;
             t.overflowMode = TextOverflowModes.Ellipsis;
@@ -359,9 +383,9 @@ namespace FallRush.Client
 
         public enum CardSize : byte { S, M, L }
 
-        public static Color CardPastel(CardHue h) => Hex(FallRush.Net.PaletteTokens.SoftTopHex[(int)h]);
-        public static Color CardSide(CardHue h) => Hex(FallRush.Net.PaletteTokens.SoftSideHex[(int)h]);
-        public static Color CardRim(CardHue h) => Hex(FallRush.Net.PaletteTokens.RimHex[(int)h]);
+        public static Color CardPastel(CardHue h) => Sharp ? Selected : Hex(FallRush.Net.PaletteTokens.SoftTopHex[(int)h]);
+        public static Color CardSide(CardHue h) => Sharp ? Selected : Hex(FallRush.Net.PaletteTokens.SoftSideHex[(int)h]);
+        public static Color CardRim(CardHue h) => Sharp && h == CardHue.Grape ? Hex(0xB98CFF) : Hex(FallRush.Net.PaletteTokens.RimHex[(int)h]);
 
         /// <summary>Ribbon height, title size, padding and rim width per card size (reference units at 1280 × 720).</summary>
         public static float CardRibbon(CardSize s) => s == CardSize.S ? 28f : s == CardSize.M ? 40f : 50f;
@@ -376,11 +400,19 @@ namespace FallRush.Client
             public Image Rim, Fill, RibbonFill, Icon, Shadow;
             public TMP_Text Title;
             public CardHue Hue;
+            public bool Small;
 
             /// <summary>Recolours the card (rim, ribbon, pastel body).</summary>
             public void SetHue(CardHue h)
             {
                 Hue = h;
+                if (Sharp)
+                {
+                    if (Small)
+                        RibbonFill.color = CardRim(h);
+                    return;
+                }
+
                 Rim.color = CardRim(h);
                 RibbonFill.color = CardRim(h);
                 Fill.color = CardPastel(h);
@@ -450,6 +482,8 @@ namespace FallRush.Client
         /// </summary>
         public static Card MakeCard(Transform parent, CardSize size, CardHue hue, string title, Vector2 dims, UiIcon icon = UiIcon.None)
         {
+            if (Sharp)
+                return SharpCard(parent, size, hue, title, dims, icon);
             var go = new GameObject("Card", typeof(RectTransform));
             var rt = (RectTransform)go.transform;
             rt.SetParent(parent, false);
@@ -567,7 +601,8 @@ namespace FallRush.Client
             var go = new GameObject("Chip", typeof(RectTransform), typeof(LayoutElement), typeof(HorizontalLayoutGroup));
             go.transform.SetParent(parent, false);
             var rt = (RectTransform)go.transform;
-            var bg = Shape(rt, "Bg", fill, RoundS);
+            fill = Surface(fill);
+            var bg = Shape(rt, "Bg", fill, Sharp ? Flat : RoundS);
             Stretch(bg.rectTransform);
             var h = go.GetComponent<HorizontalLayoutGroup>();
             h.padding = new RectOffset(9, 10, 2, 2);
@@ -581,6 +616,8 @@ namespace FallRush.Client
             if (icon != UiIcon.None)
                 IconImage(rt, icon, textColor, height - 8f);
             var t = Label(rt, text, fontSize, textColor, FontStyle.Bold, (int)height - 4);
+            if (Sharp)
+                t.color = Luma(fill) > 0.5f ? Ink : TextOn(textColor);
             t.textWrappingMode = TextWrappingModes.NoWrap;
             t.overflowMode = TextOverflowModes.Overflow;
             return rt;
@@ -660,13 +697,14 @@ namespace FallRush.Client
             var drop = Shape(rt, "Drop", new Color(Ink.r, Ink.g, Ink.b, 0.55f), RoundS);
             drop.pixelsPerUnitMultiplier = 1.6f;
             Stretch(drop.rectTransform, 0f, new Vector2(0f, -3f));
-            var rim = Shape(rt, "Rim", Grape, RoundS);
+            var rim = Shape(rt, "Rim", Sharp ? Hex(0xA99BC9) : Grape, RoundS);
             rim.pixelsPerUnitMultiplier = 1.6f;
             Stretch(rim.rectTransform);
-            var face = Shape(rt, "Face", Cream, RoundS);
+            var face = Shape(rt, "Face", Sharp ? Color.white : Cream, RoundS);
             face.pixelsPerUnitMultiplier = 1.6f;
             Stretch(face.rectTransform, 2f);
             var t = Label(rt, key, fontSize, Ink, FontStyle.Bold);
+            t.color = Ink;
             t.textWrappingMode = TextWrappingModes.NoWrap;
             t.GetComponent<LayoutElement>().ignoreLayout = true;
             Stretch((RectTransform)t.transform, 0f, new Vector2(0f, 1f));
@@ -698,17 +736,18 @@ namespace FallRush.Client
             var face = new GameObject("Face", typeof(RectTransform)).GetComponent<RectTransform>();
             face.SetParent(rt, false);
             Stretch(face);
-            var drop = Shape(face, "Drop", new Color(Ink.r, Ink.g, Ink.b, 0.45f), Circle);
+            var disc = Sharp ? Flat : Circle;
+            var drop = Shape(face, "Drop", new Color(Ink.r, Ink.g, Ink.b, Sharp ? 0f : 0.45f), disc);
             drop.type = Image.Type.Simple;
             Stretch(drop.rectTransform, 0f, new Vector2(0f, -4f));
-            var rim = Shape(face, "Rim", Grape, Circle);
+            var rim = Shape(face, "Rim", Sharp ? Line : Grape, disc);
             rim.type = Image.Type.Simple;
             Stretch(rim.rectTransform);
-            var fillImg = Shape(face, "Fill", fill, Circle);
+            var fillImg = Shape(face, "Fill", Sharp ? PlumSolid : fill, disc);
             fillImg.type = Image.Type.Simple;
             fillImg.raycastTarget = true;
-            Stretch(fillImg.rectTransform, 3f);
-            var gc = glyphColor ?? Ink;
+            Stretch(fillImg.rectTransform, Sharp ? 2f : 3f);
+            var gc = TextOn(glyphColor ?? Ink);
             if (icon != UiIcon.None)
             {
                 var ic = Shape(face, "Icon", gc, UiIcons.Get(icon));

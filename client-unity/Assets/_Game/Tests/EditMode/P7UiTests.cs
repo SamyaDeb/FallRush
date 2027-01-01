@@ -12,6 +12,9 @@ namespace FallRush.Tests
     /// <summary>P7 A1: UiMotion maths, the card builder's layout sizes, the icon atlas and the HUD glyph coverage (D-GLYPH).</summary>
     public sealed class P7UiTests
     {
+        [TearDown]
+        public void BackToTheNewLook() => UiKit.Classic = false;
+
         // ------------------------------------------------------------------ UiMotion
 
         [Test]
@@ -111,6 +114,7 @@ namespace FallRush.Tests
         [Test]
         public void CardHues_SoftLook_PastelBodySaturatedRim()
         {
+            UiKit.Classic = true; // the candy look (?ui=old); the new look has its own tests in SharpLookTests
             foreach (UiKit.CardHue h in System.Enum.GetValues(typeof(UiKit.CardHue)))
             {
                 Color.RGBToHSV(UiKit.CardPastel(h), out _, out var ps, out var pv);
@@ -128,6 +132,7 @@ namespace FallRush.Tests
         [Test]
         public void MakeCard_BuildsLayers_AndKeepsTheBodyBelowTheRibbon()
         {
+            UiKit.Classic = true; // the candy look (?ui=old); the new look has its own tests in SharpLookTests
             var root = new GameObject("CanvasRoot", typeof(RectTransform), typeof(Canvas));
             try
             {

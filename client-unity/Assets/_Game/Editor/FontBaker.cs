@@ -44,6 +44,9 @@ public static class FontBaker
         var display = Bake("LilitaOne-Regular.ttf", "FR_Display", Ascii(), 72, 1024, symbols);
         var body = Bake("VarelaRound-Regular.ttf", "FR_Body", Ascii(), 64, 1024, symbols);
 
+        // docs/24 §3: the new look. Barlow Condensed in the three weights the screens use, same fallback
+        Sharp(symbols);
+
         // The symbols face must cover what the two text faces miss.
         foreach (var fa in new[] { display, body })
         {
@@ -58,6 +61,20 @@ public static class FontBaker
         Digits(body);
         AssetDatabase.SaveAssets();
         Debug.Log("[setup] fonts baked");
+    }
+
+    /// <summary>Only the three new faces (the older ones stay byte for byte): <c>-executeMethod FontBaker.RunSharp</c>.</summary>
+    public static void RunSharp()
+    {
+        Sharp(AssetDatabase.LoadAssetAtPath<TMP_FontAsset>($"{OutDir}/FR_Symbols.asset"));
+        AssetDatabase.SaveAssets();
+        Debug.Log("[setup] new look fonts baked");
+    }
+
+    private static void Sharp(TMP_FontAsset symbols)
+    {
+        foreach (var (file, name) in new[] { ("SemiBold", "FR_Cond"), ("Bold", "FR_CondBold"), ("BoldItalic", "FR_CondItalic") })
+            Digits(Bake($"BarlowCondensed-{file}.ttf", name, Ascii() + "−", 72, 1024, symbols));
     }
 
     private static void Digits(TMP_FontAsset fa)

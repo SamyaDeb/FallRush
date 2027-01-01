@@ -36,11 +36,11 @@ namespace FallRush.Client
             _root = rt;
             var s = size.y / 300f;
             // Cabinet
-            var cab = UiKit.Shape(rt, "Cabinet", UiKit.Magenta);
+            var cab = UiKit.Shape(rt, "Cabinet", UiKit.Magenta, UiKit.Round);
             Place(cab.rectTransform, new Vector2(0f, -85f * s), new Vector2(190f, 120f) * s);
-            var band = UiKit.Shape(rt, "Band", UiKit.SunYellow);
+            var band = UiKit.Shape(rt, "Band", UiKit.SunYellow, UiKit.Round);
             Place(band.rectTransform, new Vector2(0f, -25f * s), new Vector2(206f, 16f) * s);
-            var chute = UiKit.Shape(rt, "Chute", UiKit.Ink);
+            var chute = UiKit.Shape(rt, "Chute", UiKit.Ink, UiKit.Round);
             Place(chute.rectTransform, new Vector2(-40f * s, -110f * s), new Vector2(64f, 40f) * s);
             // Crank
             var hub = UiKit.Shape(rt, "CrankHub", UiKit.SunYellow, UiKit.Circle);
@@ -48,7 +48,7 @@ namespace FallRush.Client
             var crank = new GameObject("Crank", typeof(RectTransform)).GetComponent<RectTransform>();
             crank.SetParent(hub.transform, false);
             crank.anchoredPosition = Vector2.zero;
-            var arm = UiKit.Shape(crank, "Arm", UiKit.Grape);
+            var arm = UiKit.Shape(crank, "Arm", UiKit.Grape, UiKit.Round);
             Place(arm.rectTransform, new Vector2(0f, 20f * s), new Vector2(10f, 42f) * s);
             var knob = UiKit.Shape(crank, "Knob", UiKit.Mint, UiKit.Circle);
             Place(knob.rectTransform, new Vector2(0f, 40f * s), new Vector2(22f, 22f) * s);
@@ -75,10 +75,10 @@ namespace FallRush.Client
             pc.SetParent(rt, false);
             pc.sizeDelta = new Vector2(170f, 120f) * s;
             _cap = pc;
-            _capBottom = UiKit.Shape(pc, "Bottom", UiKit.Mint);
+            _capBottom = UiKit.Shape(pc, "Bottom", UiKit.Mint, UiKit.Round);
             _capBottom.pixelsPerUnitMultiplier = 0.4f;
             Place(_capBottom.rectTransform, new Vector2(0f, -22f * s), new Vector2(170f, 76f) * s);
-            var top = UiKit.Shape(pc, "Top", Color.white);
+            var top = UiKit.Shape(pc, "Top", Color.white, UiKit.Round);
             top.pixelsPerUnitMultiplier = 0.4f;
             Place(top.rectTransform, new Vector2(0f, 22f * s), new Vector2(170f, 76f) * s);
             _capTop = top.rectTransform;

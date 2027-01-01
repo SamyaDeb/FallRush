@@ -89,7 +89,7 @@ namespace FallRush.Client
             {
                 if (s_Mine >= 0)
                     return s_Mine;
-                var v = Arg("-fallrushChar") ?? (NetBootstrap.PracticeAllowed ? NetTargets.GetQueryParam(Application.absoluteURL, "char") : null);
+                var v = Arg("-fallrushChar") ?? (NetBootstrap.LocalPage ? NetTargets.GetQueryParam(Application.absoluteURL, "char") : null);
 #if UNITY_EDITOR
                 v ??= PlayerPrefs.GetString(KeyLocal, null);
 #endif

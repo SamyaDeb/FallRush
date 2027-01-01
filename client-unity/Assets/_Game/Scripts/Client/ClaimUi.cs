@@ -7,7 +7,7 @@ namespace FallRush.Client
     /// <summary>Small UI parts shared by the You Claim room, the play menu's mission card and the bars after a match (docs/22).</summary>
     public static class ClaimUi
     {
-        private static Sprite s_Spike, s_Tumble, s_TumbleBlank;
+        private static Sprite s_Tumble, s_TumbleBlank;
         private static bool s_Loaded;
 
         public static RectTransform Place(RectTransform rt, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
@@ -28,7 +28,7 @@ namespace FallRush.Client
             t.GetComponent<LayoutElement>().ignoreLayout = true;
             t.alignment = align;
             t.textWrappingMode = TextWrappingModes.NoWrap;
-            t.overflowMode = TextOverflowModes.Truncate;
+            t.overflowMode = UiKit.Sharp ? TextOverflowModes.Overflow : TextOverflowModes.Truncate; // the sharp font is taller: Truncate drops a whole line that is a little taller than its box
             TopLeft((RectTransform)t.transform, x, y, w, h);
             return t;
         }
@@ -36,18 +36,18 @@ namespace FallRush.Client
         /// <summary>A progress bar: an ink line, a white track and a mint fill that runs to <see cref="Meter.To"/>.</summary>
         public static Meter Bar(Transform parent, float x, float y, float w, float h, Color fill)
         {
-            var line = UiKit.Shape(parent, "Bar", UiKit.Ink, UiKit.RoundS);
+            var sharp = UiKit.Sharp;
+            var line = UiKit.Shape(parent, "Bar", sharp ? new Color(0f, 0f, 0f, 0f) : UiKit.Ink, sharp ? UiKit.Flat : UiKit.RoundS);
             TopLeft(line.rectTransform, x, y, w, h);
-            var track = UiKit.Shape(line.transform, "Track", Color.white, UiKit.RoundS);
-            UiKit.Stretch(track.rectTransform, 2f);
-            var f = UiKit.Shape(track.transform, "Fill", fill, UiKit.RoundS);
+            var track = UiKit.Shape(line.transform, "Track", sharp ? UiKit.Track(0f) : Color.white, sharp ? UiKit.Flat : UiKit.RoundS);
+            UiKit.Stretch(track.rectTransform, sharp ? 1f : 2f);
+            var f = UiKit.Shape(track.transform, "Fill", fill, sharp ? UiKit.Flat : UiKit.RoundS);
             var m = line.gameObject.AddComponent<Meter>();
             m.Fill = f;
             m.Jump(0f);
             return m;
         }
 
-        public static Sprite Spike => s_Spike != null ? s_Spike : s_Spike = MakeSpike();
 
         /// <summary>Tumble's face; unpainted while he is not yours.</summary>
         public static Sprite Tumble(bool painted)
@@ -66,30 +66,6 @@ namespace FallRush.Client
         {
             var t = Resources.Load<Texture2D>(path);
             return t == null ? null : Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100f);
-        }
-
-        /// <summary>One of his spikes: white with an ink edge, tinted orange once it is yours.</summary>
-        private static Sprite MakeSpike()
-        {
-            const int n = 64;
-            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "UiSpike", wrapMode = TextureWrapMode.Clamp };
-            var px = new Color32[n * n];
-            for (var y = 0; y < n; y++)
-                for (var x = 0; x < n; x++)
-                {
-                    // half width of a round-tipped cone at this height
-                    float v = (y - 4f) / 54f, half = v < 0f || v > 1f ? -10f : 24f * Mathf.Sqrt(1f - v * v) * Mathf.Lerp(1f, 0.6f, v);
-                    var d = half - Mathf.Abs(x - 31.5f);
-                    var a = Mathf.Clamp01(d + 0.5f);
-                    var inside = Mathf.Clamp01(Mathf.Min(d - 5f, y - 9f) + 0.5f);
-                    // the ink edge is a dark tint so one Image colour paints the inside only a little darker at the rim
-                    var k = Mathf.Lerp(0.16f, 1f, inside);
-                    px[y * n + x] = new Color(k, k, k, a);
-                }
-
-            tex.SetPixels32(px);
-            tex.Apply(false, true);
-            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
         }
 
         public static Image Picture(Transform parent, Sprite s, Color c, float x, float y, float size)

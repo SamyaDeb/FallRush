@@ -257,7 +257,7 @@ namespace FallRush.OnChain
                 var name = UiKit.Cell(face, string.Empty, 72f, 15, UiKit.Ink, TextAlignmentOptions.Left, true);
                 var odds = UiKit.Cell(face, string.Empty, 42f, 15, UiKit.Grape, TextAlignmentOptions.Right, true);
                 // the odds bar runs along the chip's foot: its width eases to the outcome's share of the pool
-                var track = UiKit.Shape(face, "Track", new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.1f));
+                var track = UiKit.Shape(face, "Track", UiKit.Track(0.1f));
                 track.rectTransform.anchorMin = new Vector2(0f, 0f);
                 track.rectTransform.anchorMax = new Vector2(1f, 0f);
                 track.rectTransform.offsetMin = new Vector2(10f, 4f);
@@ -738,8 +738,8 @@ namespace FallRush.OnChain
                 row.Bar.rectTransform.anchorMax = new Vector2(Mathf.Max(0.04f, row.Fill), 1f);
                 row.Bar.color = win ? UiKit.Mint : UiKit.CardRim(UiKit.CardHue.Soda);
                 var picked = i == _pick;
-                row.Hi.color = picked ? UiKit.CardPastel(UiKit.CardHue.Lemon) : Color.white;
-                row.Rim.color = picked ? UiKit.SunYellow : win ? UiKit.Mint : new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.18f);
+                row.Hi.color = picked ? UiKit.CardPastel(UiKit.CardHue.Lemon) : UiKit.RowFill;
+                row.Rim.color = picked ? UiKit.SunYellow : win ? UiKit.Mint : UiKit.Sharp ? Color.clear : new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.18f);
                 row.Outcome = o;
                 if (i == _pick)
                     pickOutcome = o;

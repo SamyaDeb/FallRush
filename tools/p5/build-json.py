@@ -11,4 +11,7 @@ h = hashlib.sha1()
 for f in sorted(x for x in fs if x != 'build.json'):
     st = os.stat(os.path.join(d, f)); h.update(f'{f}:{st.st_size}:{int(st.st_mtime)}'.encode())
 j['v'] = h.hexdigest()[:12]
+# what this game build can do (the web lobby offers practice only where the game allows it)
+extra = os.path.join(d, '../StreamingAssets/fallrush-build.json')
+if os.path.exists(extra): j.update(json.load(open(extra)))
 json.dump(j, open(os.path.join(d, 'build.json'), 'w')); print('build.json', j)

@@ -115,12 +115,24 @@ namespace FallRush.Client
             var hud = UiKit.CreateCanvas("PracticeHud");
             hud.SetParent(transform, false);
             _cursorHint = CursorToggle.BuildHint(hud);
+            if (UiKit.Sharp)
+                BuildPlate(hud);
+            PageEvents.Send("practice");
             CursorToggle.GuardTab(true);
             _views = new HazardViewDriver(_map);
             // G4.4: stars, the fountain burst and the other reactive views on the local hazard clock (stars are not collectable here).
             if (_map.starFields.Length > 0)
                 gameObject.AddComponent<ReactiveViews>().PracticeSource = () => (_hz, _tick + _renderAlpha);
             Debug.Log($"[practice] DEV practice mode on {_map.gameObject.scene.name} (F6 panel, F7 print JSON, R respawn)");
+        }
+
+        /// <summary>Top left: where you are and the one key practice adds.</summary>
+        private void BuildPlate(RectTransform hud)
+        {
+            var c = UiKit.MakeCard(hud, UiKit.CardSize.S, UiKit.CardHue.Lemon, UiNames.Map(_map.definition != null ? _map.definition.mapId : MapPoolV1.Sandbox), new Vector2(216f, 66f));
+            c.Root.anchorMin = c.Root.anchorMax = c.Root.pivot = new Vector2(0f, 1f);
+            c.Root.anchoredPosition = new Vector2(24f, -20f);
+            UiKit.KeyHint(c.Body, "R", "Back to the start", 14, 24f);
         }
 
         /// <summary>Back to the start with the round clock (hazards, goo) from zero: the R key, the first spawn, and a fall with no safe spot left.</summary>
@@ -192,7 +204,7 @@ namespace FallRush.Client
             var mouse = Mouse.current;
             if (kb != null)
             {
-                if (kb.f6Key.wasPressedThisFrame)
+                if (kb.f6Key.wasPressedThisFrame && NetBootstrap.LocalPage)
                     _panel = !_panel;
                 if (kb.f7Key.wasPressedThisFrame)
                     PrintJson();
@@ -385,7 +397,8 @@ namespace FallRush.Client
         {
             if (!_panel)
             {
-                GUI.Label(new Rect(10, 10, 600, 22), "PRACTICE (dev) · F6 tuning panel · F7 print JSON · R respawn");
+                if (Debug.isDebugBuild)
+                    GUI.Label(new Rect(10, 10, 600, 22), "PRACTICE (dev) · F6 tuning panel · F7 print JSON · R respawn");
                 return;
             }
 

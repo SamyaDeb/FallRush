@@ -17,7 +17,6 @@ namespace FallRush.Client
     public sealed class MissionsClient : MonoBehaviour
     {
         [Serializable] public sealed class Mission { public string id, group, title, state, item, prize; public int have, goal; public bool Ready => state == "ready"; public bool Claimed => state == "claimed"; }
-        [Serializable] public sealed class Spike { public string title; public int have, goal; public bool done; }
         [Serializable] public sealed class Prize { public string id, item, kind, name; }
         [Serializable]
         public sealed class View
@@ -25,7 +24,6 @@ namespace FallRush.Client
             public bool ok, crowned;
             public string error, wallet;
             public Mission[] missions = Array.Empty<Mission>();
-            public Spike[] spikes = Array.Empty<Spike>();
             public Prize[] chest = Array.Empty<Prize>(), owned = Array.Empty<Prize>();
             public string[] counted = Array.Empty<string>();
             public int stamps;
@@ -172,7 +170,7 @@ namespace FallRush.Client
             done?.Invoke(ok, ok ? null : !string.IsNullOrEmpty(v?.error) ? v.error : "No connection. Nothing is lost: try again");
         }
 
-        private static IEnumerator Http(string method, string path, string body, Action<long, string> done)
+        internal static IEnumerator Http(string method, string path, string body, Action<long, string> done)
         {
             using var req = new UnityWebRequest("/api" + path, method);
             req.downloadHandler = new DownloadHandlerBuffer();
@@ -219,7 +217,7 @@ namespace FallRush.Client
         /// <summary>The number on the chest: missions to claim + prizes to open.</summary>
         public static int Badge => ReadyCount + InChest;
 
-        /// <summary>The mission to push on the play menu: a finished one, else the one nearest its goal (road first).</summary>
+        /// <summary>The mission to push on the play menu: a finished one, else Tumble, else the one nearest its goal (road first).</summary>
         public static Mission Next(View v)
         {
             Mission best = null;
@@ -228,7 +226,7 @@ namespace FallRush.Client
             {
                 if (m.Claimed || m.goal <= 0)
                     continue;
-                var s = m.Ready ? 10f : m.have / (float)m.goal + (m.group == "road" ? 0.5f : m.group == "tumble" ? 0.1f : 0f);
+                var s = m.Ready ? 10f : m.have / (float)m.goal + (m.group == "road" ? 0.5f : m.group == "tumble" ? 5f : 0f);
                 if (s <= score)
                     continue;
                 score = s;
@@ -257,9 +255,9 @@ namespace FallRush.Client
 
         /// <summary>
         /// The missions one match moves, before the server confirms it (only the bars after a match use this): matches +1,
-        /// rounds + <paramref name="rounds"/>, a Final, a Crown. Finished ones first.
+        /// rounds + <paramref name="rounds"/>, a Final. Finished ones first.
         /// </summary>
-        public static List<Bar> Preview(View v, int rounds, bool final, bool crown)
+        public static List<Bar> Preview(View v, int rounds, bool final)
         {
             var bars = new List<Bar>();
             foreach (var m in v?.missions ?? Array.Empty<Mission>())
@@ -268,10 +266,9 @@ namespace FallRush.Client
                     continue;
                 var add = m.id switch
                 {
-                    "first" or "d.play2" => 1,
+                    "tumble" or "first" or "d.play2" => 1,
                     "round1" or "round5" or "d.round" => rounds,
                     "final" => final ? 1 : 0,
-                    "tumble" => crown ? 1 : 0,
                     _ => 0,
                 };
                 if (add > 0 && m.have < m.goal)
@@ -295,6 +292,8 @@ namespace FallRush.Client
         /// <summary>The worn item of a kind ("title", "puff", "confetti", "character"), or null. Only what is yours.</summary>
         public static string Worn(string kind)
         {
+            if (Given != null)
+                return Given.TryGetValue(kind, out var g) ? g : null;
             if (s_View == null && !s_Loaded)
             {
                 s_Loaded = true;
@@ -305,7 +304,41 @@ namespace FallRush.Client
             return id.Length > 0 && Owns(id) ? id : null;
         }
 
-        private static bool s_Loaded;
+        private static bool s_Loaded, s_GivenRead;
+        private static Dictionary<string, string> s_Given;
+
+        /// <summary>
+        /// What the web lobby put on you (<c>?wear=title.fresh,puff.mint,char.tumble</c>); null without it. The lobby sends
+        /// only what the server says is yours. Clouds and confetti are seen by you alone, and the game server checks a
+        /// character again, so a made-up address gains nothing.
+        /// </summary>
+        private static Dictionary<string, string> Given
+        {
+            get
+            {
+                if (s_GivenRead)
+                    return s_Given;
+                s_GivenRead = true;
+                var q = FallRush.Shared.NetTargets.GetQueryParam(UnityEngine.Application.absoluteURL, "wear");
+                return q == null ? null : s_Given = ParseWear(q);
+            }
+        }
+
+        public static Dictionary<string, string> ParseWear(string list)
+        {
+            var d = new Dictionary<string, string>();
+            foreach (var item in list.Split(','))
+            {
+                var dot = item.IndexOf('.');
+                var kind = dot > 0 ? item.Substring(0, dot) : string.Empty;
+                if (kind == "char")
+                    kind = "character";
+                if (kind is "title" or "puff" or "confetti" or "character")
+                    d[kind] = item;
+            }
+
+            return d;
+        }
 
         public static void Wear(string kind, string item)
         {

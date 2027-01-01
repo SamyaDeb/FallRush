@@ -166,7 +166,7 @@ namespace FallRush.Client
                 var c = _labels[i].color;
                 if (!Mathf.Approximately(c.a, _alpha[i]))
                 {
-                    c = i == ownSlot ? Color.white : UiKit.Ink;
+                    c = i == ownSlot ? Color.white : UiKit.TextOn(UiKit.Ink);
                     c.a = _alpha[i];
                     _labels[i].color = c;
                 }

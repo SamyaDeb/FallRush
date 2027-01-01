@@ -48,8 +48,13 @@ namespace FallRush.Client
         private bool _dragging;
         private static readonly string[] MixNames = { "Easy", "Mixed", "Hard" };
 
+        private void Awake() => UiKit.Classic = true; // the game's own menu keeps the candy look: its job moved to the web lobby
+
+        private void OnDisable() => UiKit.Classic = false;
+
         private void Start()
         {
+            PageEvents.Send("menu");
             var cam = Camera.main;
             UiStage.Ensure(cam);
             _ring = RushlingRing.Create(cam);
@@ -64,6 +69,7 @@ namespace FallRush.Client
             _claim = ClaimRoom.Create((RectTransform)canvas, _hubGroup, cam, _ring, () => Show(Page.Claim), () => Show(Page.Hub), OnMissions);
             _claim.Group.gameObject.SetActive(false);
             MissionsClient.Begin();
+            RankClient.Begin();
 
             var ver = UiKit.Label(canvas, $"build {Application.version} · protocol v{Protocol.Version} · devnet", 11, UiKit.Grape);
             var vrt = (RectTransform)ver.transform;
@@ -286,9 +292,9 @@ namespace FallRush.Client
             _devPanel = UiKit.Panel(_hubGroup, new Vector2(420f, 520f), UiKit.CloudWhite);
             Place(_devPanel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(420f, 520f));
             _walletButton = UiKit.Button(_devPanel, "Connect Wallet (dev)", UiKit.Mint, OnConnectWallet);
-            if (DevMenu.Enabled || NetBootstrap.PracticeAllowed)
+            if (DevMenu.Enabled || NetBootstrap.LocalPage)
             {
-                // 2026-11-24: practice on every map (localhost / dev builds only, see NetBootstrap.PracticeAllowed)
+                // 2026-11-24: practice on every map (localhost / dev builds only, see NetBootstrap.LocalPage)
                 foreach (var (label, key) in new[] { ("Capsule Run", "BlockPartyDash"), ("Goo Tower", "GooTower"), ("Star Fountain", "StarScramble"), ("Crumble Shelf", "CrumbleShelf"), ("Hazard sandbox", "Sandbox") })
                     UiKit.Button(_devPanel, "Practice: " + label, UiKit.Grey, () => NetBootstrap.StartPractice(key)).GetComponent<LayoutElement>().minHeight = 40;
                 UiKit.Button(_devPanel, "Feel Lab (dev)", UiKit.Grey, () =>
@@ -722,7 +728,7 @@ namespace FallRush.Client
                 return;
             NetBootstrap.SkillTier = PlayerTier.Tier;
             NetBootstrap.CharacterItem = MissionsClient.Worn("character") == MissionsClient.TumbleItem ? CharacterCheck.ItemOf(Characters.TumbleSkin) : null;
-            NetBootstrap.CharacterWallet = MissionsClient.Now?.wallet;
+            NetBootstrap.CharacterWallet = MissionsClient.Now?.wallet ?? FallRush.Shared.NetTargets.GetQueryParam(Application.absoluteURL, "wallet");
             boot.ResolveTarget();
             boot.Connect();
             ScreenFx.Close();
@@ -790,7 +796,7 @@ namespace FallRush.Client
                 var skin = Characters.TumbleSkin;
                 _presetName.text = yours ? TumbleName() : "Tumble";
                 _presetSwatch.color = yours ? Characters.SkinMain(skin) : Color.white;
-                _presetInfo.text = $"Win 1 Crown, or collect his 5 spikes · {Characters.Skins.Length} skins";
+                _presetInfo.text = yours ? $"Yours · pick one of his {Characters.Skins.Length} skins" : $"Play your first match to get him · {Characters.Skins.Length} skins";
                 ShowSkins(yours);
                 for (var i = 0; i < _skinDots.Length; i++)
                     _skinDots[i].transform.localScale = Vector3.one * (i == skin ? 1.25f : 0.9f);

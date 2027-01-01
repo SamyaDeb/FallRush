@@ -52,7 +52,7 @@ namespace FallRush.Client
             var lle = lineSlot.GetComponent<LayoutElement>();
             lle.minWidth = lle.preferredWidth = 120f;
             lle.flexibleWidth = 1f;
-            var track = UiKit.Shape(lineSlot, "Track", new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.15f));
+            var track = UiKit.Shape(lineSlot, "Track", UiKit.Track(0.15f));
             Bar(track.rectTransform);
             var fill = UiKit.Shape(lineSlot, "Fill", UiKit.Mint);
             Bar(fill.rectTransform);

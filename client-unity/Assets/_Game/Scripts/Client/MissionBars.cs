@@ -14,36 +14,41 @@ namespace FallRush.Client
         private const float Seconds = 8f;
 
         /// <summary>Local builds only: <c>?bars=1</c> shows the bars for unrecorded matches too (release: always off).</summary>
-        public static bool LocalTest => Net.NetBootstrap.PracticeAllowed && FallRush.Shared.NetTargets.GetQueryParam(Application.absoluteURL, "bars") == "1";
+        public static bool LocalTest => RankClient.Testing || Net.NetBootstrap.LocalPage && FallRush.Shared.NetTargets.GetQueryParam(Application.absoluteURL, "bars") == "1";
 
-        public static void Show(Transform canvas, string matchHex, int rounds, bool final, bool crown)
+        public static void Show(Transform canvas, string matchHex, int rounds, bool final)
         {
-            var bars = MissionsClient.Preview(MissionsClient.Now, rounds, final, crown);
+            var bars = MissionsClient.Preview(MissionsClient.Now, rounds, final);
             MissionsClient.Played(matchHex);
             if (bars.Count == 0)
                 return;
             var n = Mathf.Min(3, bars.Count);
-            var h = 74f + n * 34f;
-            var card = UiKit.MakeCard(canvas, UiKit.CardSize.S, UiKit.CardHue.Lemon, bars[0].Done ? "MISSION DONE!" : "MISSIONS", new Vector2(520f, h), UiIcon.Trophy);
+            var side = UiKit.Sharp; // the sharp look: a slim card on the right, beside the round table and not over it
+            var size = side ? new Vector2(232f, 96f + n * 46f) : new Vector2(520f, 74f + n * 34f);
+            var card = UiKit.MakeCard(canvas, UiKit.CardSize.S, UiKit.CardHue.Lemon, bars[0].Done ? "MISSION DONE!" : "MISSIONS", size, UiIcon.Trophy);
             card.Root.name = "MissionBars";
-            ClaimUi.Place(card.Root, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 16f), new Vector2(520f, h));
+            var at = new Vector2(side ? 1f : 0.5f, 0f);
+            ClaimUi.Place(card.Root, at, at, side ? new Vector2(-10f, 60f) : new Vector2(0f, 16f), size);
             Destroy(card.Body.GetComponent<UnityEngine.UI.VerticalLayoutGroup>());
             var c = card.Root.gameObject.AddComponent<MissionBars>();
             for (var i = 0; i < n; i++)
             {
                 var b = bars[i];
-                var y = 6f + i * 34f;
-                ClaimUi.Text(card.Body, b.Title, 15, UiKit.Ink, true, 14f, y, 232f, 24f);
-                var m = ClaimUi.Bar(card.Body, 252f, y + 5f, 176f, 15f, b.Done ? UiKit.SunYellow : UiKit.Mint);
+                var y = 6f + i * (side ? 46f : 34f);
+                ClaimUi.Text(card.Body, b.Title, 15, UiKit.Ink, true, 14f, y, side ? 160f : 232f, 24f);
+                var m = ClaimUi.Bar(card.Body, side ? 14f : 252f, y + (side ? 27f : 5f), side ? 204f : 176f, side ? 8f : 15f, b.Done ? UiKit.SunYellow : UiKit.Mint);
                 m.Jump(b.From / (float)b.Goal);
                 m.Run(b.To / (float)b.Goal, 0.9f + i * 0.45f);
-                var t = ClaimUi.Text(card.Body, $"{b.From} / {b.Goal}", 14, UiKit.Grape, true, 436f, y + 2f, 70f, 20f);
+                var t = ClaimUi.Text(card.Body, $"{b.From} / {b.Goal}", 14, UiKit.Grape, true, side ? 160f : 436f, y + 2f, side ? 58f : 70f, 20f, side ? TextAlignmentOptions.Right : TextAlignmentOptions.Left);
                 c.StartCoroutine(c.Tick(m, t, b, 0.9f + i * 0.45f));
             }
 
-            ClaimUi.Text(card.Body, "Claim in YOU CLAIM on the play menu, a few minutes after the match", 12, UiKit.Grape, true, 14f, 8f + n * 34f, 490f, 18f);
+            if (side)
+                ClaimUi.Text(card.Body, "Claim it in the lobby, a few\nminutes after the match", 13, UiKit.Mute, false, 14f, 8f + n * 46f, 204f, 36f);
+            else
+                ClaimUi.Text(card.Body, "Claim in YOU CLAIM on the play menu, a few minutes after the match", 12, UiKit.Grape, true, 14f, 8f + n * 34f, 490f, 18f);
             card.Root.SetAsLastSibling();
-            UiMotion.SlideIn(card.Root, new Vector2(0f, -200f));
+            UiMotion.SlideIn(card.Root, side ? new Vector2(260f, 0f) : new Vector2(0f, -200f));
             GameAudio.Ui(GameAudio.UiCue.Whoosh);
             c.StartCoroutine(c.Leave(card.Root));
         }

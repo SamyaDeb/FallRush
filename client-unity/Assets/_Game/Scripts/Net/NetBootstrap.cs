@@ -327,7 +327,13 @@ namespace FallRush.Net
         /// Practice (offline, no networking) runs in the Editor and development builds, and (2026-11-24, for local
         /// playtests of every map) in a release WebGL build served from localhost / 127.0.0.1 only: never on the public site.
         /// </summary>
-        public static bool PracticeAllowed
+        /// <summary>
+        /// Practice is open to everybody since the web lobby offers it (docs/24 §4): it is offline, alone, and counts for
+        /// nothing. The tuning panel and the other test switches stay on local pages (<see cref="LocalPage"/>).
+        /// </summary>
+        public static bool PracticeAllowed => true;
+
+        public static bool LocalPage
         {
             get
             {

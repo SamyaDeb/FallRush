@@ -24,6 +24,7 @@ namespace FallRush.Client
     public sealed class MatchHud : MonoBehaviour
     {
         public SandboxView View;
+        private RoundScreens _new; // the new look's own pieces (docs/24); null with ?ui=old
 
         // corners
         private TMP_Text _round, _modifier, _timer, _counter, _conn, _chainText, _sub, _center;
@@ -137,7 +138,11 @@ namespace FallRush.Client
             tback.type = Image.Type.Simple;
             UiKit.Stretch(tback.rectTransform);
             tback.transform.SetAsFirstSibling();
+            if (UiKit.Sharp)
+                SharpCorners(canvas);
             BuildSpectate(canvas);
+            if (UiKit.Sharp)
+                SharpSpectate();
 
             _center = UiKit.Shout(canvas, string.Empty, 96, UiKit.Magenta);
             var crt = (RectTransform)_center.transform;
@@ -163,6 +168,151 @@ namespace FallRush.Client
             var cs = ClientSim.Instance;
             if (cs != null)
                 cs.RaceEventReceived += OnEvent;
+        }
+
+        // ------------------------------------------------------------------ the new look (docs/24 §4)
+
+        /// <summary>Top left the arena and round on a plate, top centre how many are through and the time, bottom left your place.</summary>
+        private void SharpCorners(RectTransform canvas)
+        {
+            _new = new RoundScreens(canvas);
+            void Corner(RectTransform rt, TMP_Text t, Vector2 pos, Vector2 size, TextAlignmentOptions align)
+            {
+                rt.anchoredPosition = pos;
+                rt.sizeDelta = size;
+                UiKit.Plate(rt);
+                t.font = UiKit.Display;
+                t.fontSharedMaterial = UiKit.Display.material; // a plate needs no shadow behind its type
+                t.alignment = align;
+                t.margin = new Vector4(16f, 0f, 18f, 0f);
+            }
+
+            Corner(_roundPill, _round, new Vector2(24f, -20f), new Vector2(220f, 62f), TextAlignmentOptions.Left);
+            _round.fontSize = 24f;
+            _round.lineSpacing = -8f;
+            Corner(_modPill, _modifier, new Vector2(24f, -86f), new Vector2(220f, 32f), TextAlignmentOptions.Left);
+            _modifier.fontSize = 18f;
+            _modifier.color = UiKit.Hex(0xFF8FBE);
+            Corner(_counterPill, _counter, new Vector2(0f, -20f), new Vector2(300f, 58f), TextAlignmentOptions.Center);
+            _counter.fontSize = 38f;
+            _sub.fontSize = 26f;
+            Corner(_subPill, _sub, new Vector2(0f, -88f), new Vector2(300f, 42f), TextAlignmentOptions.Center);
+            _sub.fontSize = 24f;
+        }
+
+        private void SharpSpectate()
+        {
+            // ◀  Watching / name  ▶  in the middle, how many are left is on the top plate
+            var row = _spectateName.transform.parent.parent;
+            row.Find("Icon").gameObject.SetActive(false);
+            _spectateLeft.gameObject.SetActive(false);
+            var h = row.GetComponent<HorizontalLayoutGroup>();
+            h.childAlignment = TextAnchor.MiddleCenter;
+            h.spacing = 6;
+            var buttons = row.GetComponentsInChildren<Button>(true);
+            buttons[0].transform.SetAsFirstSibling();
+            foreach (var b in new[] { buttons[0], buttons[1] })
+            {
+                var le = b.GetComponent<LayoutElement>();
+                le.minWidth = le.preferredWidth = le.minHeight = le.preferredHeight = 56f;
+            }
+
+            var names = (RectTransform)_spectateName.transform.parent;
+            var nle = names.GetComponent<LayoutElement>();
+            nle.minWidth = nle.preferredWidth = 300f;
+            nle.minHeight = nle.preferredHeight = 56f;
+            UiKit.Plate(names);
+            _spectateWhy.alignment = _spectateName.alignment = TextAlignmentOptions.Center;
+            _spectateWhy.color = UiKit.Mute;
+            _spectateWhy.characterSpacing = 0f;
+            _spectateWhy.fontSize = 16f;
+            _spectateName.fontSize = 26f;
+        }
+
+        /// <summary>A plate is as wide as its text.</summary>
+        private static void Fit(RectTransform pill, TMP_Text t, float min)
+        {
+            var w = Mathf.Max(min, Mathf.Ceil(t.preferredWidth + 36f));
+            if (Mathf.Abs(pill.sizeDelta.x - w) > 1f)
+                pill.sizeDelta = new Vector2(w, pill.sizeDelta.y);
+        }
+
+        private static string Clock(long ticks)
+        {
+            var s = ticks <= 0 ? 0 : (int)((ticks + 29) / 30);
+            return $"{s / 60}:{s % 60:00}";
+        }
+
+        private static string ModeWord(string mode) => mode switch { "Race" => "Race", "Survival" => "Climb", "Skill" => "Collect stars", "Final" => "The Final", _ => mode };
+
+        private static string ModeLine(string mode, int n) => mode switch
+        {
+            "Race" => $"First {n} to the finish stay in",
+            "Survival" => $"First {n} to the top stay in",
+            "Skill" => $"The {n} with the most stars stay in",
+            "Final" => "Last one standing wins the Crown",
+            _ => string.Empty,
+        };
+
+        private static string ModeHelp(string mode) => mode switch
+        {
+            "Race" => "Dive to reach further",
+            "Survival" => "The inner lanes are safer",
+            "Skill" => "Springs reach the gold stars, worth 3",
+            "Final" => "A yellow lid is about to flip. Step off",
+            _ => string.Empty,
+        };
+
+        /// <summary>Your place right now: along the course, by height, or by stars. 0 when it says nothing (the Final, watching).</summary>
+        private int LivePlace(ClientSim cs, string mode)
+        {
+            if (Spectating(cs) || View == null || !cs.HasSnapshots || mode == "Final" || (cs.OwnRace & PlayerState.RaceFinished) != 0)
+                return 0;
+            var rs = cs.RaceState;
+            if (mode == "Skill")
+            {
+                int own = StarsOf(rs, cs.OwnSlot), above = 0;
+                for (var i = 0; i < Protocol.MaxPlayers; i++)
+                    if (i != cs.OwnSlot && StarsOf(rs, i) > own)
+                        above++;
+                return above + 1;
+            }
+
+            var line = mode == "Race" ? _map.courseLine : null;
+            if (mode == "Race" && (line == null || line.Length < 2))
+                return 0;
+            float At(Vector3 p) => line != null ? RoundScreens.Along(line, p) : p.y;
+            var mine = At(View.OwnFeet);
+            var ahead = 0;
+            ref readonly var n = ref cs.Newest;
+            for (var i = 0; i < n.Count; i++)
+            {
+                ref readonly var pl = ref n.Players[i];
+                if (pl.Slot == cs.OwnSlot || (pl.Race & PlayerState.RaceEliminated) != 0)
+                    continue;
+                if ((pl.Race & PlayerState.RaceFinished) != 0 || cs.TrySample(pl.Slot, out var feet, out _, out _, out _, out _) && At(feet) > mine)
+                    ahead++;
+            }
+
+            return ahead + 1;
+        }
+
+        private void Feed(ClientSim cs, RaceEvent e)
+        {
+            var who = Name(cs, e.Slot);
+            switch (e.Type)
+            {
+                case RaceEventType.Qualified:
+                case RaceEventType.Finished when Mode() != "Race":
+                    _new.Say(who, Mode() == "Final" ? "wins the Crown" : "got through", true);
+                    break;
+                case RaceEventType.Out:
+                    _new.Say(who, (ElimReason)e.Arg == ElimReason.Goo ? "fell in the goo" : "fell out", false);
+                    break;
+                case RaceEventType.Eliminated when !_new.Said(who):
+                    _new.Say(who, "is out", false);
+                    break;
+            }
         }
 
         private void OnDestroy()
@@ -242,6 +392,12 @@ namespace FallRush.Client
             _roomRow.gameObject.SetActive(false);
             _lobbyCount = UiKit.Label(body, string.Empty, 22, UiKit.Ink, FontStyle.Bold, 30);
             _lobbyCount.font = UiKit.Display;
+            if (UiKit.Sharp)
+            {
+                RankClient.Begin();
+                _rankStrip = RankBar.Strip(body);
+            }
+
             for (var i = 0; i < _lobbyRows.Length; i++)
             {
                 var face = UiKit.FaceRow(body, 30f, 8f);
@@ -446,7 +602,7 @@ namespace FallRush.Client
             Table(body, _receiptRows);
             _receiptIds = UiKit.Label(body, string.Empty, 12, UiKit.Grey, FontStyle.Normal, 32);
             _practiceReceipt = ReceiptCard.Create(body, 760f, 92f);
-            _back = UiKit.Button(body, "Back to lobby", UiKit.Mint, () =>
+            _back = UiKit.Button(body, "Back to lobby", UiKit.Sharp ? UiKit.SunYellow : UiKit.Mint, () =>
             {
                 _backSent = true;
                 ClientSim.Instance?.SendControl(ControlCmd.Back);
@@ -561,8 +717,19 @@ namespace FallRush.Client
             var cs = ClientSim.Instance;
             if (cs == null)
                 return;
+            if (e.Type is RaceEventType.Qualified or RaceEventType.Finished)
+                _through.Add(e.Slot);
+            else if (e.Type == RaceEventType.Out)
+                _fell.Add(e.Slot);
+            else if (e.Type is RaceEventType.Scored or RaceEventType.Dropped)
+                _stars[e.Slot] = e.Arg;
             if (e.Slot != cs.OwnSlot)
+            {
+                if (_new != null)
+                    Feed(cs, e);
                 return;
+            }
+
             switch (e.Type)
             {
                 case RaceEventType.Qualified:
@@ -625,6 +792,7 @@ namespace FallRush.Client
             if (cs == null)
                 return;
             UpdateCamera(cs);
+            _new?.Tick();
             Chain();
             Countdown(cs);
             Champion(cs);
@@ -673,8 +841,8 @@ namespace FallRush.Client
             var round = cs.Round;
             var on = m != null && m.Phase >= MatchPhase.RoundIntro && m.Phase <= MatchPhase.RoundActive && cs.HasRaceState && round.HasValue &&
                      (rs.Phase == RoundPhase.Countdown || rs.Phase == RoundPhase.Rush && ServerTickNow(cs) < round.Value.RoundStartTick + 25);
-            if (_countdown.gameObject.activeSelf != on)
-                _countdown.gameObject.SetActive(on);
+            if (_countdown.gameObject.activeSelf != (on && _new == null))
+                _countdown.gameObject.SetActive(on && _new == null);
             if (!on)
             {
                 _lastCount = -1;
@@ -683,19 +851,24 @@ namespace FallRush.Client
 
             var toRush = (long)round.Value.RoundStartTick - ServerTickNow(cs);
             var n = toRush > 60 ? 3 : toRush > 30 ? 2 : toRush > 0 ? 1 : 0;
-            _countdown.Spin(n > 0);
+            if (_new == null)
+                _countdown.Spin(n > 0);
             if (n != _lastCount)
             {
                 _lastCount = n;
+                if (_new != null)
+                    _new.Count(n > 0 ? n.ToString() : "RUSH!");
                 if (n > 0)
                 {
-                    _countdown.Pop(n.ToString(), n == 3 ? UiKit.Magenta : n == 2 ? UiKit.Sky : UiKit.SunYellow);
+                    if (_new == null)
+                        _countdown.Pop(n.ToString(), n == 3 ? UiKit.Magenta : n == 2 ? UiKit.Sky : UiKit.SunYellow);
                     GameAudio.Play2D(GameAudio.Sfx.Count, 1f, n == 1 ? 1.25f : 1f);
                     GameAudio.Duck(0.5f, 0.5f);
                 }
                 else
                 {
-                    _countdown.Pop("RUSH!", UiKit.Mint);
+                    if (_new == null)
+                        _countdown.Pop("RUSH!", UiKit.Mint);
                     GameAudio.Play2D(GameAudio.Sfx.Rush);
                 }
             }
@@ -922,6 +1095,8 @@ namespace FallRush.Client
             var counter = string.Empty;
             var timer = string.Empty;
             var spect = false;
+            _introWanted = false;
+            _place = 0;
             _counter.color = UiKit.Magenta;
             if (m == null)
             {
@@ -930,6 +1105,8 @@ namespace FallRush.Client
                 SetPill(_counterPill, _counter, string.Empty);
                 SetPill(_timerBadge, _timer, string.Empty);
                 SetPill(_subPill, _sub, string.Empty);
+                _new?.Intro(null, null, null, null, 0);
+                _new?.Place_(0, 0);
                 UiMotion.SetVisible(_spectateBar, false);
                 CursorPolicy.ClassicOut = false;
                 UiMotion.SetVisible(_mine, false);
@@ -943,7 +1120,7 @@ namespace FallRush.Client
             SetPill(_roundPill, _round, inRound ? $"<size=58%><color=#FFD21F>ROUND {m.Round}/{m.RoundCount}</color>  <color=#5BE3B5>{mode.ToUpperInvariant()}</color></size>\n{UiNames.Map(round.Value.MapId).ToUpperInvariant()}" : m.Phase <= MatchPhase.Countdown ? (IsPracticeMatch(m) ? "PRACTICE LOBBY" : (m.Flags & MatchStateMessage.FlagPrivate) != 0 ? "PRIVATE ROOM" : "LOBBY") : IsPracticeMatch(m) ? "PRACTICE MATCH" : "MATCH");
             // P7-UX: no "No modifier" pill; the round pill fits its text
             var modName = inRound ? UiNames.Modifier(round.Value.Modifier) : string.Empty;
-            SetPill(_modPill, _modifier, modName == "No modifier" ? string.Empty : "+ " + modName.ToUpperInvariant());
+            SetPill(_modPill, _modifier, string.IsNullOrEmpty(modName) || modName == "No modifier" ? string.Empty : "+ " + modName.ToUpperInvariant());
             if (inRound && m.Round == m.RoundCount && round.Value.RoundStartTick > 0)
                 _finalStartTick = round.Value.RoundStartTick;
 
@@ -1008,6 +1185,7 @@ namespace FallRush.Client
                     break;
                 case MatchPhase.Done:
                     Missions(cs, m, true);
+                    Ranks(cs, m, true);
                     RecordTier(cs, m);
                     ShowReceipt(cs, m, now);
                     break;
@@ -1019,7 +1197,13 @@ namespace FallRush.Client
             }
 
             if (m.Phase == MatchPhase.RoundResult || m.Phase == MatchPhase.Intermission)
+            {
                 Missions(cs, m, false);
+                Ranks(cs, m, false);
+            }
+            else if (m.Phase == MatchPhase.Champion && m.Champion == cs.MatchSlot)
+                Ranks(cs, m, true);
+
             if (m.Phase >= MatchPhase.RoundIntro && m.Phase <= MatchPhase.Intermission && (cs.MatchSlot == 255 || Spectating(cs)))
             {
                 var mine = cs.MatchSlot != 255 && cs.TryGetSlotInfo(cs.MatchSlot, out var info) ? info : default;
@@ -1041,7 +1225,7 @@ namespace FallRush.Client
             }
 
             ApplyPanels();
-            UiMotion.SetVisible(_spectateBar, spect);
+            UiMotion.SetVisible(_spectateBar, spect && !_introWanted); // the round title needs that space
             // P7-UX: an out player (or a watcher) plays with a free cursor; the BET button pulses for 4 s after going out
             // (from the roster state, not the snapshot: a Skill / Survival respawn must not free the cursor mid-round)
             CursorPolicy.ClassicOut = spect && OutOfRound(cs, m);
@@ -1057,6 +1241,35 @@ namespace FallRush.Client
                 UiMotion.Bump((RectTransform)_betButton.transform);
             }
             UiMotion.SetVisible(_mine, false); // P7-UX2: your row in the result card says it (the separate card piled up)
+            if (m.Phase <= MatchPhase.Dealt)
+                _play.Clear();
+            else if (m.Phase == MatchPhase.RoundActive)
+                _play.Add(m.Round, Time.unscaledDeltaTime, !Spectating(cs) && (cs.LastSentCmd.MoveX != 0 || cs.LastSentCmd.MoveY != 0));
+
+            if (_new != null)
+            {
+                if (!_introWanted)
+                    _new.Intro(null, null, null, null, 0);
+                _new.Place_(_place, cs.RaceState.QualifyCount);
+                if (m.Phase != MatchPhase.RoundActive && m.Phase != MatchPhase.RoundResult)
+                {
+                    _new.ClearFeed();
+                    _through.Clear();
+                    _fell.Clear();
+                    _stars.Clear();
+                    _leftMost = 0;
+                }
+
+                if (inRound && m.Phase != MatchPhase.Intermission)
+                    SetPill(_roundPill, _round, _introWanted ? string.Empty : $"{UiNames.Map(round.Value.MapId)}\n<size=17><color=#CFC4E8>Round {m.Round} of {m.RoundCount}</color></size>");
+                else
+                    SetPill(_roundPill, _round, string.Empty); // the card on screen says what this is
+                if (_introWanted || m.Phase == MatchPhase.Intermission)
+                    SetPill(_modPill, _modifier, string.Empty);
+                Fit(_roundPill, _round, 150f);
+                Fit(_modPill, _modifier, 60f);
+            }
+
             // counter bump on change (same phase)
             if (counter != _lastCounter)
             {
@@ -1065,11 +1278,18 @@ namespace FallRush.Client
                 _lastCounter = counter;
             }
 
+            if (_new != null && timer.Length > 0)
+            {
+                // one plate: how many are through, then the time
+                counter += $"{(counter.Length > 0 ? "  <color=#FFFFFF40><size=30>|</size></color>  " : string.Empty)}{timer}";
+                timer = string.Empty;
+            }
+
             SetPill(_counterPill, _counter, counter);
             SetPill(_timerBadge, _timer, timer);
             SetPill(_subPill, _sub, sub);
             var w = Mathf.Clamp(_counter.preferredWidth + 44f, 220f, 900f);
-            _counterPill.sizeDelta = new Vector2(w, counter.Contains("\n") ? 76f : 50f);
+            _counterPill.sizeDelta = _new != null ? new Vector2(Mathf.Ceil(_counter.preferredWidth + 40f), 58f) : new Vector2(w, counter.Contains("\n") ? 76f : 50f);
             _subPill.sizeDelta = new Vector2(Mathf.Clamp(_sub.preferredWidth + 44f, 260f, 620f), sub.Contains("\n") ? 64f : 42f);
         }
 
@@ -1100,6 +1320,26 @@ namespace FallRush.Client
 
         private static string TierLabel(MatchStateMessage m) => $"{PlayerTier.Name} lobby";
 
+        private RankBar _rankStrip;
+        // a server match sends the round's numbers only when its phase changes: between two of those, count the events
+        private readonly HashSet<byte> _through = new HashSet<byte>(), _fell = new HashSet<byte>();
+        private readonly RankClient.Play _play = new RankClient.Play();
+        private readonly Dictionary<byte, int> _stars = new Dictionary<byte, int>();
+        private int _leftMost;
+
+        private int StarsOf(in RaceStateMessage rs, int slot)
+        {
+            if (_stars.TryGetValue((byte)slot, out var n))
+                return n;
+            for (var i = 0; i < rs.FinisherCount; i++)
+                if (rs.FinisherSlots[i] == slot)
+                    return (int)rs.FinisherTicks[i];
+            return 0;
+        }
+
+        private string _rankShown;
+        private bool _introWanted;
+        private int _place;
         private string _missionsShown;
         private Transform _canvasRoot;
 
@@ -1113,7 +1353,32 @@ namespace FallRush.Client
                 return;
             _missionsShown = id;
             var final = me.EliminatedRound == 0 || me.EliminatedRound >= m.RoundCount;
-            MissionBars.Show(_canvasRoot, id, me.EliminatedRound > 0 ? me.EliminatedRound - 1 : m.RoundCount, final, m.Champion == cs.MatchSlot);
+            MissionBars.Show(_canvasRoot, id, me.EliminatedRound > 0 ? me.EliminatedRound - 1 : m.RoundCount, final);
+        }
+
+        /// <summary>docs/23 §8: your points, the moment the match is over for you. At the top: the result cards and the mission bars are below.</summary>
+        private void Ranks(ClientSim cs, MatchStateMessage m, bool done)
+        {
+            if (!UiKit.Sharp || RankClient.Now == null || (m.Flags & MatchStateMessage.FlagPrivate) != 0 || !RecordedMatch && !MissionBars.LocalTest || cs.MatchSlot == 255 || m.MatchId == null
+                || !cs.TryGetSlotInfo(cs.MatchSlot, out var me) || !me.Has(MatchSlotInfo.Rostered) || !done && me.EliminatedRound == 0)
+                return;
+            var id = Sha256Hex(m.MatchId);
+            if (id == _rankShown)
+                return;
+            int mine = me.EliminatedRound == 0 ? 99 : me.EliminatedRound, place = me.Places != null && me.Places.Length > 3 ? me.Places[3] : 0, beaten = 0;
+            var crown = m.Champion == cs.MatchSlot;
+            if (!crown && mine >= m.RoundCount && place == 0 && !done)
+                return; // the Final's places come with its result
+            for (byte i = 0; i < Protocol.MaxPlayers; i++)
+                if (i != cs.MatchSlot && cs.TryGetSlotInfo(i, out var o) && o.Has(MatchSlotInfo.Rostered) && !o.Has(MatchSlotInfo.Bot) && o.EliminatedRound > 0
+                    && (crown || o.EliminatedRound < mine || o.EliminatedRound == mine && mine >= m.RoundCount && o.Places != null && o.Places[3] > place))
+                    beaten++;
+            var played = _play.Ok(Mathf.Min(4, mine));
+            _rankShown = id;
+            if (played == null)
+                return;
+            var result = crown ? "crown" : mine >= m.RoundCount ? place == 2 ? "second" : "third" : mine == 1 ? "r1" : mine == 2 ? "r2" : "r3";
+            RankBar.Show(_canvasRoot, id, result, beaten, played.Value);
         }
 
         private string _tierRecorded;
@@ -1203,6 +1468,7 @@ namespace FallRush.Client
             var host = cs.MatchSlot != 255 && m.HostSlot == cs.MatchSlot;
             if (_roomRow.gameObject.activeSelf != priv)
                 _roomRow.gameObject.SetActive(priv);
+            _rankStrip?.Draw(!priv);
             var code = NetBootstrap.RoomCode ?? string.Empty;
             if (priv && _roomCode.text != code)
                 _roomCode.text = code;
@@ -1215,7 +1481,7 @@ namespace FallRush.Client
             }
             else
             {
-                _sb.Append("<b>").Append(TierLabel(m)).Append("</b> · bots fill the empty seats\n");
+                _sb.Append("<b>").Append(_rankStrip != null && RankClient.Now != null ? "Ranked" : TierLabel(m)).Append("</b> · bots fill the empty seats\n");
                 _sb.Append(m.Phase == MatchPhase.Countdown ? $"<size=26><color=#FF3EA5>Starting in {Secs((long)m.PhaseEndTick - now)}</color></size>" : "Waiting for a player…");
             }
 
@@ -1363,13 +1629,24 @@ namespace FallRush.Client
             if (m.Phase == MatchPhase.RoundIntro && (m.Flags & MatchStateMessage.FlagLoading) != 0)
             {
                 _center.text = $"<size=48>Loading {(round.HasValue ? UiNames.Map(round.Value.MapId) : "…")}</size>";
-                _center.color = UiKit.Grape;
+                _center.color = UiKit.TextOn(UiKit.Grape);
                 return;
             }
 
             var rs = cs.RaceState;
             if (cs.HasRaceState && (rs.Phase == RoundPhase.Intro || rs.Phase == RoundPhase.Countdown) && round.HasValue)
             {
+                if (_new != null)
+                {
+                    var mod = UiNames.ModifierHint(round.Value.Modifier);
+                    _introWanted = rs.Phase == RoundPhase.Intro;
+                    if (_introWanted)
+                        _new.Intro(UiNames.Map(round.Value.MapId), ModeWord(mode), ModeLine(mode, n), ModeHelp(mode) + (mod.Length > 0 ? $"\n<color=#FF8FBE>{UiNames.Modifier(round.Value.Modifier)}: {mod}</color>" : string.Empty), m.Round);
+                    else
+                        sub = ModeLine(mode, n);
+                    return;
+                }
+
                 _center.color = UiKit.Magenta;
                 if (rs.Phase == RoundPhase.Intro)
                     _center.text = $"<size=72>{UiNames.Map(round.Value.MapId)}</size>\n<size=34><color=#FFD21F>{mode}</color></size>";
@@ -1389,6 +1666,8 @@ namespace FallRush.Client
                 if (left > _roundTicks)
                     _roundTicks = (uint)left;
                 _timerFill.fillAmount = _roundTicks > 0 ? Mathf.Clamp01(left / (float)_roundTicks) : 1f;
+                if (_new != null)
+                    timer = sec <= 5 ? $"<color=#FF8FBE>{Clock(left)}</color>" : sec <= 10 ? $"<color=#FFA51F>{Clock(left)}</color>" : Clock(left);
                 if (sec != _lastTimerSec)
                 {
                     if (sec <= 10 && sec > 0 && _lastTimerSec > 0)
@@ -1434,6 +1713,22 @@ namespace FallRush.Client
                 case "Final":
                     counter = $"ALIVE {rs.FinisherCount}";
                     break;
+            }
+
+            if (_new != null)
+            {
+                _counter.color = Color.white;
+                _leftMost = Mathf.Max(_leftMost, rs.FinisherCount);
+                const string unit = "<size=20><color=#CFC4E8>";
+                counter = mode switch
+                {
+                    "Race" => $"<color=#5BE3B5>{Mathf.Min(rs.QualifyCount, Mathf.Max(rs.QualifiedCount, _through.Count))}</color> / {rs.QualifyCount}  {unit}through</color></size>",
+                    "Survival" => $"<color=#5BE3B5>{Mathf.Min(rs.QualifyCount, Mathf.Max(rs.FinisherCount, _through.Count))}</color> / {rs.QualifyCount}  {unit}through</color></size>",
+                    "Skill" => $"<color=#FFD21F>★</color> {StarsOf(rs, Spectating(cs) && _spectateSlot >= 0 ? _spectateSlot : cs.OwnSlot)}  {unit}stars</color></size>",
+                    "Final" => $"{Mathf.Min(rs.FinisherCount, _leftMost - _fell.Count)}  {unit}left</color></size>",
+                    _ => counter,
+                };
+                _place = LivePlace(cs, mode);
             }
 
             // Subtitles for cues (accessibility).
