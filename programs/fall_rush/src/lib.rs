@@ -595,21 +595,14 @@ pub mod fall_rush {
 
     /// ER. Roster lock + start: free slots become bots, the director starts from the match's VRF seed.
     pub fn start_sim(ctx: Context<StartSim>) -> Result<()> {
-        let mut a = ctx.accounts.arena.load_mut()?;
-        keq!(a.authority, ctx.accounts.authority.key(), FallRushError::Unauthorized);
-        require!(a.status == sim::arena_status::LOBBY, FallRushError::BadArenaState);
-        keq!(a.match_account, ctx.accounts.match_account.key(), FallRushError::BadArenaState);
-        keq!(a.maps[sim::MAP_LOBBY_SLOT], ctx.accounts.lobby_map.key(), FallRushError::BadMap);
-        let info = ctx.accounts.lobby_map.to_account_info();
-        let d = info.try_borrow_data()?;
-        let lobby = sim::map_bytes(&info, &d).ok_or(error!(FallRushError::BadMap))?;
-        let mut w = ctx.accounts.world.load_mut()?;
-        keq!(w.arena, ctx.accounts.arena.key(), FallRushError::BadArenaState);
-        // a Match runs once: an arena can never re-enter an old match
-        let m = &mut ctx.accounts.match_account;
-        require!(m.flags & sim::MATCH_SIM_STARTED == 0, FallRushError::InvalidStatus);
-        m.flags |= sim::MATCH_SIM_STARTED;
-        sim::start_sim(&mut a, &mut w, m, lobby)
+        begin_sim(ctx, rush_core::deal::mix::CONTENDER)
+    }
+
+    /// ER. [`start_sim`] with the lobby's bot mix (`rush_core::deal::mix`: 0 Rookie, 1 = `start_sim`, 2 Champion),
+    /// kept in `Arena::bot_mix`. A separate instruction, so a keeper that only knows `start_sim` keeps working.
+    pub fn start_sim_mix(ctx: Context<StartSim>, mix: u8) -> Result<()> {
+        require!(mix <= rush_core::deal::mix::CHAMPION, FallRushError::BadBotMix);
+        begin_sim(ctx, mix)
     }
 
     /// ER. The hot tick (see `sim::tick`). Accounts: arena, world, event log, match, 5 maps, 12 InputBufs — all in
@@ -1104,6 +1097,25 @@ pub(crate) fn sim_session_check(t: &Account<session_keys::SessionTokenV2>, signe
     keq!(pda, t.key(), FallRushError::SessionInvalid);
     require!(!t.is_expired()?, FallRushError::SessionInvalid);
     Ok(())
+}
+
+/// The body of `start_sim` / `start_sim_mix`.
+fn begin_sim(ctx: Context<StartSim>, mix: u8) -> Result<()> {
+    let mut a = ctx.accounts.arena.load_mut()?;
+    keq!(a.authority, ctx.accounts.authority.key(), FallRushError::Unauthorized);
+    require!(a.status == sim::arena_status::LOBBY, FallRushError::BadArenaState);
+    keq!(a.match_account, ctx.accounts.match_account.key(), FallRushError::BadArenaState);
+    keq!(a.maps[sim::MAP_LOBBY_SLOT], ctx.accounts.lobby_map.key(), FallRushError::BadMap);
+    let info = ctx.accounts.lobby_map.to_account_info();
+    let d = info.try_borrow_data()?;
+    let lobby = sim::map_bytes(&info, &d).ok_or(error!(FallRushError::BadMap))?;
+    let mut w = ctx.accounts.world.load_mut()?;
+    keq!(w.arena, ctx.accounts.arena.key(), FallRushError::BadArenaState);
+    // a Match runs once: an arena can never re-enter an old match
+    let m = &mut ctx.accounts.match_account;
+    require!(m.flags & sim::MATCH_SIM_STARTED == 0, FallRushError::InvalidStatus);
+    m.flags |= sim::MATCH_SIM_STARTED;
+    sim::start_sim(&mut a, &mut w, m, lobby, mix)
 }
 
 #[derive(Accounts)]

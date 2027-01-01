@@ -111,6 +111,8 @@ namespace FallRush.Shared
         }
 
         /// <summary>The bot mix the roster lock uses.</summary>
+        /// <summary>The mix of the running match, fixed at roster lock (the keeper hands it to the program).</summary>
+        public int LockedBotMix { get; private set; } = 1;
         public int BotMix => PrivateRoom ? Math.Max(0, Math.Min(2, RoomBotMix)) : LobbyTier;
         /// <summary>Dev: play only these maps (one round each; the last round crowns 1). Null = the deal's four rounds.</summary>
         /// <summary>fullchain (null = off): while it returns true the director stays in DEALT (the server is deciding
@@ -576,7 +578,7 @@ namespace FallRush.Shared
             if (JudgeMatch)
                 JudgeAutoStartUsed = true;
             var size = Math.Max(RoundTargets.MinPlayers, Math.Min(MaxSlots, MatchSize));
-            var mix = BotMix;
+            var mix = LockedBotMix = BotMix;
             for (var i = 0; i < MaxSlots; i++)
                 if (_sim.Slots[i].Active && !_sim.Slots[i].Bot && i >= size)
                     size = i + 1;

@@ -1,6 +1,7 @@
 // harden: the keeper daemon's decisions as pure functions (no RPC, no keys, no side effects at import), so they can be
 // unit-tested without devnet (tools/keeper/policy.test.ts: node --experimental-strip-types --test tools/keeper/policy.test.ts).
 // daemon.ts wires them to the chain. Nothing here touches the simulation (rush-core / World bytes / slice semantics).
+import { createHash } from "node:crypto";
 
 // ------------------------------------------------------------------ balances (#1)
 export const LAMPORTS_PER_SOL = 1_000_000_000;
@@ -296,4 +297,21 @@ export function dropqTopup(dropqLamports: number, rent: number, walletLamports: 
   if (spare >= minMatches * perMatch) return 0;
   const want = topupMatches * perMatch - spare;
   return walletLamports - want >= walletKeep ? want : 0;
+}
+
+// ------------------------------------------------------------------ the lobby's bot mix (doc 26)
+/** The mix start_sim gets: the Classic server's `botMix` (0 Rookie, 1 default, 2 Champion); 1 when off or unknown. */
+export function botMixOf(header: { botMix?: unknown } | null | undefined, on: boolean): number {
+  const m = header?.botMix;
+  return on && (m === 0 || m === 2) ? m : 1;
+}
+/** The bots' tiers as the program rolls them (rush_core::deal::bot_tier_mix), by slot; [] before the deal (no seed). */
+export function botTiers(seed: ArrayLike<number> | null | undefined, mix: number, n = 12): string[] {
+  const s = Buffer.from(Array.from(seed ?? []));
+  if (s.length !== 32 || s.every((b) => b === 0)) return [];
+  return Array.from({ length: n }, (_, slot) => {
+    const d = createHash("sha256").update("fallrush-bot-tier").update(s).update(Buffer.from([slot])).digest()[0], y = d % 20;
+    const t = mix === 0 ? (y < 12 ? 0 : y < 19 ? 1 : 2) : mix === 2 ? (y < 2 ? 0 : y < 11 ? 1 : 2) : d % 10 < 3 ? 0 : d % 10 < 8 ? 1 : 2;
+    return ["Easy", "Normal", "Good"][t];
+  });
 }

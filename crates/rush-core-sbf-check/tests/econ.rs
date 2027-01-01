@@ -772,3 +772,75 @@ fn legacy_events_blocked_in_fullchain() {
     assert_eq!(t.svm.get_account(&t.m).unwrap().data[M_CHAMP], 5, "Classic: authority-recorded champion");
     println!("legacy events refused in fullchain + Final mode, still accepted in Classic: OK");
 }
+
+// Match.vrf_seed (borsh), Arena.bot_mix (zero-copy), discriminators included
+const M_SEED: usize = 170;
+const A_BOT_MIX: usize = 1427;
+
+/// Doc 26: `start_sim_mix` gives the bots the lobby's tiers (the same rule as the Classic server) and records the mix
+/// in the arena; `start_sim` is exactly mix 1; an unknown mix and a stranger are refused.
+#[test]
+fn start_sim_mix_sets_the_bot_tiers() {
+    struct Sha;
+    impl rush_core::world::Hasher for Sha {
+        fn sha256(&mut self, parts: &[&[u8]]) -> [u8; 32] {
+            hashv(parts).to_bytes()
+        }
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let lobby = std::fs::read(root.join("maps/Lobby.mapblob")).unwrap();
+    let mut t = T::new();
+    let mut acc = vec![0u8; 80];
+    acc[..8].copy_from_slice(b"FRMAPBLB");
+    acc[40..44].copy_from_slice(&(lobby.len() as u32).to_le_bytes());
+    acc[44] = 1;
+    acc.extend_from_slice(&lobby);
+    t.svm.set_account(t.maps[4], Account { lamports: 1_000_000_000, data: acc, owner: PID, executable: false, rent_epoch: 0 }).unwrap();
+    let human = Pubkey::new_unique();
+    let seed = [7u8; 32];
+    // a fresh match in the arena's lobby, one human on slot 4
+    let fresh = |t: &mut T| {
+        t.m = t.create_match();
+        t.write_arena(1, 1 << 4, &[(4, human)]);
+        t.write_world(0, 0, 0, 0);
+        t.patch_match(|d| {
+            d[M_STATUS] = 2;
+            d[M_SEED..M_SEED + 32].copy_from_slice(&seed);
+        });
+    };
+    let start = |t: &mut T, mix: Option<u8>, who: &Keypair| {
+        let mut data = d8("global", if mix.is_some() { "start_sim_mix" } else { "start_sim" }).to_vec();
+        data.extend(mix);
+        let accounts = vec![AccountMeta::new(who.pubkey(), true), w(t.arena), w(t.world), w(t.m), ro(t.maps[4])];
+        t.send(&[Instruction { program_id: PID, accounts, data }], &[who])
+    };
+    let world = |t: &T| {
+        let d = t.svm.get_account(&t.world).unwrap().data;
+        let n = u32::from_le_bytes(d[132..136].try_into().unwrap()) as usize;
+        d[208..208 + n].to_vec()
+    };
+    let auth = t.auth.insecure_clone();
+    let mut seen = Vec::new();
+    for mix in [None, Some(1), Some(0), Some(2)] {
+        fresh(&mut t);
+        let cu = start(&mut t, mix, &auth).unwrap();
+        let k = mix.unwrap_or(1);
+        let wb = world(&t);
+        let wd = rush_core::world::World::from_bytes(&wb).unwrap();
+        let tiers: Vec<u8> = (0..12).map(|i| wd.players[i].bot.tier).collect();
+        let want: Vec<u8> = (0..12u8).map(|i| if i == 4 { 0 } else { rush_core::deal::bot_tier_mix(&mut Sha, &seed, i, k) }).collect();
+        assert_eq!(tiers, want, "mix {k}");
+        assert_eq!(t.svm.get_account(&t.arena).unwrap().data[A_BOT_MIX], k + 1, "the mix is public in the arena");
+        println!("mix {mix:?}: tiers {tiers:?}, {cu} CU");
+        seen.push(tiers);
+    }
+    assert_eq!(seen[0], seen[1], "start_sim = mix 1");
+    assert!(seen[2].iter().sum::<u8>() < seen[1].iter().sum::<u8>() && seen[1].iter().sum::<u8>() < seen[3].iter().sum::<u8>());
+    fresh(&mut t);
+    assert!(start(&mut t, Some(3), &auth).unwrap_err().contains("BadBotMix"));
+    let stranger = Keypair::new();
+    t.svm.airdrop(&stranger.pubkey(), 1_000_000_000).unwrap();
+    assert!(start(&mut t, Some(0), &stranger).unwrap_err().contains("Unauthorized"));
+    start(&mut t, Some(0), &auth).unwrap();
+    assert!(start(&mut t, Some(0), &auth).is_err(), "a match starts once");
+}

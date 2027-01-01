@@ -20,7 +20,7 @@ MonoBehaviour:
   maxPlayers: 12
   targetDuration: {x: 85, y: 110}
   timerCapSeconds: 150
-  checkpointCount: 5
+  checkpointCount: 6
   variants: 2
   allowedModifiers: 0000000001000000020000000300000005000000
   killY: -10

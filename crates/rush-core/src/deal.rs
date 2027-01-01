@@ -122,7 +122,37 @@ pub fn hazard_seed<H: Hasher>(h: &mut H, seed: &[u8; 32], round: u8) -> u64 {
 /// `MatchDirector.TierFor`: bot tier from sha256("fallrush-bot-tier" ‖ seed ‖ slot): 1 Easy (30 %), 2 Normal (50 %),
 /// 3 Good (20 %).
 pub fn bot_tier<H: Hasher>(h: &mut H, seed: &[u8; 32], slot: u8) -> u8 {
+    bot_tier_mix(h, seed, slot, mix::CONTENDER)
+}
+
+/// The lobby's bot mix (`MatchDirector.BotMix`, doc 15 OC-47): which share of the bots is Easy / Normal / Good.
+pub mod mix {
+    /// 60 / 35 / 5 %: a lobby of new players.
+    pub const ROOKIE: u8 = 0;
+    /// 30 / 50 / 20 %: the default, and every match before the mix reached the chain.
+    pub const CONTENDER: u8 = 1;
+    /// 10 / 45 / 45 %.
+    pub const CHAMPION: u8 = 2;
+}
+
+/// `MatchDirector.TierFor(seed, slot, mix)`: [`bot_tier`] for a lobby's mix; an unknown mix counts as the default.
+pub fn bot_tier_mix<H: Hasher>(h: &mut H, seed: &[u8; 32], slot: u8, mix: u8) -> u8 {
     let d = h.sha256(&[b"fallrush-bot-tier", seed, &[slot]]);
+    let y = d[0] % 20;
+    let (easy, normal) = match mix {
+        mix::ROOKIE => (12, 19),
+        mix::CHAMPION => (2, 11),
+        _ => (0, 0),
+    };
+    if normal > 0 {
+        return if y < easy {
+            1
+        } else if y < normal {
+            2
+        } else {
+            3
+        };
+    }
     let x = d[0] % 10;
     if x < 3 {
         1

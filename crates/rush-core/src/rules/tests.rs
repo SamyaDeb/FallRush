@@ -1037,3 +1037,45 @@ fn world_size_with_rules_and_director() {
     std::println!("World canonical size (rules + director): {n} bytes");
     assert!(n <= world::WORLD_MAX_BYTES);
 }
+
+/// The lobby's bot mix: the tiers of `MatchDirector.TierFor(seed, slot, mix)` (vectors written out from the C# rule),
+/// mix 1 and any unknown mix = [`crate::deal::bot_tier`], and a match started with a mix differs in the tiers only.
+#[test]
+fn bot_mix_matches_the_classic_rule_and_changes_only_the_tiers() {
+    use crate::deal::{bot_tier, bot_tier_mix, mix};
+    let mut h = Sha;
+    let want = [
+        ([0u8; 32], ["211121311121", "121122321122", "323332322332"]),
+        ([7u8; 32], ["111111111111", "212231111111", "212221321211"]),
+    ];
+    for (seed, rows) in want {
+        for (m, row) in rows.iter().enumerate() {
+            let got: String = (0..12).map(|s| (b'0' + bot_tier_mix(&mut h, &seed, s, m as u8)) as char).collect();
+            assert_eq!(got, *row, "mix {m}");
+        }
+        for s in 0..12 {
+            assert_eq!(bot_tier_mix(&mut h, &seed, s, mix::CONTENDER), bot_tier(&mut h, &seed, s));
+            assert_eq!(bot_tier_mix(&mut h, &seed, s, 9), bot_tier(&mut h, &seed, s));
+        }
+    }
+    let mb = skill_arena();
+    let m = MapView::new(&mb).unwrap();
+    let rh = practice_roster_hash(&mut h, &[0]);
+    let mut start = |k: Option<u8>| {
+        let mut w = World::new(&m, 30);
+        w.add_player(&m, 0, false);
+        match k {
+            Some(k) => director::start_match_mix(&mut w, &m, &[3; 32], 12, &rh, k, &mut h),
+            None => director::start_match(&mut w, &m, &[3; 32], 12, &rh, &mut h),
+        }
+        w
+    };
+    let (old, same, mut easy) = (start(None), start(Some(mix::CONTENDER)), start(Some(mix::ROOKIE)));
+    assert_eq!(old.hash(), same.hash(), "mix 1 is exactly the match before mixes");
+    assert_ne!(old.hash(), easy.hash());
+    assert_eq!(easy.players[0].bot.tier, 0, "a human has no tier");
+    for i in 0..12 {
+        easy.players[i].bot.tier = old.players[i].bot.tier;
+    }
+    assert_eq!(old.hash(), easy.hash(), "only the tiers differ");
+}

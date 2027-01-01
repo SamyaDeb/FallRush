@@ -3,7 +3,8 @@
 # program keypair, so a new program id is impossible) on devnet with programs/target/deploy/fall_rush.so (built WITHOUT
 # the localnet feature). The upgrade buffer needs the whole .so's rent at once: SOL is moved from the game authority to
 # the upgrade authority for the deploy and moved back after (the buffer rent is refunded). Every balance → sol.md.
-# Rollback: the live P6 .so is kept at ~/.config/fall-rush/rollback/fall_rush-live-p6-f7fcc5f0.so (SO=<that> to redeploy).
+# Rollback: SO=~/.config/fall-rush/rollback/fall_rush-v3-of-75d7597b-a30f7237.so (the program from before docs/26, rebuilt as v3).
+# The older files there are v0: devnet refuses them.
 #   bash /Users/samya/Downloads/FallRush/scripts/heavy-lock.sh fc-upgrade -- bash scripts/fc-devnet-upgrade.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; cd "$ROOT"
@@ -37,7 +38,9 @@ if [ "$A" -lt "$NEED" ]; then
   solana transfer -u devnet --from "$AUTH" --fee-payer "$AUTH" ~/.config/solana/id.json "$(python3 -c "print($MOVED/1e9)")" --allow-unfunded-recipient
   note "moved $MOVED lamports game authority → upgrade authority for the buffer"
 fi
-solana program deploy -u devnet --program-id "$PID" "$SO" --upgrade-authority ~/.config/solana/id.json --with-compute-unit-price 10000 --max-sign-attempts 60 2>&1 | tail -3
+# 2027-01-01: devnet takes only SBPF v3 files now (SIMD-0500): build with `cargo build-sbf --arch v3 --tools-version v1.57`.
+# CLI 3.0.0 does not know the v3 switch, so its local check is skipped; the validators still check the file.
+solana program deploy -u devnet --skip-feature-verify --program-id "$PID" "$SO" --upgrade-authority ~/.config/solana/id.json --with-compute-unit-price 10000 --max-sign-attempts 60 2>&1 | tail -3
 note "deployed"
 if [ "$MOVED" -gt 0 ]; then
   solana transfer -u devnet --fee-payer ~/.config/solana/id.json "$(solana-keygen pubkey $AUTH)" "$(python3 -c "print($MOVED/1e9)")" --allow-unfunded-recipient

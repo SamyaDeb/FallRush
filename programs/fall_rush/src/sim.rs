@@ -112,7 +112,10 @@ pub struct Arena {
     pub cosmetic: [u8; N],
     /// The rollup's slot length (ms: devnet-as 10, local 50) for the real-time tick gate.
     pub slot_ms: u8,
-    pub _pad: [u8; 5],
+    /// The running match's bot mix + 1 (`rush_core::deal::mix`; 0 = a match from before mixes): anyone can check
+    /// the bots' tiers in the World against the match's VRF seed and this.
+    pub bot_mix: u8,
+    pub _pad: [u8; 4],
 }
 
 #[account(zero_copy)]
@@ -659,7 +662,7 @@ pub fn submit_input(ib: &mut InputBuf, owner: &Pubkey, world_tick: u32, lead: u3
 
 /// Resets the World to the lobby and starts the rush-core director for the arena's current match: roster from the
 /// arena (owners = humans, the rest bots), seed = the match's VRF randomness.
-pub fn start_sim(arena: &mut Arena, wa: &mut WorldAcc, m: &Match, lobby: &[u8]) -> Result<()> {
+pub fn start_sim(arena: &mut Arena, wa: &mut WorldAcc, m: &Match, lobby: &[u8], mix: u8) -> Result<()> {
     require!(m.status == MatchStatus::Dealt, FallRushError::InvalidStatus);
     let v = MapView::new(lobby).map_err(|_| error!(FallRushError::BadMap))?;
     let mut w = heap_world();
@@ -691,7 +694,8 @@ pub fn start_sim(arena: &mut Arena, wa: &mut WorldAcc, m: &Match, lobby: &[u8]) 
         rush_core::transcript::RosterEntry { bot: !human, user_id: if human { &wallets[i][..] } else { &ids[i][..id_len[i]] }, wallet: if human { Some(&wallets[i]) } else { None } }
     });
     let rh = rush_core::transcript::roster_hash(&mut h, &entries);
-    rush_core::rules::director::start_match(&mut w, &v, &m.vrf_seed, N as u8, &rh, &mut h);
+    rush_core::rules::director::start_match_mix(&mut w, &v, &m.vrf_seed, N as u8, &rh, mix, &mut h);
+    arena.bot_mix = mix + 1;
     let n = w.to_bytes(&mut wa.world);
     wa.len = n as u32;
     wa.tick = w.tick;
@@ -758,6 +762,7 @@ pub fn start_final(arena: &mut Arena, wa: &mut WorldAcc, m: &mut Match, lobby: &
     // Final's markets and sealed window stay open until the RUSH tick
     wa.round_phase = w.round.phase;
     m.flags |= MATCH_SIM_STARTED | MATCH_FINAL_MODE;
+    arena.bot_mix = rush_core::deal::mix::CONTENDER + 1; // no start_match here with another mix
     arena.status = arena_status::RUNNING;
     arena.matches_run = arena.matches_run.wrapping_add(1);
     stamp_match(arena, wa);

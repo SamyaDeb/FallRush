@@ -105,4 +105,6 @@ pub enum FallRushError {
     // ---- harden (appended: earlier codes unchanged)
     #[msg("Round results of an on-chain simulated match come from the program, not authority events")]
     LegacyEventInChainMode,
+    #[msg("Unknown bot mix")]
+    BadBotMix,
 }
