@@ -68,7 +68,7 @@ export function lobby(root: HTMLElement) {
       <div class="l-colours" role="group" aria-label="Lobby colour">${COLOURS.map((c) => `<button data-colour="${c[0]}" aria-label="${c[1]}" title="${c[1]}"><i style="background:${c[2]}"></i></button>`).join('')}<button id="l-gear" data-open="set" aria-label="Settings" title="Settings">${ic('gear')}</button></div>
       <div class="l-cards"><button class="l-card l-cut" id="l-mission" data-go="missions" hidden></button>
         <button class="l-card l-cut l-season" id="l-season" data-go="board" hidden><span class="l-pic" style="background-image:url(${S.BG.star})"></span><span class="l-row"><b class="l-h3" id="l-sname"></b><span class="l-s l-nw">${ic('clock', 16)}<span id="l-left"></span></span></span></button>
-        <button class="l-card l-cut l-mkc" id="l-poster" data-go="poster">${ic('pic', 34)}<span class="l-col"><b class="l-h3">Make a poster</b><span class="l-s">Your Rushling, your words</span></span></button></div>
+        <button class="l-card l-cut l-mkc" id="l-poster" data-go="poster" hidden>${ic('pic', 34)}<span class="l-col"><b class="l-h3">Make a poster</b><span class="l-s">Your Rushling, your words</span></span></button></div>
       <div class="l-foot"></div>
       <div class="l-play">
         ${phone ? '' : `<button class="l-mode l-card l-cut" id="l-mode" data-go="match"><span class="l-pic" id="l-mpic"><b class="l-h3" id="l-mt"></b></span><span class="l-row"><span class="l-s" id="l-ms"></span>${ic('swap', 20)}</span></button>`}
@@ -179,7 +179,7 @@ export function lobby(root: HTMLElement) {
     const f = feat ?? await api('/features').catch(() => null); if (gone || state === 'playing') return; feat = f;
     const [r, m] = await Promise.all([f?.ranks ? getRank(me) : null, f?.missions && me ? getMissions(me) : null]); if (gone || (state as State) === 'playing') return;
     if (r) rank = r; if (m) { mis = m; if (scene) scene.wear(look(), RUSHLINGS[look()][2]); }
-    draw(); if (screen !== 'lobby' && screen !== 'result' && screen !== 'chest') paint();
+    draw(); $('#l-poster').hidden = false; if (screen !== 'lobby' && screen !== 'result' && screen !== 'chest') paint();
     if (rank) { $('#l-sname').textContent = rank.season.name; $('#l-left').textContent = S.left(rank.season).replace('Season 1 starts in ', 'Season 1 in '); $('#l-season').hidden = false; }
   };
   const loadBoard = async () => { const t = tab; if (boards[t] === undefined) paint(); const b = await getBoard(t, me); if (gone) return; boards[t] = b; if (screen === 'board' && tab === t) paint(); };

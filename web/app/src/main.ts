@@ -24,8 +24,9 @@ let cleanup: (() => void) | void;
 export function go(path: string) { history.pushState({}, '', path); render(); }
 function render() {
   if (cleanup) { try { cleanup(); } catch { /* ignore */ } cleanup = undefined; }
-  const root = document.getElementById('app')!;
-  root.innerHTML = '';
+  // each page gets its own element: an answer that arrives after the page was left then draws into the old, removed one
+  const root = document.createElement('div');
+  document.getElementById('app')!.replaceChildren(root);
   if (__LOBBY__ && /^\/play\/?$/.test(location.pathname) && !location.search) history.replaceState({}, '', '/'); // the lobby starts the game now; links with options (?judge=1, ?room=) keep their page
   const p = location.pathname;
   // P7: the active header link
