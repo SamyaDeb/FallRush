@@ -71,3 +71,7 @@ docs/proof/p5/PUBLIC_URL.local.md
 .claude/
 # throwaway analysis scripts (dot-prefixed)
 tools/keeper/.*.mjs
+
+# Python and Blender leftovers
+__pycache__/
+*.blend1

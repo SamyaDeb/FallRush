@@ -138,7 +138,7 @@ Known risks:
 
 **Tumble's rule (the user, 2027-01-01): play your first match and get Tumble.** The match must finish and be recorded; falling in round 1 counts. Everyone who already played one gets him at once. This replaces "1 Crown or 5 spikes" in the plan above; the spikes are gone from the page, and the Fresh Toy badge is now for 3 matches. It lives in `tumbleReady` in `tools/indexer/missions.ts`.
 
-**Game files stay on the device (2027-01-01):** `/play` keeps the two big files (~21 MB) in the browser's Cache Storage after the game has started (`web/app/src/lib/buildcache.ts`), so a return visit downloads about 0.2 MB. A new build version (`build.json` `v`, now a hash of the contents) drops the old files. Measured on this Mac in a clean tab: 1.5 s to the title screen with nothing big downloaded. Release and undo: `scripts/fm-vps-deploy.sh`.
+**Game files stay on the device (2027-01-01):** `/play` keeps the two big files (~21 MB) in the browser's Cache Storage after the game has started (`web/app/src/lib/buildcache.ts`), so a return visit downloads about 0.2 MB. A new build version (`build.json` `v`, now a hash of the contents) drops the old files. Measured on this Mac in a clean tab: 1.5 s to the title screen with nothing big downloaded. Release and undo: `scripts/fm-vps-deploy.sh`. **Live since 2027-01-01 12:07 UTC** (web build `1269c057e071`, indexer `fallrush-node:first`); on the live site a guest claimed Tumble, put on Lava and joined an on-chain match. Log: [deploy.log](proof/first-match/deploy.log).
 
 | Part | Where |
 |---|---|

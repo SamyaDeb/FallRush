@@ -1,0 +1,7 @@
+2027-01-01T12:06:25Z stage: 22 web files uploaded, checksums equal
+2027-01-01T12:06:30Z stage: image + web.first ready, nothing live yet
+2027-01-01T12:06:31Z stage: the other projects on this server are unchanged
+2027-01-01T12:07:23Z indexer: up on fallrush-node:first
+2027-01-01T12:07:24Z indexer: the other projects on this server are unchanged
+2027-01-01T12:07:26Z web: game and page swapped (backup web.prefirst)
+2027-01-01T12:07:27Z web: the other projects on this server are unchanged

@@ -1,0 +1,32 @@
+2026-12-31T22:01:36Z check: servers with people = 1
+2026-12-31T22:15:19Z stage: images + web.claim ready, nothing live yet
+2026-12-31T22:15:25Z stage: the other projects on this server are unchanged
+2026-12-31T22:15:46Z people are playing: waiting
+2026-12-31T22:16:02Z people are playing: waiting
+2026-12-31T22:16:18Z people are playing: waiting
+2026-12-31T22:16:33Z people are playing: waiting
+2026-12-31T22:16:49Z people are playing: waiting
+2026-12-31T22:17:05Z people are playing: waiting
+2026-12-31T22:17:20Z people are playing: waiting
+2026-12-31T22:17:36Z people are playing: waiting
+2026-12-31T22:17:54Z people are playing: waiting
+2026-12-31T22:18:09Z people are playing: waiting
+2026-12-31T22:19:14Z indexer: up on fallrush-node:claim
+2026-12-31T22:19:15Z indexer: the other projects on this server are unchanged
+2026-12-31T22:19:26Z gs2: between matches, switching
+2026-12-31T22:19:37Z gs2: up on fallrush-gameserver:claim
+2026-12-31T22:19:38Z gs2: the other projects on this server are unchanged
+2026-12-31T22:19:39Z gs3: between matches, switching
+2026-12-31T22:19:52Z gs3: up on fallrush-gameserver:claim
+2026-12-31T22:19:53Z gs3: the other projects on this server are unchanged
+2026-12-31T22:20:08Z web: web/unity swapped (backup web.preclaim)
+2026-12-31T22:20:09Z web: the other projects on this server are unchanged
+2026-12-31T22:29:02Z gs1: between matches, switching
+2026-12-31T22:29:15Z gs1: up on fallrush-gameserver:claim
+2026-12-31T22:29:16Z gs1: the other projects on this server are unchanged
+2026-12-31T22:29:21Z check: servers with people = 1
+2026-12-31T22:39:37Z stage-web: web.claim ready, not live yet
+2026-12-31T22:39:38Z stage-web: the other projects on this server are unchanged
+2026-12-31T22:39:40Z web: web/unity swapped (backup web.preclaim)
+2026-12-31T22:39:41Z web: the other projects on this server are unchanged
+2026-12-31T22:48:40Z check: servers with people = 0
