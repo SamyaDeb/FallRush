@@ -7,23 +7,16 @@ namespace FallRush.OnChain
     // P4 economy JSON (packages/chain/src/rollup.ts econ): JsonUtility shapes; chip amounts are base-unit strings
     // (6 decimals) so nothing is lost to floats.
     [Serializable] public sealed class EChips { public string wallet, balance, faucetTotal, cashedOut, won, spent; public long faucetAt; }
-    [Serializable] public sealed class EBet { public string wallet, amount; public int outcome, paid; }
-    [Serializable] public sealed class EMarket { public int k = -1; public string name, match, pool, winningStake, paidTotal; public string[] stake = Array.Empty<string>(); public string[] mine = Array.Empty<string>(); public int winners, kind, round, status = -1, label, nBets, refund; public EBet[] bets = Array.Empty<EBet>(); }
     [Serializable] public sealed class EBuy { public string by; public long tick; public int kind; }
     [Serializable] public sealed class EDrops { public string match, pot; public long lastTick; public int count; public EBuy[] buys = Array.Empty<EBuy>(); }
     [Serializable] public sealed class EWorld { public long tick; public int phase, round, roundPhase; public long roundStart; }
     [Serializable] public sealed class EMatch { public string pda; public int status, flags, players, round, champion; public int[] slots = Array.Empty<int>(); }
-    [Serializable] public sealed class EState { public bool ok; public string error, wallet; public EChips chips; public EMarket[] markets = Array.Empty<EMarket>(); public EDrops drops; public EWorld world; public EMatch match; public int[] prices = Array.Empty<int>(); }
-    [Serializable] public sealed class EMarketResult { public string pool, winningStake; public int winners, label, status; }
-    [Serializable] public sealed class EReceiptBody { public int flags, trust, coreVersion, humanMask, mintedMask, drops, sealedN, sealedRevealed, sealedForfeits; public string dropSpent, mapHash, preFinal, finalTranscript, dropLog, capsuleSeed, crown; public string[] wallets = Array.Empty<string>(); public int[] placements = Array.Empty<int>(), rarity = Array.Empty<int>(); public EMarketResult[] markets = Array.Empty<EMarketResult>(); }
+    [Serializable] public sealed class EState { public bool ok; public string error, wallet; public EChips chips; public EDrops drops; public EWorld world; public EMatch match; public int[] prices = Array.Empty<int>(); }
+    [Serializable] public sealed class EReceiptBody { public int flags, trust, coreVersion, humanMask, mintedMask, drops; public string dropSpent, mapHash, preFinal, finalTranscript, dropLog, capsuleSeed, crown; public string[] wallets = Array.Empty<string>(); public int[] placements = Array.Empty<int>(), rarity = Array.Empty<int>(); }
     [Serializable] public sealed class EReceipt { public bool ok, onSolana; public string error, match, crownAsset, me; public int status, flags, champion, round; public EReceiptBody receipt; public string[] capsuleAssets = Array.Empty<string>(); }
     [Serializable] public sealed class EReply { public bool ok, session; public string error, sig; public int ms; }
-    // P6: sealed Champion bets (pick in MagicBlock's private rollup, stake + commitment on devnet-as) and the season
-    [Serializable] public sealed class ESealedEscrow { public string pool, forfeit; public int n, nRevealed, state, nForfeit; public long closedAt; }
-    [Serializable] public sealed class ESealedSaved { public int outcome; public string amount; }
-    [Serializable] public sealed class ESealedMine { public int i, state; public string amount; public ESealedSaved saved; }
-    [Serializable] public sealed class ESealed { public bool ok, open; public string match, error; public ESealedEscrow escrow; public ESealedMine[] mine = Array.Empty<ESealedMine>(); }
-    [Serializable] public sealed class ESeasonPlayer { public int crowns, finals, matches, achievements, betsWon, betsLost, drops, roundsSurvived; public string net, wallet; }
+    // P6: the season
+    [Serializable] public sealed class ESeasonPlayer { public int crowns, finals, matches, achievements, drops, roundsSurvived; public string wallet; }
     [Serializable] public sealed class ESeason { public bool ok; public int id; public ESeasonPlayer player; }
     // P7: /api/status (the arena keepers) → the current match's VRF deal request
     [Serializable] public sealed class SKeeper { public string match, dealSig; }
@@ -31,10 +24,11 @@ namespace FallRush.OnChain
     [Serializable] public sealed class SStatus { public bool ok; public SServer[] servers = Array.Empty<SServer>(); }
 
     /// <summary>
-    /// P4: the player's side of the economy (RUSH chips, Rush Markets, Chaos Drops, receipt, claim), over the on-chain
-    /// session's transport (WebGL bundle / Mac relay → <c>packages/chain</c> → the fall_rush program). Gets chips silently
-    /// on first use (ChipBalance init + delegation by the burner, the faucet signed by the session key; no popup), polls
-    /// the state once a second while an on-chain session runs. Devnet test chips only, no real-money value.
+    /// P4: the player's side of the economy (Chaos Drops, receipt, claim), over the on-chain session's transport (WebGL
+    /// bundle / Mac relay → <c>packages/chain</c> → the fall_rush program). The program takes a few RUSH test chips per drop,
+    /// so the day's free ones are collected silently on first use (ChipBalance init + delegation by the burner, the faucet
+    /// signed by the session key; no popup); the UI shows no chips. Polls the state once a second while an on-chain session
+    /// runs. The program's Rush Markets have no UI since 2027-01-01 (docs/24 §4.2).
     /// </summary>
     public sealed class ChainEconomy : MonoBehaviour
     {
@@ -43,31 +37,18 @@ namespace FallRush.OnChain
 
         public EState State;
         public EReceipt Receipt;
-        /// <summary>P6: the arena's sealed Champion escrow (+ my sealed entries) and my season stats.</summary>
-        public ESealed Sealed;
+        /// <summary>P6: my season stats.</summary>
         public ESeason Season;
         public string SeasonFor;
-        private double _selfRevealAt;
-        /// <summary>P6 test hook (dev / verification): <c>?autobet=&lt;RUSH&gt;</c> places one sealed Champion bet through
-        /// <see cref="Bet"/> (the bet panel's path) as soon as the sealed market opens, on the first alive slot.</summary>
-        private int _autobet = -1;
-        private string _autobetFor;
         public string LastError, LastSig, LastAction;
         public bool LastSession;
         public long Balance => State?.chips != null ? Parse(State.chips.balance) : -1;
-        /// <summary>The balance when this match's markets opened (the receipt shows the difference).</summary>
-        public long MatchStartBalance = -1;
         public string MatchPda;
         /// <summary>P7: the request_deal tx of the current match (from the arena keeper via /api/status; WebGL only).</summary>
         public string DealSig;
         private string _dealFor;
         private double _dealAt;
         public bool Available { get; private set; } = true;
-        /// <summary>P7: the chips account is set up on the rollup (bets before that fail with 3007).</summary>
-        public bool ChipsReady => _chipsDone;
-        /// <summary>P7: the <c>?autobet=</c> test hook owns the sealed Champion bet (the auto-play must not bet it too:
-        /// P6's "autobet fires twice" was the two hooks each placing one).</summary>
-        public bool AutobetOwnsChampion => _autobet > 0;
         public int Calls, Errors;
         public readonly List<string> Log = new List<string>();
 
@@ -86,11 +67,7 @@ namespace FallRush.OnChain
             return go.AddComponent<ChainEconomy>();
         }
 
-        private void Awake()
-        {
-            Instance = this;
-            _autobet = int.TryParse(FallRush.Shared.NetTargets.GetQueryParam(Application.absoluteURL, "autobet"), out var ab) ? ab : 0;
-        }
+        private void Awake() => Instance = this;
         private void OnDestroy() { if (Instance == this) Instance = null; }
 
         public static long Parse(string s) => long.TryParse(s, out var v) ? v : 0;
@@ -125,7 +102,7 @@ namespace FallRush.OnChain
                 return;
             if (_pending.Count > 0)
             {
-                // P7 fix: a callback may queue the next call (state → sealedState), so iterate a snapshot of the ids and
+                // P7 fix: a callback may queue the next call, so iterate a snapshot of the ids and
                 // remove each one before its callback runs (the live build threw "Collection was modified" here, which
                 // left finished calls pending and could run a callback twice).
                 _ids.Clear();
@@ -141,8 +118,8 @@ namespace FallRush.OnChain
             }
 
             DealPoll();
-            // economy reads / writes need the chain link only, not a joined slot (a hybrid pre-joined client bets
-            // through rounds 1–3, before the Final starts)
+            // economy reads / writes need the chain link only, not a joined slot (a hybrid client is
+            // pre-joined through rounds 1–3, before the Final starts)
             if (!Rollup || !tx.Connected)
                 return;
             var now = Time.realtimeSinceStartupAsDouble;
@@ -174,42 +151,10 @@ namespace FallRush.OnChain
                     }
 
                     State = s;
-                    // P6: the sealed escrow (and the commit-reveal fallback: reveal my own pick if the private book's
-                    // reveal has not happened 6 s into the reveal window)
-                    Call("sealedState", "{}", r2 =>
-                    {
-                        var x = JsonUtility.FromJson<ESealed>(r2);
-                        if (x == null || !x.ok)
-                            return;
-                        Sealed = x;
-                        var nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-                        if (x.escrow != null && x.escrow.state == 2 && nowUnix > x.escrow.closedAt + 6 && Time.realtimeSinceStartupAsDouble > _selfRevealAt + 5)
-                            foreach (var mine in x.mine)
-                                if (mine.state == 0 && mine.saved != null && !string.IsNullOrEmpty(mine.saved.amount))
-                                {
-                                    _selfRevealAt = Time.realtimeSinceStartupAsDouble;
-                                    Call("sealedReveal", "{}", r3 => Note("self-reveal: " + r3));
-                                    break;
-                                }
-                    });
-                    if (_autobet < 0)
-                        _autobet = int.TryParse(FallRush.Shared.NetTargets.GetQueryParam(Application.absoluteURL, "autobet"), out var ab) ? ab : 0;
-                    // P7: only once the chips account is on the rollup (a fresh guest's first bet failed with 3007 before)
-                    if (_autobet > 0 && _chipsDone && Sealed != null && Sealed.open && s.match != null && _autobetFor != s.match.pda && MarketOpen(0))
-                    {
-                        _autobetFor = s.match.pda;
-                        var slot = 0;
-                        for (var i = 0; i < s.match.slots.Length && i < s.match.players; i++)
-                            if (s.match.slots[i] == 1 || s.match.slots[i] == 2) { slot = i; break; }
-                        Debug.Log($"[econ] autobet: sealed Champion bet {_autobet} RUSH on slot {slot + 1}");
-                        Bet(0, slot, _autobet, ok => Debug.Log($"[econ] autobet sealed {(ok ? "ok" : "failed: " + LastError)} sig {LastSig}"));
-                    }
-
                     var m = s.match?.pda;
                     if (!string.IsNullOrEmpty(m) && m != MatchPda)
                     {
                         MatchPda = m;
-                        MatchStartBalance = Balance;
                         Receipt = null;
                     }
                 });
@@ -273,19 +218,6 @@ namespace FallRush.OnChain
             Note($"{what}: {(j.ok ? "ok" : j.error)} {(j.session ? "(session key)" : "")}");
             after?.Invoke(j.ok);
             _nextPoll = 0; // refresh now
-        }
-
-        /// <summary>A bet of <paramref name="amountRush"/> whole RUSH on <paramref name="outcome"/> (slot) in market k.</summary>
-        public void Bet(int k, int outcome, int amountRush, Action<bool> after = null)
-        {
-            // P6: the Champion market is sealed (the pick is hidden until close; the program reveals it from the book)
-            if (k == 0 && Sealed != null && Sealed.open)
-            {
-                Call("sealedBet", $"{{\"outcome\":{outcome},\"amount\":{amountRush}}}", r => Reply($"bet sealed {outcome} {amountRush}", r, after));
-                return;
-            }
-
-            Call("bet", $"{{\"k\":{k},\"outcome\":{outcome},\"amount\":{amountRush}}}", r => Reply($"bet {k}/{outcome} {amountRush}", r, after));
         }
 
         /// <summary>P6: my season stats (crowns, achievements) from the indexer's /api/season.</summary>
@@ -354,25 +286,5 @@ namespace FallRush.OnChain
 
         public bool KindOnSale(int kind) => kind != 4 || (State?.world != null && State.world.tick - State.world.roundStart >= SweeperFromT30);
 
-        /// <summary>Is market <paramref name="k"/> taking bets (program rule, mirrored)?</summary>
-        public bool MarketOpen(int k)
-        {
-            var s = State;
-            if (s?.match == null || s.markets == null || k >= s.markets.Length || s.markets[k] == null || s.markets[k].status != 1 || s.markets[k].match != s.match.pda)
-                return false;
-            var final = (s.match.flags & 0x40) != 0;
-            var live = ChainRuns(s.match.flags) && s.world != null && s.world.round == 4 && s.world.roundPhase < 3; // fullchain: FinalWinner at R4 intro
-            var over = s.match.status >= 5;
-            if (over)
-                return false;
-            switch (k)
-            {
-                case 0: return !(s.match.round >= 4 || final) || live;
-                case 1: return live;
-                default:
-                    var r = k - 1;
-                    return r == 1 ? s.match.round == 0 && s.match.status <= 2 : s.match.round == r - 1 && s.match.status == 4;
-            }
-        }
     }
 }

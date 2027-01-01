@@ -4,7 +4,7 @@ export interface CardInput {
   match: string; champion: string; championHuman: boolean; when: string; full?: boolean;
   rounds: { map: string; mode: string; line: string }[];
   assets: { name: string; color: string; crown: boolean }[];
-  rollup: boolean; solana: boolean; replay: boolean | null; sealed: number; drops: number; pools: string;
+  rollup: boolean; solana: boolean; replay: boolean | null; drops: number;
 }
 const INK = '#2a1250', GRAPE = '#7b2ff7', SUN = '#ffd21f', PINK = '#ff3ea5', CREAM = '#fff6e6', OK = '#1fa36a';
 const HUE: Record<string, [string, string]> = { Race: ['#d6edf9', '#2aa8ec'], Survival: ['#ded1f9', '#a77dff'], Skill: ['#f9edc2', '#f0b800'], Final: ['#f9d1e2', '#ff6fae'] };
@@ -77,7 +77,7 @@ export async function drawCard(c: CardInput): Promise<Blob> {
   c.assets.slice(0, 4).forEach((a, i) => { capsule(g, 120 + i * 130, 1110, 44, a.color, a.crown); });
   if (!c.assets.length) { g.font = '26px "Varela Round"'; g.fillText('no asset for this match', 70, 1100); }
   g.font = '26px "Varela Round"'; g.fillStyle = INK; g.textAlign = 'right';
-  g.fillText(`${c.sealed} sealed bet(s) · ${c.drops} Chaos Drop(s)`, W - 70, 1080); g.fillText(`pools ${c.pools} RUSH`, W - 70, 1120);
+  g.fillText(`${c.drops} Chaos Drop${c.drops === 1 ? '' : 's'}`, W - 70, 1120);
   g.font = '22px ui-monospace, Menlo, monospace'; g.fillText(c.match, W - 70, 1170);
   chunky(g, 270, 1220, 540, 80, 40, PINK, INK, 8);
   g.fillStyle = '#fff'; g.font = '40px "Lilita One"'; g.textAlign = 'center'; g.fillText('fallrush.fun', W / 2, 1275);

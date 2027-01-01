@@ -270,23 +270,20 @@ export function Out({ drop, live }: { drop: (k: DropKind) => boolean; live: bool
   return (
     <>
       <p className="g-body">
-        <b>Drop chaos.</b> Your chips can buy trouble for everyone still in the Final. {live && 'Try each one on yourself.'}
+        <b>Drop chaos.</b> Throw trouble at everyone still in the Final. It is free. {live && 'Try each one on yourself.'}
       </p>
       <div className="g-drops">
         {DROPS.map((d) => (
           <button key={d.kind} type="button" disabled={!live} className={busy[d.kind] ? 'busy' : ''} style={{ ['--c' as string]: d.c, ['--s' as string]: DROP_SECS[d.kind] + 's' }} onClick={() => buy(d.kind)}>
             <b>{d.name}</b>
             <span>{d.does}</span>
-            <i>{busy[d.kind] ? 'Look out!' : `${d.cost} RUSH`}</i>
+            <i>{busy[d.kind] ? 'Look out!' : 'Free'}</i>
           </button>
         ))}
       </div>
       <ul className="g-steps">
         <li>
           <b>Watch.</b> {IS_TOUCH && 'On a computer, '}<K>Q</K> and <K>E</K> switch player. Hold the right mouse button to look around.
-        </li>
-        <li>
-          <b>Bet.</b> <K>B</K> opens the markets: who gets through, who wins. RUSH are free test chips with no money value.
         </li>
       </ul>
     </>

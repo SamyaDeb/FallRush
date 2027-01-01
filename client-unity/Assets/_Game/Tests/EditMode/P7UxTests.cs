@@ -63,15 +63,15 @@ namespace FallRush.Tests
         [Test]
         public void Panels_RegisterAndClose()
         {
-            CursorPolicy.SetOpen("bet", true);
+            CursorPolicy.SetOpen("drops", true);
             CursorPolicy.SetOpen("settings", true);
             Assert.IsTrue(CursorPolicy.AnyOpenExcept("settings"));
-            CursorPolicy.SetOpen("bet", false);
+            CursorPolicy.SetOpen("drops", false);
             Assert.IsFalse(CursorPolicy.AnyOpenExcept("settings"));
             Assert.IsTrue(CursorPolicy.AnyPanelOpen);
             Assert.AreEqual(Time.frameCount, CursorPolicy.ClosedFrame, "closing marks the frame (Esc closes one panel only)");
             var before = CursorPolicy.ClosedFrame;
-            CursorPolicy.SetOpen("bet", false);
+            CursorPolicy.SetOpen("drops", false);
             Assert.AreEqual(before, CursorPolicy.ClosedFrame);
         }
 
@@ -118,12 +118,11 @@ namespace FallRush.Tests
         }
 
         [Test]
-        public void BetDrawer_NeverForcesItselfOpen()
+        public void Game_HasNoBetting()
         {
-            // the source rule: visibility is the toggle only (the P7 build OR-ed in "any market open while spectating")
-            var src = System.IO.File.ReadAllText(System.IO.Path.Combine(Application.dataPath, "_Game/Scripts/OnChain/Economy/EconomyHud.cs"));
-            StringAssert.Contains("var betVisible = _betOpen;", src);
-            StringAssert.DoesNotContain("anyOpen && spectating && !finalRush", src);
+            // betting was taken out on 2027-01-01 (docs/24 §4.2): no bet call and no bet wording in the game's own screens
+            foreach (var f in System.IO.Directory.GetFiles(System.IO.Path.Combine(Application.dataPath, "_Game/Scripts"), "*.cs", System.IO.SearchOption.AllDirectories))
+                StringAssert.DoesNotMatch("\"(BETS?|Bets?|bet|sealedBet|Bet on [^\"]*|RUSH MARKETS)\"", System.IO.File.ReadAllText(f), f);
         }
 
         [Test]

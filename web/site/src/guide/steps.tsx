@@ -114,14 +114,13 @@ export const CONTROLS: { keys: ReactNode; does: string }[] = [
   { keys: <span className="gk-mouse">Mouse</span>, does: 'Turn the camera (cursor hidden)' },
   { keys: <><K>1</K><K>2</K><K>3</K><K>4</K></>, does: 'Emotes, between rounds' },
   { keys: <><K>Q</K><K>E</K></>, does: 'Watch another player, once you are out' },
-  { keys: <K>B</K>, does: 'Open bets' },
   { keys: <K>F1</K>, does: 'Show or hide the controls card' },
   { keys: <K>Esc</K>, does: 'Settings and menu' },
 ];
 
-export const DROPS: { kind: DropKind; name: string; cost: number; does: string; c: string }[] = [
-  { kind: 'lids', name: 'Lid Frenzy', cost: 50, does: 'Extra lids flip open', c: '#FFD21F' },
-  { kind: 'bumpers', name: 'Bumper Rain', cost: 40, does: 'Three bumpers fall in', c: '#FF7FBD' },
-  { kind: 'wind', name: 'Wind Gust', cost: 30, does: 'A side wind for 2 seconds', c: '#5FB8F0' },
-  { kind: 'sweeper', name: 'Sweeper Rush', cost: 40, does: 'The bar speeds up for 3 seconds', c: '#FF9A3D' },
+export const DROPS: { kind: DropKind; name: string; does: string; c: string }[] = [
+  { kind: 'lids', name: 'Lid Frenzy', does: 'Extra lids flip open', c: '#FFD21F' },
+  { kind: 'bumpers', name: 'Bumper Rain', does: 'Three bumpers fall in', c: '#FF7FBD' },
+  { kind: 'wind', name: 'Wind Gust', does: 'A side wind for 2 seconds', c: '#5FB8F0' },
+  { kind: 'sweeper', name: 'Sweeper Rush', does: 'The bar speeds up for 3 seconds', c: '#FF9A3D' },
 ];

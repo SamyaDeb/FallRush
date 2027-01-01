@@ -2,9 +2,9 @@
 
 <img src="docs/media/logo.png" alt="Fall Rush" width="100">
 
-## Bet on it. Sabotage it. Win the Crown.
+## Race it. Sabotage it. Win the Crown.
 
-A 12-player knockout party game in your browser. On our on-chain arenas, every round is simulated by a Solana program inside a **MagicBlock Ephemeral Rollup**, 30 times a second. Spectators bet on the match from their phones and spend chips to drop chaos into the Final. The champion's Crown is minted on Solana.
+A 12-player knockout party game in your browser. On our on-chain arenas, every round is simulated by a Solana program inside a **MagicBlock Ephemeral Rollup**, 30 times a second. Spectators watch live on their phones and drop chaos into the Final for free. The champion's Crown is minted on Solana.
 
 **[Play your own on-chain match (judge mode)](https://fallrush.fun/play?judge=1)**
 
@@ -17,49 +17,44 @@ A 12-player knockout party game in your browser. On our on-chain arenas, every r
 <img width="1452" height="794" alt="Screenshot 2026-11-26 at 7 28 19 PM" src="https://github.com/user-attachments/assets/5f4532bf-d37c-4416-9d14-b90316fff956" />
 
 
-| Compete | Bet | Sabotage | Own |
+| Compete | Watch | Sabotage | Own |
 |---|---|---|---|
-| 12 players, 4 rounds, about 6 minutes. Bots fill empty seats. | Live pool markets on who qualifies and who wins, with odds that move as the match plays. | Spend chips to drop Lid Frenzy, Bumper Rain, Wind Gust or Sweeper Rush into the Final. | The program pays winners. The champion's Crown and each player's capsule are minted as NFTs. |
+| 12 players, 4 rounds, about 6 minutes. Bots fill empty seats. | A live map of every round. Pick a player and follow them to the end. | Drop Lid Frenzy, Bumper Rain, Wind Gust or Sweeper Rush into the Final, free. | The champion's Crown and each player's capsule are minted as NFTs. |
 
 ## What it is
 
 Twelve Rushlings, wind-up capsule toys with noodle arms, play four rounds: a race (*Capsule Run*), a climb away from rising goo (*Goo Tower*), a star scramble (*Star Fountain*) and a Final on flipping lids (*Lid Flip*). Each round knocks players out until one is left.
 
-Most on-chain games run on an ordinary server and write the results to a chain afterwards. Fall Rush puts the game itself on-chain. Movement, jumps, dives, collisions, hazards, and who qualifies and who falls are all computed by our program, `fall_rush`, on a MagicBlock Ephemeral Rollup. Our server runs the lobby and hands the match over. After that it can stall or abort a match (an abort refunds every market), but it can't pick who wins.
+Most on-chain games run on an ordinary server and write the results to a chain afterwards. Fall Rush puts the game itself on-chain. Movement, jumps, dives, collisions, hazards, and who qualifies and who falls are all computed by our program, `fall_rush`, on a MagicBlock Ephemeral Rollup. Our server runs the lobby and hands the match over. After that it can stall or abort a match, but it can't pick who wins.
 
-Because the result comes from the program, spectators can bet on it. The program settles the bets, writes a receipt to Solana and mints the Crown.
+Because the result comes from the program, nobody has to take our word for it. The program writes a receipt to Solana and mints the Crown, and anyone can replay the match.
 
-No wallet is needed. The page makes a guest wallet and a MagicBlock session key, which sign your inputs, bets and drops in the background.
+No wallet is needed. The page makes a guest wallet and a MagicBlock session key, which sign your inputs and drops in the background.
 
 ## Architecture
 
 ![Fall Rush architecture: players and spectators, the fall_rush program in a MagicBlock Ephemeral Rollup, the Private ER, Solana devnet, our untrusted server, and the replay check](docs/media/architecture.png)
 
-The game server only seats players. From roster lock, the `fall_rush` program on the rollup runs every round, settles every market and writes the receipt; Solana keeps the Match, the receipt, Seasons and the NFTs.
+The game server only seats players. From roster lock, the `fall_rush` program on the rollup runs every round and writes the receipt; Solana keeps the Match, the receipt, Seasons and the NFTs.
 
 ## Try it in two minutes
 
 1. **Play.** Open **[fallrush.fun/play?judge=1](https://fallrush.fun/play?judge=1)** on a desktop. You get your own room and a full 4-round on-chain match (about 6–7 minutes). Use WASD to move, Space to jump and Shift to dive. Tap Cmd (Mac) or Ctrl (Windows) to hide the cursor and look around with the mouse; tap it again to get the cursor back. The **◆ Rollup ✓** badge in the corner means the program is running the round.
-2. **Bet and sabotage.** Scan the QR code in the corner with your phone. On `/live`, bet on the markets and drop chaos into your own Final.
+2. **Watch and sabotage.** Scan the QR code in the corner with your phone. On `/live`, follow a player and drop chaos into your own Final.
 3. **Verify.** When the match ends, open its receipt at `fallrush.fun/receipt/<match>`. It lists every transaction and replays the match in your browser against what the rollup produced.
 
-You don't install anything or bring SOL: the guest wallet is funded for you, and bets use devnet test chips. There are two on-chain arenas. If both are mid-match you'll wait a few minutes. If the rollup doesn't start within 60 s, the match plays on our backup server, the badge reads **● Server**, and the receipt records the abort and the refunds.
+You don't install anything or bring SOL: the guest wallet is funded for you. There are two on-chain arenas. If both are mid-match you'll wait a few minutes. If the rollup doesn't start within 60 s, the match plays on our backup server, the badge reads **● Server**, and the receipt records the abort.
 
-<!-- {{SCREENSHOTS}}: optional row of 3 shots from the LIVE build: Capsule Run with the ◆ Rollup ✓ badge · phone /live with a bet placed · a receipt page showing the replay check passed.
+<!-- {{SCREENSHOTS}}: optional row of 3 shots from the LIVE build: Capsule Run with the ◆ Rollup ✓ badge · phone /live following a player · a receipt page showing the replay check passed.
      Don't reuse docs/proof/p7/polish/after/game/soft-1080-05-race-hud.jpg: it shows the old "● Server" badge from before rounds 1–3 moved on-chain. -->
-<p align="center">
-  <img src="docs/proof/sub/judge-phone-live.png" alt="A spectator's phone on /live: Chaos Drops and Rush Markets" height="400">
-</p>
+## What you win, and what you own
 
-## How you win, and what you own
+Playing and watching are free, and there is nothing to bet or buy.
 
-All of this uses **RUSH devnet test chips**: 1,000 free from the faucet every 24 hours. There's no real money until the chip economy has had a legal review.
-
-- **Markets.** Each match opens 5 pool markets: qualify in round 1, 2 or 3, Final winner, and Champion. Stakes sit in vaults owned by the program, with no fee. When a market resolves, the winners split the pool in proportion to their stakes. A market-maker account, labelled as such in the UI, seeds every pool so there are odds from the first second.
-- **The sealed Champion market.** Your pick goes into a book inside MagicBlock's **Private Ephemeral Rollup**, which runs in secure hardware (a TEE). Only your stake and a hash of your pick are public. Your browser verifies the TEE's hardware attestation itself. When betting closes, picks are revealed and checked against their hashes. If the TEE is down, a plain commit-reveal fallback takes over.
-- **Chaos Drops.** These cost 30–50 chips, which go into a program-owned pot shown on the receipt. They're Final-only, at most 3 per round and 5 s apart. Each is announced 0.77 s before it lands, and it hits the whole map, never a single player.
-- **Cash out.** Chips convert to the RUSH SPL token on Solana ([250 RUSH minted](https://explorer.solana.com/tx/4qnt6mkNNqy1weCxsTqi2HC7j17r12HLjMxb3a4vdyvgFtw99GVrGrcAiVruhwsNW1fYJfEREnMQRW1grxnooUWs?cluster=devnet)).
+- **Chaos Drops.** Final only, at most 3 per round and 5 s apart. Each is announced 0.77 s before it lands, and it hits the whole map, never a single player. The program charges devnet test chips for a drop to limit spam; everyone gets them free and the page collects them for you.
 - **Keep.** The champion gets a Crown, and every human gets a capsule whose rarity is rolled by VRF (Common 70%, Rare 22%, Epic 7%, Legendary 1%). Both are Metaplex Core assets on Solana.
+
+**Betting was removed on 2027-01-01.** Until then, spectators could bet free test chips on pool markets and a sealed Champion market. The `fall_rush` program still contains that code, and it was tested on devnet, so older receipts and some proof links below show it. The game and the site no longer offer it.
 
 ## Why it needs MagicBlock
 
@@ -68,9 +63,9 @@ A 12-player physics game needs a new world state every 33 ms. Solana's base laye
 | In the game | MagicBlock piece | Proof |
 |---|---|---|
 | Physics, qualifying and knockouts for all 4 rounds, at 30 Hz | **Ephemeral Rollup.** MagicBlock's task scheduler calls `tick()`, and a permissionless crank sends `crank()` for the heaviest 12-player ticks | [one on-chain physics step](https://explorer.solana.com/tx/4iZaSrLVAp6WT7WcXFEHXKHamQGJrJtNkQnfhA5nqHFLJVXJo1UH661y21K8xZfuVMBMSct3qojJFjuNLMw7j6YQ?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app) |
-| Playing and betting without wallet prompts | **Session keys.** The program re-checks the session token on every input | [a player's input batch](https://explorer.solana.com/tx/4ALvs94GFGS2ztur9VhVt5nPwMiEccVHiXrdBpwWWe8jt6Shn4GaVaN8xBpAv9KZMSUX6bwtmZLvUnRDaqeojCeG?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app) |
+| Playing and dropping chaos without wallet prompts | **Session keys.** The program re-checks the session token on every input | [a player's input batch](https://explorer.solana.com/tx/4ALvs94GFGS2ztur9VhVt5nPwMiEccVHiXrdBpwWWe8jt6Shn4GaVaN8xBpAv9KZMSUX6bwtmZLvUnRDaqeojCeG?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app) |
 | The match deal (hazard seeds, bots) and capsule rarity | **VRF**, requested and answered inside the rollup | [the VRF callback](https://explorer.solana.com/tx/4oN3YMJ6zu8UnhNSk8an9thkeZx8RQR7dFzNT7opUHaNe2QxK9HRjcGkAmzA22d5P5gfyVfvQUfq8kTjD9MrshP7?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app) |
-| Champion picks stay hidden until betting closes | **Private Ephemeral Rollup (TEE)** | [a sealed pick revealed](https://explorer.solana.com/tx/5hHtAaQaSkAo2MzPZYsVQn832ftQ5P9oWfJkC4hZw95XW3wLZCwFmbmMg3nekBZymUA1WT2w9FWfBL454sY3xFXq?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app) |
+| Champion picks stayed hidden until betting closed (no longer offered) | **Private Ephemeral Rollup (TEE)** | [a sealed pick revealed](https://explorer.solana.com/tx/5hHtAaQaSkAo2MzPZYsVQn832ftQ5P9oWfJkC4hZw95XW3wLZCwFmbmMg3nekBZymUA1WT2w9FWfBL454sY3xFXq?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app) |
 | The Crown and capsules appear when the match ends | **Magic Actions.** The validator lands commit + undelegate on Solana, and the post-undelegate action creates the assets. The validator pays the fee, and our keeper sends no mint transaction | [commit + mint on Solana](https://explorer.solana.com/tx/3Aa85KzvbYbEsZGT3W1hYEHNMH12co9EMPTe4oAGkweRb5GpLqJA4B3iEPK3DPEADvwi9AVz1xJgkyeWjxh1Xdoa?cluster=devnet) |
 | A permanent receipt for every match | **Commit and undelegate** | [the Match account](https://explorer.solana.com/address/Hxf8ae7ymYhyNcjEhKuah8y1FHfV4fkVYkk4VqnqAYDn?cluster=devnet) |
 
@@ -81,7 +76,7 @@ Rollup links open in Solana Explorer through a custom RPC, so click **Connect** 
 | What | Address |
 |---|---|
 | `fall_rush` program | [`4yehffTS5zxw9vqHpmiAgxoqqUDBVgrCTyH5eyL4Dsk4`](https://explorer.solana.com/address/4yehffTS5zxw9vqHpmiAgxoqqUDBVgrCTyH5eyL4Dsk4?cluster=devnet) |
-| RUSH token mint (cash-out) | [`3s8KstqicXn1kgFyWPVq3AZXkMprDtEtT7BNTxtQccEw`](https://explorer.solana.com/address/3s8KstqicXn1kgFyWPVq3AZXkMprDtEtT7BNTxtQccEw?cluster=devnet) |
+| RUSH devnet test token (old cash-out, no longer offered) | [`3s8KstqicXn1kgFyWPVq3AZXkMprDtEtT7BNTxtQccEw`](https://explorer.solana.com/address/3s8KstqicXn1kgFyWPVq3AZXkMprDtEtT7BNTxtQccEw?cluster=devnet) |
 | Arena 2 · its World (live game state on the rollup) | [`HbinPthhN3g5BRQRL4aKQ75HyQXMofhsUbg2c28bJXHt`](https://explorer.solana.com/address/HbinPthhN3g5BRQRL4aKQ75HyQXMofhsUbg2c28bJXHt?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app) · [`HYJRSXpSGZ3HdjmZr4oMy3x6VgTWLcarkgHav7L4hSTQ`](https://explorer.solana.com/address/HYJRSXpSGZ3HdjmZr4oMy3x6VgTWLcarkgHav7L4hSTQ?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app) |
 | Arena 3 · its World | [`E9XE7vtQgrWnXLcGMn5FYXAFLb6GmBjrKcZq5wgPcEbG`](https://explorer.solana.com/address/E9XE7vtQgrWnXLcGMn5FYXAFLb6GmBjrKcZq5wgPcEbG?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app) · [`9Q5KBadvfx3Yoen1uqLUgbU1x6tXn4GmkEkjGqfPuRWn`](https://explorer.solana.com/address/9Q5KBadvfx3Yoen1uqLUgbU1x6tXn4GmkEkjGqfPuRWn?cluster=custom&customUrl=https%3A%2F%2Fdevnet-as.magicblock.app) |
 | Rewards treasury (pays Crown and capsule rent) | [`9xbM3zEDrC3Lp7TeuKpFVugnPsc1JaDweWf6htqBFKqh`](https://explorer.solana.com/address/9xbM3zEDrC3Lp7TeuKpFVugnPsc1JaDweWf6htqBFKqh?cluster=devnet) |
@@ -104,12 +99,12 @@ That match is a full 4-round judge match of 11,083 ticks. The script fetches its
 
 ## What we trust, and what we tested
 
-The program decides the physics, who qualifies and who falls, the champion, every payout and the receipt. You still trust MagicBlock's rollup operator for transaction ordering and liveness, and the TEE operator to keep sealed picks private until close (the hashes keep settlement honest either way). Our keeper sends ticks: it can stall a match but can't change the result, and anyone can send `crank()`.
+The program decides the physics, who qualifies and who falls, the champion and the receipt. You still trust MagicBlock's rollup operator for transaction ordering and liveness. Our keeper sends ticks: it can stall a match but can't change the result, and anyone can send `crank()`.
 
 Tested end to end on devnet:
 - **A full lobby of humans** on separate devices, playing all four rounds on the rollup.
 - **A human champion** taking the Crown, minted to their wallet by the Magic Action when the match committed.
-- **Chaos Drops and sealed Champion bets inside full 4-round on-chain matches**, settled by the program. They also passed a 15-match load test (12 drops, 144 sealed bets, all 33 settled markets matching a hand calculation).
+- **Chaos Drops, and the since-removed sealed bets, inside full 4-round on-chain matches**, settled by the program. They also passed a 15-match load test (12 drops, 144 sealed bets, all 33 settled markets matching a hand calculation).
 - **Weekly Seasons** with on-chain leaderboards and trophies. After each match the arena's markets and drop queue commit to Solana through MagicBlock's fee vault, paid by a program-owned delegated account, so the board keeps recording past the 10-commit limit for sponsored commits.
 
 <!-- Optional: link one receipt per line above (e.g. the human-won Crown match: https://fallrush.fun/receipt/<match>) -->

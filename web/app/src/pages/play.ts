@@ -18,11 +18,11 @@ export function play(root: HTMLElement) {
   (window as any).__fr = { t0, marks: {} as Record<string, number> };
   const mark = (k: string) => { (window as any).__fr.marks[k] = Math.round(performance.now() - t0); };
   // guest wallet in parallel with the download (Unity's own bundle instance reuses it: same localStorage)
-  const guest = chainFor().then(() => ensureGuest(msg)).then((g) => { mark('guest'); msg(g.error ? `guest wallet: ${g.error} (you can still play)` : `guest wallet ready · ${g.chips ? Number(BigInt(g.chips) / 1000000n) + ' RUSH chips' : ''}`); return g; }).catch((e) => { msg('guest wallet: ' + e); });
+  const guest = chainFor().then(() => ensureGuest(msg)).then((g) => { mark('guest'); msg(g.error ? `guest wallet: ${g.error} (you can still play)` : `guest wallet ready · ${'nothing to install'}`); return g; }).catch((e) => { msg('guest wallet: ' + e); });
   // beta audit: no WebGL 2 → say so up front instead of a 21 MB download that cannot start
   const gl2 = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
   if (!gl2) {
-    (root.querySelector('#msg') as HTMLElement).innerHTML = 'This browser has no WebGL 2, which Fall Rush needs.<br>Try desktop Chrome, Edge, Firefox or Safari 15+. You can still <a href="/live">watch and bet on /live</a>.';
+    (root.querySelector('#msg') as HTMLElement).innerHTML = 'This browser has no WebGL 2, which Fall Rush needs.<br>Try desktop Chrome, Edge, Firefox or Safari 15+. You can still <a href="/live">watch a match live</a>.';
     return () => { document.getElementById('top')!.style.display = ''; document.getElementById('foot')!.style.display = ''; };
   }
   const phone = /iPhone|iPad|Android/i.test(navigator.userAgent);
@@ -32,7 +32,7 @@ export function play(root: HTMLElement) {
     // links: ?quickplay=1 or ?server= (the fullest open server, as before).
     const q0 = new URLSearchParams(location.search);
     // submission: judge mode (?judge=1): a private room on an on-chain arena (full mode: all 4 rounds on-chain; hybrid: rounds 1–3 fast-forwarded), joined
-    // at once; a QR code opens /live/<arena> on a phone to bet and drop chaos into the same Final
+    // at once; a QR code opens /live/<arena> on a phone to watch and drop chaos into the same Final
     let judge: any = null;
     if (q0.get('judge') === '1') {
       (root.querySelector('#msg') as HTMLElement).textContent = 'judge mode: reserving an on-chain arena…';
@@ -144,7 +144,7 @@ function judgeCard(root: HTMLElement, j: { code: string; arena: number | null; o
   el.innerHTML = `<button class="jc-x" title="hide">×</button><div class="jc-h">JUDGE MODE</div>
     <div class="jc-t">${j.onchainAll ? 'A <b>full on-chain match</b>: all 4 rounds are computed by the program in the Ephemeral Rollup (about 6–7 minutes).' : 'Rounds 1–3 are fast-forwarded (the receipt says so). You go straight to the <b>on-chain Final</b>.'}</div>
     <div class="jc-q">${qrSvg(live, 132)}</div>
-    <div class="jc-t">Scan with your phone to <b>bet</b> on this match and <b>drop chaos</b> into its Final:<br><a href="${live}" target="_blank" class="mono">${live.replace(/^https?:\/\//, '')}</a></div>
+    <div class="jc-t">Scan with your phone to <b>watch</b> this match and <b>drop chaos</b> into its Final:<br><a href="${live}" target="_blank" class="mono">${live.replace(/^https?:\/\//, '')}</a></div>
     <div class="jc-t muted">${j.onchainAll ? 'After the match, press Start in the lobby for another one.' : 'After the Final, press Start in the lobby for another one. The <a href="/play">full match</a> plays all 4 rounds.'}</div>`;
   root.appendChild(el);
   el.querySelector('.jc-x')!.addEventListener('click', () => el.classList.toggle('min'));

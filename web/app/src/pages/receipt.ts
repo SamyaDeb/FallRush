@@ -1,6 +1,6 @@
 // /receipt/:match (P7 A2: the receipt card). The champion and the 4 rounds, the minted assets, a "Verified" stepper
-// (Rollup ✓ → Solana ✓ → Replay ✓; the replay check runs in this page with rush_core.wasm), market results with payouts,
-// sealed bets, achievements, Chaos Drops, and a "Proof" drawer with every explorer link and hash. "Download card"
+// (Rollup ✓ → Solana ✓ → Replay ✓; the replay check runs in this page with rush_core.wasm), achievements,
+// Chaos Drops, the bets of matches from the time when there was betting (until January 2027; empty pools show nothing), and a "Proof" drawer with every explorer link and hash. "Download card"
 // draws the receipt as a PNG. Trust labels: ● rounds 1–3 by the game authority, ◆ the Final by the program; a full
 // on-chain match (receipt trust bit 4 ALL_PROGRAM): ◆ every round computed by the program.
 import { api, account, BASE_HTTP, ER_HTTP, explorer, short, rush, PROGRAM } from '../lib/net';
@@ -14,7 +14,7 @@ const MAPS = ['Capsule Run', 'Goo Tower', 'Star Fountain', 'Lid Flip'];
 const MODES = ['Race', 'Survival', 'Skill', 'Final'];
 const HUES = ['hue-soda', 'hue-grape', 'hue-lemon', 'hue-bubble'];
 const SIG_LABELS: [string, string, boolean | 'tee'][] = [
-  ['create', 'create_match (Solana)', false], ['delegate', 'delegate the Match to the rollup', false], ['openMarkets', 'open the Rush Markets', true],
+  ['create', 'create_match (Solana)', false], ['delegate', 'delegate the Match to the rollup', false], ['openMarkets', 'open the market accounts', true],
   ['requestDeal', 'MagicBlock VRF deal request', true], ['escrowOpen', 'sealed escrow open', true], ['bookOpen', 'private book open (TEE)', 'tee'],
   ['startFinal', 'start the on-chain Final', true], ['startSim', 'start the on-chain match (all 4 rounds)', true],
   ['commit1', 'commit round 1', true], ['commit2', 'commit round 2', true], ['commit3', 'commit round 3', true], ['commit4', 'commit round 4', true], ['sealedClose', 'sealed market close', true], ['bookClose', 'private book close (TEE)', 'tee'],
@@ -83,14 +83,14 @@ export function receipt(root: HTMLElement, params: string[]) {
     const sealedLine = rc.sealedN
       ? `${rc.sealedN} sealed bet(s) · ${rush(rc.sealedPool)} RUSH · ${rc.sealedRevealed} revealed ${(s?.sealed?.reveals ?? []).length ? 'from the private book' : s?.sealed ? 'by the bettors themselves (commit-reveal fallback: the private book was not read)' : ''}${rc.sealedForfeits ? ` · <b>${rc.sealedForfeits} forfeited</b> (${rush(rc.sealedForfeit)} RUSH to the pool)` : ''} · ◆ settled by the program with the Champion market`
       : '<span class="muted">no sealed bets in this match</span>';
-    const pools = rc.markets.filter((mk) => mk.status).map((mk) => rush(mk.pool)).join(' / ');
-    $('#ab').innerHTML = aborted ? ' <span class="chip pink">aborted · every stake refunded</span>' : '';
+    const hadBets = rc.sealedN > 0 || rc.markets.some((mk) => mk.status && BigInt(mk.pool) > 0n);
+    $('#ab').innerHTML = aborted ? ' <span class="chip pink">aborted</span>' : '';
     $('#r').className = '';
     $('#r').innerHTML = `
       <div class="two">
         <div class="tile ${champHuman ? 'crown' : 'hue-lemon'} asset enter" style="--i:0">${capsuleArt('#ffd21f', champHuman)}
           <div><div class="muted">${aborted ? 'NO CHAMPION' : 'CHAMPION'}</div><div class="word" style="font-size:36px">${aborted ? 'Aborted' : tag(m.champion)}</div>
-          <div>${aborted ? 'the match was aborted: every stake is refunded' : champHuman ? `<span class="mono">${short(rc.wallets[m.champion])}</span> won the ${full ? 'on-chain match' : 'on-chain Final'}${crown ? ' and holds the Crown' : ''}` : `a bot won the ${full ? 'on-chain match' : 'on-chain Final'} (no Crown)`}</div><div class="muted">${when} · arena ${s?.arena ?? '?'} · ${MATCH_STATUS[m.status] ?? m.status}</div></div></div>
+          <div>${aborted ? `the match was aborted${hadBets ? ': every stake is refunded' : ''}` : champHuman ? `<span class="mono">${short(rc.wallets[m.champion])}</span> won the ${full ? 'on-chain match' : 'on-chain Final'}${crown ? ' and holds the Crown' : ''}` : `a bot won the ${full ? 'on-chain match' : 'on-chain Final'} (no Crown)`}</div><div class="muted">${when} · arena ${s?.arena ?? '?'} · ${MATCH_STATUS[m.status] ?? m.status}</div></div></div>
         <div>
           <div class="muted" style="margin-bottom:6px">Verified</div>
           <div class="verify">
@@ -106,13 +106,13 @@ export function receipt(root: HTMLElement, params: string[]) {
       <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${rounds.map((r, i) => `<div class="tile ${HUES[i]} enter" style="--i:${i + 1}"><div class="muted">${i === 3 ? 'FINAL' : 'ROUND ' + (i + 1)}</div><h3>${r.map}</h3><div>${r.line}</div><div class="muted">${r.mode} · ${r.trust}</div></div>`).join('')}</div>
       <h3 style="margin-top:16px">Minted to the players</h3>
       <div class="grid">${assetTiles || `<div class="muted">${aborted ? 'nothing minted (aborted)' : 'no asset minted for this match'}</div>`}</div>
-      <h3 style="margin-top:16px">Rush Markets</h3>
+      <h3 style="margin-top:16px">Season &amp; achievements</h3><div id="ach">${aborted ? '<span class="muted">aborted: not recorded</span>' : s?.seasons ? Object.keys(s.seasons).map((k) => `recorded into season ${seasonName(Number(k))}`).join(' · ') : '<span class="muted">season record pending</span>'}</div>
+      <h3 style="margin-top:16px">Chaos Drops</h3><div>${rc.drops ? `${rc.drops} drop${rc.drops === 1 ? '' : 's'} ` : '<span class="muted">no Chaos Drop in this Final</span> '}${(s?.drops?.buys ?? []).map((x: any) => `<span class="chip pink">${icon('bolt')} ${DROPS[x.kind]} · tick ${x.tick} · ${short(x.by)}</span>`).join(' ')}</div>
+      ${hadBets ? `<details class="drawer"><summary>${small(icon('lock'))} Bets in this match <span class="muted">(Fall Rush has no betting any more)</span></summary><div>
       <div class="scroll"><table><tr><th>market</th><th>pool</th><th>winners</th><th>payout</th><th>settled by</th></tr>${marketRows || '<tr><td class="muted" colspan="5">no market opened</td></tr>'}</table></div>
       <h3 style="margin-top:16px">${small(icon('lock'))} Sealed Champion bets</h3><div>${sealedLine}</div>
       <div class="muted">${rc.sealedN ? `the picks were hidden in MagicBlock's Private Ephemeral Rollup (TEE, <code>devnet-tee</code>) until the market closed; each reveal is checked against its commitment sha256(pick ‖ amount ‖ salt ‖ wallet)` : ''}</div>
-      <div class="muted">${(s?.sealed?.entries ?? []).map((x: any) => `${short(x.wallet)} ${rush(x.amount)} on ${x.state === 1 ? '#' + (x.outcome + 1) : x.state === 2 ? '(forfeited)' : x.state === 3 ? '(refunded)' : '(sealed)'}`).join(' · ')}</div>
-      <h3 style="margin-top:16px">Season &amp; achievements</h3><div id="ach">${aborted ? '<span class="muted">aborted: not recorded</span>' : s?.seasons ? Object.keys(s.seasons).map((k) => `recorded into season ${seasonName(Number(k))}`).join(' · ') : '<span class="muted">season record pending</span>'}</div>
-      <h3 style="margin-top:16px">Chaos Drops</h3><div>${rc.drops ? `${rc.drops} drop(s) · ${rush(rc.dropSpent)} RUSH ` : '<span class="muted">no Chaos Drop in this Final</span> '}${(s?.drops?.buys ?? []).map((x: any) => `<span class="chip pink">${icon('bolt')} ${DROPS[x.kind]} · tick ${x.tick} · ${short(x.by)}</span>`).join(' ')}</div>
+      <div class="muted">${(s?.sealed?.entries ?? []).map((x: any) => `${short(x.wallet)} ${rush(x.amount)} on ${x.state === 1 ? '#' + (x.outcome + 1) : x.state === 2 ? '(forfeited)' : x.state === 3 ? '(refunded)' : '(sealed)'}`).join(' · ')}</div></div></details>` : ''}
       <details class="drawer"><summary>${small(icon('link'))} Proof: explorer links &amp; hashes</summary><div><dl>
         <dt>Match account</dt><dd><a target="_blank" href="${explorer('address', id)}" class="mono">${id}</a> (Solana) · <a target="_blank" href="${explorer('address', id, true)}">on the rollup</a></dd>
         <dt>Program</dt><dd><a target="_blank" href="${explorer('address', PROGRAM)}" class="mono">${PROGRAM}</a></dd>
@@ -164,7 +164,7 @@ export function receipt(root: HTMLElement, params: string[]) {
         match: id, champion: aborted ? 'Aborted' : tag(m.champion), championHuman: champHuman, when, full,
         rounds: rounds.map((r) => ({ map: r.map, mode: r.mode, line: r.line })),
         assets: assets.map((a) => ({ name: a.at.name ?? '', color: !a.at.shell ? '#ffd21f' : RARITY_COLOUR[Math.max(0, RARITY.indexOf(a.at.rarity ?? 'Common'))], crown: !a.at.shell })),
-        rollup: written, solana: onSolana, replay: replayOk, sealed: rc.sealedN, drops: rc.drops, pools: pools || '0',
+        rollup: written, solana: onSolana, replay: replayOk, drops: rc.drops,
       });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = `fallrush-receipt-${id.slice(0, 8)}.png`; a.click();

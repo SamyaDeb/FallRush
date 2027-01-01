@@ -117,19 +117,6 @@ main { max-width: 1040px; margin: 0 auto; padding: 12px 14px 30px; }
 .verify .line i { display: block; height: 100%; width: 0; background: var(--ok); border-radius: 9px; }
 .verify .line.done i { animation: draw .45s ease-out both; animation-delay: calc(var(--i, 0) * .45s + .2s); }
 
-/* odds bars */
-.mrow { display: grid; grid-template-columns: minmax(80px, 1.1fr) 2fr 54px auto; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 12px; }
-.mrow:nth-child(odd) { background: rgba(255, 255, 255, .6); }
-.mrow .name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oddsbar { height: 12px; border-radius: 999px; background: rgba(42, 18, 80, .1); overflow: hidden; }
-.oddsbar i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--rim, var(--r-soda)); transition: width .6s cubic-bezier(.22, 1, .36, 1); }
-.mrow .x { font-family: var(--display); color: var(--grape-deep); text-align: right; }
-.mrow.win .oddsbar i { background: var(--mint); } .mrow.win .name::before { content: '★ '; color: var(--ok); }
-.mrow .btn { padding: 3px 10px; font-size: 14px; }
-.market { margin: 10px 0 14px; }
-.market .head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 4px; }
-.market .head b { font-family: var(--display); font-weight: 400; font-size: 19px; }
-
 /* cooldown ring (Chaos Drops) */
 .drops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .drop { display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer; border: 3px solid var(--rim); border-radius: 18px; background: var(--pastel); padding: 9px 10px; box-shadow: 0 4px 0 rgba(42, 18, 80, .3); width: 100%; transition: transform .12s ease; color: var(--ink); }
@@ -143,15 +130,12 @@ main { max-width: 1040px; margin: 0 auto; padding: 12px 14px 30px; }
 .ring svg { width: 20px; height: 20px; color: var(--rim); }
 .ring.flash { animation: flash .6s ease-out; }
 
-/* feed + toast + your bet */
+/* feed + toast */
 .feed { max-height: 240px; overflow: auto; font-size: 13px; }
 .feed div { border-bottom: 1px dashed rgba(42, 18, 80, .15); padding: 4px 0; animation: slidein .25s ease-out both; }
 .toast { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); z-index: 30; background: var(--r-grape); color: #fff; border: 3px solid var(--ink); border-radius: 18px; box-shadow: var(--drop);
   padding: 10px 18px; font: 20px var(--display); display: flex; gap: 10px; align-items: center; animation: drop-in .3s cubic-bezier(.34, 1.56, .64, 1) both; text-shadow: 0 2px 0 rgba(42, 18, 80, .4); max-width: 92vw; }
 .toast svg { width: 26px; height: 26px; }
-.yourbet { background: var(--p-lemon); border: 3px solid #f0b800; border-radius: 16px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; margin: 8px 0; animation: pop .35s cubic-bezier(.34, 1.56, .64, 1) both; }
-.yourbet b { font-family: var(--display); font-weight: 400; font-size: 18px; }
-.yourbet svg { width: 28px; height: 28px; color: #f0b800; flex: 0 0 auto; }
 
 /* drawer (proof links + hashes) */
 details.drawer { border: 3px solid var(--ink); border-radius: 18px; background: #fff; margin-top: 14px; box-shadow: 0 4px 0 rgba(42, 18, 80, .2); }
@@ -222,7 +206,7 @@ input[type=range] { accent-color: var(--grape); }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-  .enter, .verify .step.done, .yourbet, .feed div, .toast { animation: fade .2s both !important; animation-duration: .2s !important; }
+  .enter, .verify .step.done, .feed div, .toast { animation: fade .2s both !important; animation-duration: .2s !important; }
 }
 
 /* submission: judge-mode corner card over the game (play.ts judgeCard) */
@@ -264,7 +248,7 @@ canvas.view.board { cursor: pointer; background: #dcefff; }
 .srow .x { font-family: var(--display); color: var(--grape-deep); }
 @keyframes sheetup { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
-@media (max-width: 420px) { .mrow { grid-template-columns: minmax(56px, auto) 1fr 44px auto; gap: 6px; } .drops { gap: 8px; } }
+@media (max-width: 420px) { .drops { gap: 8px; } }
 @media (prefers-reduced-motion: reduce) { .sheet, .sheet-card { animation: none; } }
 .sheet-card .row { flex-wrap: nowrap; gap: 8px; }
 .sheet-card .stepper button { width: 34px; height: 34px; font-size: 20px; }

@@ -34,8 +34,6 @@ namespace FallRush.Client
         private string _lastCounter = string.Empty;
         // P7 spectate card: who you watch, "Tab: next", players left
         private RectTransform _spectateBar;
-        private Button _betButton;
-        private float _spectateSince = -1f, _nextPulse;
         private TMP_Text _spectateName, _spectateWhy, _spectateLeft;
         private Image _chainFill;
         private bool _chainDotFollow;
@@ -49,7 +47,7 @@ namespace FallRush.Client
         private Button _copy;
         private float _copiedAt = -10f;
         private TMP_Text _lobbyStatus, _lobbyCount, _dealHead, _dealSeed, _interNext, _receiptHead, _receiptIds;
-        private Button _start, _back, _vrfButton, _interLive;
+        private Button _start, _back, _vrfButton;
         private RectTransform _vrfChip;
         private TMP_Text _vrfText;
         private string _vrfUrl;
@@ -94,7 +92,7 @@ namespace FallRush.Client
         private struct LobbyRow { public RectTransform Root; public Image Conn, Swatch; public TMP_Text Name, Tag; }
         private struct TableRow { public RectTransform Root, Face; public Image Dot, Hi; public TMP_Text Name, R1, R2, R3, R4, Survived, Note; public int Slot; }
         private struct ResultRow { public RectTransform Root; public Image Hi; public TMP_Text Word, Name; }
-        private struct DealCard { public RectTransform Slot, Root; public UiKit.Card Card; public Image ModeIcon; public TMP_Text Map, Mode, Target, Odds; public bool Shown, Pending; }
+        private struct DealCard { public RectTransform Slot, Root; public UiKit.Card Card; public Image ModeIcon; public TMP_Text Map, Mode, Target; public bool Shown, Pending; }
 
         private void Start()
         {
@@ -455,7 +453,6 @@ namespace FallRush.Client
                 dc.Map.font = UiKit.Display;
                 dc.Mode = UiKit.Label(b, string.Empty, 13, UiKit.Grape, FontStyle.Bold, 18);
                 dc.Target = UiKit.Label(b, string.Empty, 14, UiKit.Ink, FontStyle.Bold, 20);
-                dc.Odds = UiKit.Label(b, string.Empty, 11, UiKit.Grape, FontStyle.Normal, 30);
                 card.Root.gameObject.SetActive(false);
                 _cards[i] = dc;
             }
@@ -558,9 +555,9 @@ namespace FallRush.Client
             _inter.anchoredPosition = new Vector2(0f, 10f);
             _interCard.Body.GetComponent<VerticalLayoutGroup>().spacing = 0;
             Table(_interCard.Body, _interRows);
-            // next round: a mini card of the next map + a working link for spectators (/live)
+            // next round: a mini card of the next map
             var foot = UiKit.Row(_interCard.Body, 74f, 12f, TextAnchor.MiddleCenter);
-            foot.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = false; // P7-UX2: the /live button kept its 46 px (it stretched to a block)
+            foot.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = false;
             var slot = new GameObject("NextSlot", typeof(RectTransform), typeof(LayoutElement)).GetComponent<RectTransform>();
             slot.SetParent(foot, false);
             var le = slot.GetComponent<LayoutElement>();
@@ -583,11 +580,6 @@ namespace FallRush.Client
             _nextMap.font = UiKit.Display;
             _nextInfo = UiKit.Cell(nb, string.Empty, 250f, 13, UiKit.Grape, TextAlignmentOptions.Left, true);
             _nextInfo.textWrappingMode = TextWrappingModes.Normal;
-            _interLive = UiKit.Button(foot, "Bet on /live", UiKit.Mint, () => Application.OpenURL("/live"));
-            var lle = _interLive.GetComponent<LayoutElement>();
-            lle.preferredWidth = lle.minWidth = 200f;
-            lle.minHeight = lle.preferredHeight = 46f;
-            _interLive.gameObject.SetActive(Application.platform == RuntimePlatform.WebGLPlayer);
             _interNext = UiKit.Label(_interCard.Body, string.Empty, 14, UiKit.Ink, FontStyle.Bold, 20);
         }
 
@@ -629,7 +621,7 @@ namespace FallRush.Client
 
         /// <summary>
         /// P7-UX (OC-44): the spectate bar (replaces the SPECTATING card and its caption line): eye, "OUT · WATCHING", the
-        /// followed name, ◀ ▶ (Q / E, Tab), players left and the BET button that opens the bet drawer (B). The match stays in
+        /// followed name, ◀ ▶ (Q / E, Tab), players left. The match stays in
         /// full view; nothing opens by itself.
         /// </summary>
         private void BuildSpectate(RectTransform canvas)
@@ -686,32 +678,8 @@ namespace FallRush.Client
             _spectateLeft.GetComponent<LayoutElement>().ignoreLayout = false;
             _spectateLeft.GetComponent<LayoutElement>().minWidth = 78f;
             _spectateLeft.text = "12 LEFT";
-            _betButton = UiKit.Button(row, "BET", UiKit.SunYellow, () => BetClicked?.Invoke());
-            var ble = _betButton.GetComponent<LayoutElement>();
-            ble.minWidth = ble.preferredWidth = 104f;
-            ble.minHeight = ble.preferredHeight = 44f;
-            var bt = _betButton.GetComponentInChildren<TMP_Text>();
-            bt.fontSize = 20;
-            bt.enableAutoSizing = false;
-            var cap = UiKit.Keycap(_betButton.transform.Find("Face"), "B", 12, 20f);
-            cap.GetComponent<LayoutElement>().ignoreLayout = true;
-            cap.anchorMin = cap.anchorMax = cap.pivot = new Vector2(0f, 0.5f);
-            cap.anchoredPosition = new Vector2(10f, 1f);
-            ((RectTransform)bt.transform).offsetMin = new Vector2(30f, 4f);
             _spectateBar.gameObject.SetActive(false);
         }
-
-        /// <summary>P7-UX: the bet drawer's opener (set by the on-chain economy HUD; B or the spectate bar's BET button).</summary>
-        public static System.Action BetClicked;
-
-        /// <summary>P7-UX: a market is open, so the spectate bar shows BET (set by the on-chain economy HUD each frame).</summary>
-        public static bool BetAvailable;
-
-        /// <summary>P7-UX: the bet drawer's height while it is open; the spectate bar rides above it.</summary>
-        public static float BottomInset;
-
-        /// <summary>Height the chips take in the top right corner: the feed starts below it.</summary>
-        public static float TopRightInset;
 
         // ------------------------------------------------------------------ gameplay events → banners + sounds
 
@@ -783,14 +751,6 @@ namespace FallRush.Client
                 _spectateSlot = NextAlive(_spectateSlot);
             if (kb != null && kb.qKey.wasPressedThisFrame)
                 _spectateSlot = PrevAlive(_spectateSlot);
-            if (_spectateBar != null)
-            {
-                var p = _spectateBar.anchoredPosition;
-                var y = BottomInset;
-                if (Mathf.Abs(p.y - y) > 0.5f)
-                    _spectateBar.anchoredPosition = new Vector2(p.x, GameSettings.ReducedMotion ? y : Mathf.Lerp(p.y, y, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 14f)));
-            }
-
             var cs = ClientSim.Instance;
             if (cs == null)
                 return;
@@ -812,10 +772,6 @@ namespace FallRush.Client
         /// <summary>Shows only the wanted panel; touches SetActive only on a change (no layout rebuild every refresh).</summary>
         private void ApplyPanels()
         {
-            // P7-UX2: one big panel at a time: while the bet drawer is open the centre cards (results, leaderboard, deal,
-            // receipt) step aside; the lobby card stays (it is on the right edge)
-            if (BottomInset > 0f && _want != _lobby)
-                _want = null;
             foreach (var p in _panels)
                 UiMotion.SetVisible(p, p == _want);
             if (_want == _results)
@@ -1229,20 +1185,9 @@ namespace FallRush.Client
 
             ApplyPanels();
             UiMotion.SetVisible(_spectateBar, spect && !_introWanted); // the round title needs that space
-            // P7-UX: an out player (or a watcher) plays with a free cursor; the BET button pulses for 4 s after going out
+            // P7-UX: an out player (or a watcher) plays with a free cursor
             // (from the roster state, not the snapshot: a Skill / Survival respawn must not free the cursor mid-round)
             CursorPolicy.ClassicOut = spect && OutOfRound(cs, m);
-            if (spect && _spectateSince < 0f)
-                _spectateSince = Time.unscaledTime;
-            else if (!spect)
-                _spectateSince = -1f;
-            if (_betButton.gameObject.activeSelf != BetAvailable)
-                _betButton.gameObject.SetActive(BetAvailable);
-            if (spect && BetAvailable && Time.unscaledTime - _spectateSince < 4f && Time.unscaledTime >= _nextPulse)
-            {
-                _nextPulse = Time.unscaledTime + 0.8f;
-                UiMotion.Bump((RectTransform)_betButton.transform);
-            }
             UiMotion.SetVisible(_mine, false); // P7-UX2: your row in the result card says it (the separate card piled up)
             if (m.Phase <= MatchPhase.Dealt)
                 _play.Clear();
@@ -1497,7 +1442,7 @@ namespace FallRush.Client
 
         /// <summary>
         /// The Deal (G3.4 #2, P7 A1.3): the Chaos Capsule machine spins while the deal is pending, then pops one round card
-        /// per round (map, mode icon, qualify target, the round's market). The provenance chip links the on-chain VRF deal
+        /// per round (map, mode icon, qualify target). The provenance chip links the on-chain VRF deal
         /// when the arena keeper has one (<see cref="DealProvider"/>), else "Classic deal".
         /// </summary>
         private void ShowDeal(ClientSim cs, MatchStateMessage m)
@@ -1559,13 +1504,6 @@ namespace FallRush.Client
                     c.Shown = false;
                     c.Root.gameObject.SetActive(false);
                 }
-
-                if (c.Shown)
-                {
-                    var odds = DealOdds(r, m.RoundCount);
-                    if (c.Odds.text != odds)
-                        c.Odds.text = odds;
-                }
             }
 
             var deal = _chain.Deal;
@@ -1612,18 +1550,6 @@ namespace FallRush.Client
 
         /// <summary>P7: set by the on-chain layer (FallRush.OnChain) when it knows the match's VRF deal; null otherwise.</summary>
         public static System.Func<DealLink> DealProvider;
-
-        /// <summary>
-        /// P5 0.6 (UI only): the Rush Market of each capsule on the Deal screen (round index, round count → a line with
-        /// the live pool + the favourite's odds). Set by the on-chain economy HUD (FallRush.OnChain), null otherwise.
-        /// </summary>
-        public static System.Func<int, int, string> DealOddsProvider;
-
-        private static string DealOdds(int r, int rounds)
-        {
-            try { return DealOddsProvider != null ? DealOddsProvider(r, rounds) ?? string.Empty : string.Empty; }
-            catch { return string.Empty; }
-        }
 
         private void ShowRound(ClientSim cs, MatchStateMessage m, string mode, uint now, ref string sub, ref string counter, ref string timer)
         {

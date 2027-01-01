@@ -5,9 +5,9 @@ namespace FallRush.Client
 {
     /// <summary>
     /// P7-UX (OC-44): one owner for the pointer lock in a match. Before, any click outside the settings panel re-locked the
-    /// pointer, so the bet card / drop cards could not be clicked and an eliminated player was stuck with a locked mouse.
+    /// pointer, so the drop cards could not be clicked and an eliminated player was stuck with a locked mouse.
     /// Rules:
-    ///   - an interactive panel (bet drawer, drops dock, receipt, settings, overlays) that is open frees the cursor;
+    ///   - an interactive panel (drops dock, receipt, settings, overlays) that is open frees the cursor;
     ///   - a spectator (out of the round or not in the match) plays with a free cursor (hold the right button to orbit);
     ///   - an alive player's click on the game (not on UI) locks it (WebGL: the lock needs that user gesture);
     ///   - a tap of Cmd (Mac) / Ctrl (Windows) switches it both ways (<see cref="CursorToggle"/>), under the same rules.

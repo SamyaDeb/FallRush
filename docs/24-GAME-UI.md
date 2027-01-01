@@ -73,8 +73,8 @@ Sources: [lobby shots](https://www.sportskeeda.com/esports/pubg-mobile-new-era-1
 | Rushlings | Big preview, grid, tabs for titles, landing puffs and confetti |
 | Missions | List with one CLAIM button, big picture of the prize |
 | Profile | The card at the top left opens it. See §4.1 |
-| Live bets | The coin icon in the menu opens it. See §4.2 |
-| Spectate | Previous and next player, bet panel bottom right |
+| Watch live | The eye icon in the menu opens it. See §4.2 |
+| Spectate | Previous and next player, Chaos Drops bottom right in the Final |
 | First time | See §7 |
 
 **Kept, restyled, not in the prototype:** settings, room lobby with its code, round table, Chaos Drops, champion podium, on-chain receipt, profile link, wallet button (dev only). "You Claim" is called Missions, and its prizes come out of the chest (§7.1).
@@ -85,26 +85,29 @@ The card at the top left opens it. Left: your Rushling, your name, your rank. Ri
 
 | Tab | What is in it |
 |---|---|
-| Overview | Crowns, matches, chips, capsules, this week's Finals and bets, the four badges |
+| Overview | Crowns, matches, Finals this week, capsules, badges |
 | Capsules | The Crown and every capsule. Wear a shell, or send one to Phantom |
-| Wallet | RUSH chips and cash out, real RUSH and sending it to Phantom, the guest wallet's address |
+| Wallet | What the guest wallet is, connecting Phantom, its address. Old test RUSH shows only to somebody who has some |
 | Save your key | Show the secret key (two presses, hidden again when you leave), or bring a saved key back |
 
 - **Looking makes no wallet.** Somebody who never played sees "Play your first match". Gas is used only when a button needs it.
 - **The old address still works.** `/me` opens the profile and `/me?backup=1` its key tab, because the game links to both.
 - Code: `web/app/src/lobby/profile.ts`.
 
-### 4.2 Live bets (the /live page, rebuilt)
+### 4.2 Watch live (the /live page)
 
-- **One screen on a computer:** the map and the order on the left, bets on the right, chaos drops under the map. On a phone it is one column.
-- **One question at a time.** The five long lists are now five tabs. The page opens the one you can bet on right now and follows the match, unless you pick a tab yourself.
-- **Watching is free.** The page used to set up a funded wallet for every visitor. Now that happens on **Get free chips**, or with the first bet. It takes about 8 seconds, and bets on round 1 are open for only about 10, so a new viewer usually starts with the Crown bet.
+**Betting was removed on 2027-01-01** (in 200 live matches, none of the 73 wallets that played ever placed a bet, and it took attention from the game). This page used to be called Live bets.
+
+- **One screen on a computer:** the map and the order on the left, the players on the right, chaos drops under the map. On a phone it is one column.
+- **Follow a player.** Press one on the map, in the order or in the list. They glow, the map keeps them in view, and the page says when they get through or fall. Press again to stop.
+- **Watching is free and asks for nothing.** A guest wallet is made only when somebody presses a chaos drop.
+- **Chaos drops show no price.** The program still takes test chips for one; the page collects the free daily ones by itself.
 - **The map** has the game's colours (`dark` in `lib/board.ts`); the replay page keeps the light ones.
 - **The lobby icon** has a pink dot while a match is running. The lobby asks for that every 20 seconds.
 - **Two faults a real match showed, both fixed.** One empty answer from the rollup made all bets and chips vanish for 3 seconds: the page now keeps what it has. And the map's connection could go quiet without closing, so the map stayed on round 2 until the match was over: the page now notices after 6 seconds and connects again.
 - **The proof** (match, world account, program) is in "Proof on Solana" at the bottom right.
 
-**The Season page is gone.** `/season` opens the lobby's leaderboard. The weekly on-chain boards (champions, predictors, drop MVPs) still show on `/arenas`, with a link to the Season account.
+**The Season page is gone.** `/season` opens the lobby's leaderboard. The weekly on-chain boards (champions, drop MVPs) still show on `/arenas`, with a link to the Season account.
 
 ## 5. The lobby scene: The Big Drop, live in 3D
 

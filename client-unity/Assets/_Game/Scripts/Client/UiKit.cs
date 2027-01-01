@@ -711,7 +711,7 @@ namespace FallRush.Client
             return rt;
         }
 
-        /// <summary>A keycap + a short label in a row ("[B] Bets").</summary>
+        /// <summary>A keycap + a short label in a row ("[Esc] Menu").</summary>
         public static RectTransform KeyHint(Transform parent, string key, string text, int fontSize = 14, float height = 26f, Color? textColor = null)
         {
             var row = Row(parent, height, 6f);

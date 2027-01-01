@@ -39,8 +39,6 @@ export interface BoardOpts {
   humans: number; label?: string; banner?: string;
   /** the viewer's pick (glows, the camera follows it in Capsule Run) */
   pick?: number | null;
-  /** short odds text for a slot ("x3.2"), shown on the pick tag and the rank strip */
-  odds?: (slot: number) => string | null;
   onMoment?: (slot: number, kind: 'out' | 'qualified' | 'star' | 'bonk') => void;
   /** between matches: the last World dimmed under this line */
   idle?: string;
@@ -234,7 +232,7 @@ export class LiveBoard {
       if (sx < -40 * dpr || sx > W + 40 * dpr || sy < -40 * dpr || sy > H + 40 * dpr) continue;
       const lift = bd ? Math.max(0, Math.min(1, p.y / Math.max(1, bd.top))) : 0;
       const r = Math.max(9 * dpr, 430 * K) * (1 + lift * 0.25);
-      token(g, sx, sy, r, s, p.yaw, dpr, { human: (o.humans >> s & 1) === 1, pick: o.pick === s, crown: leader === s, done: states[s] === 'q' || states[s] === 'done', stun: p.stun > 0, t: tnow, odds: o.pick === s ? o.odds?.(s) ?? null : null });
+      token(g, sx, sy, r, s, p.yaw, dpr, { human: (o.humans >> s & 1) === 1, pick: o.pick === s, crown: leader === s, done: states[s] === 'q' || states[s] === 'done', stun: p.stun > 0, t: tnow });
       this.screen[s] = { x: sx, y: sy };
     }
 
@@ -423,7 +421,7 @@ function drawHazard(g: CanvasRenderingContext2D, h: Hz, X: (x: number) => number
     case HZ.GOO: break; // drawn as the drowned floors + the height gauge
   }
 }
-function token(g: CanvasRenderingContext2D, x: number, y: number, r: number, s: number, yaw: number, dpr: number, f: { human: boolean; pick: boolean; crown: boolean; done: boolean; stun: boolean; t: number; odds: string | null }) {
+function token(g: CanvasRenderingContext2D, x: number, y: number, r: number, s: number, yaw: number, dpr: number, f: { human: boolean; pick: boolean; crown: boolean; done: boolean; stun: boolean; t: number }) {
   if (f.pick) { const pr = r * (1.55 + 0.18 * Math.sin(f.t * 5)); g.fillStyle = 'rgba(255,210,31,.35)'; g.beginPath(); g.arc(x, y, pr, 0, 7); g.fill(); g.lineWidth = 3 * dpr; g.strokeStyle = '#FFD21F'; g.stroke(); }
   g.fillStyle = 'rgba(42,18,80,.22)'; g.beginPath(); g.ellipse(x + 2 * dpr, y + r * 0.55, r * 0.95, r * 0.5, 0, 0, 7); g.fill();
   // facing nub (yaw 0 = +Z = up the screen, growing toward +X = right)
@@ -437,7 +435,7 @@ function token(g: CanvasRenderingContext2D, x: number, y: number, r: number, s: 
   if (f.crown) crown(g, x, y - r * 1.15, r * 0.75, dpr);
   if (f.stun) for (let i = 0; i < 3; i++) { const a2 = f.t * 5 + (i * Math.PI * 2) / 3; star(g, x + Math.cos(a2) * r * 1.1, y - r * 0.9 + Math.sin(a2) * r * 0.35, r * 0.32, '#FFD21F', dpr, 0); }
   if (f.pick) {
-    const txt = f.odds ? `YOUR PICK ${f.odds}` : 'YOUR PICK';
+    const txt = 'YOUR PICK';
     g.font = `${T.w}${Math.round(10.5 * dpr)}px ${T.head}`; const tw = g.measureText(txt).width + 12 * dpr, ty = y + r * 1.4 + 12 * dpr;
     g.fillStyle = '#FFD21F'; g.beginPath(); g.roundRect(x - tw / 2, ty - 11 * dpr, tw, 16 * dpr, 8 * dpr); g.fill(); g.lineWidth = 1.5 * dpr; g.strokeStyle = INK; g.stroke();
     g.fillStyle = INK; g.textAlign = 'center'; g.fillText(txt, x, ty + 1 * dpr);

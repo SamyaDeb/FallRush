@@ -10,22 +10,19 @@ using UnityEngine.UI;
 namespace FallRush.OnChain
 {
     /// <summary>
-    /// P4 economy UI, P7 card redesign (UiKit cards + UiMotion; Classic screens untouched): chips in the HUD corner; the
-    /// bet panel (B) as a card with market tabs, rows with animated odds bars, the sealed chip on the Champion market, a
-    /// stake stepper with a counting payout preview, confirm bump / refused shake; the Chaos Drop cards (price + cooldown
-    /// ring) for eliminated players and spectators during the on-chain Final; the drop banner that slides in; the receipt
-    /// card (Rollup ✓ → Solana ✓ → minted asset tiles → badges → explorer / receipt buttons, Claim with Phantom); F3 debug.
+    /// P4 economy UI, P7 card redesign (UiKit cards + UiMotion; Classic screens untouched): the Chaos Drops dock (cooldown
+    /// ring, no price) for eliminated players and spectators during the on-chain Final; the drop banner that slides in; the
+    /// receipt card (Rollup ✓ → Solana ✓ → minted asset tiles → badges → explorer / receipt buttons, Claim with Phantom);
+    /// F3 debug. Betting was taken out of the game on 2027-01-01 (docs/24 §4.2); the program still has its markets.
     /// </summary>
     public sealed class EconomyHud : MonoBehaviour
     {
         public static EconomyHud Instance { get; private set; }
 
-        private RectTransform _canvas, _bet, _dropBar, _receipt, _banner;
-        private TMP_Text _chips, _debug, _betHintText;
-        private RectTransform _chipsPill, _debugPanel, _betHint;
+        private RectTransform _canvas, _dropBar, _receipt, _banner;
+        private TMP_Text _debug;
+        private RectTransform _debugPanel;
         private readonly StringBuilder _sb = new StringBuilder(2048);
-        private bool _betOpen;
-        private int _betMarket;
         private int _seenDrops;
         private double _bannerUntil;
         private bool _showDebug;
@@ -33,23 +30,6 @@ namespace FallRush.OnChain
 
         public static readonly string[] Rarity = { "Common", "Rare", "Epic", "Legendary" };
         public static readonly Color[] RarityColour = { new Color(0.62f, 0.66f, 0.76f), UiKit.Sky, UiKit.Grape, UiKit.SunYellow };
-        private static readonly string[] Labels = { "", "◆ program-settled", "● server-recorded", "● Classic fallback (refund)", "aborted (refund)", "no winner (refund)" };
-        private static readonly string[] MarketNames = { "Champion", "Final winner", "Qualify R1", "Qualify R2", "Qualify R3" };
-        private static readonly string[] TabNames = { "Champ", "Final", "Q1", "Q2", "Q3" };
-        private static readonly int[] Stakes = { 10, 25, 50, 100, 250 };
-
-        // bet card
-        private UiKit.Card _betCard;
-        private readonly Button[] _tabs = new Button[5];
-        private TMP_Text _betTitle, _betState, _pool, _sealedLine, _payout, _stakeText, _betNote, _betFoot;
-        private RectTransform _sealedChip, _confirmRt;
-        private Button _confirm;
-        private readonly BetRow[] _rows = new BetRow[12];
-        private int _pick = -1, _stakeIx = 2;
-        private CountUp _poolCount, _payoutCount;
-        private string _lastBetSig, _lastBetErr;
-
-        private struct BetRow { public RectTransform Root, Face; public Image Bar, Hi, Rim, Dot; public TMP_Text Name, Odds, Stake; public float Fill; public int Outcome; }
 
         // drops
         private readonly DropCard[] _drops = new DropCard[5];
@@ -57,15 +37,14 @@ namespace FallRush.OnChain
         private Image _bannerIcon;
         private string _lastDropErr;
 
-        private struct DropCard { public RectTransform Root; public Button Button; public Image Ring; public TMP_Text Price; }
+        private struct DropCard { public RectTransform Root; public Button Button; public Image Ring; }
 
         // receipt
         private UiKit.Card _receiptCard;
         private ReceiptCard _steps;
-        private TMP_Text _rChamp, _rChips, _rLines, _rWarn;
+        private TMP_Text _rChamp, _rLines, _rWarn;
         private RectTransform _rWarnRow;
         private Button _claim, _backup, _close;
-        private CountUp _chipsCount;
         private bool _assetsShown, _closed;
         private string _receiptMatch;
 
@@ -83,32 +62,9 @@ namespace FallRush.OnChain
             Instance = this;
             _canvas = UiKit.CreateCanvas("EconomyCanvas", 40);
             DontDestroyOnLoad(_canvas.gameObject); // the on-chain session loads the map scene after this HUD exists
-            // P7-UX2 (OC-50): the chips as outlined Sun type left of the timer ring (no pill)
-            _chipsPill = Bare(_canvas, new Vector2(1f, 1f), new Vector2(-112f, -16f), new Vector2(260f, 34f), out _chips, 24, UiKit.SunYellow);
-            // P7-UX: alive players see a small "[B] Bets" keycap under the chips (the drawer never opens by itself)
-            _betHint = Bare(_canvas, new Vector2(1f, 1f), new Vector2(-112f, -54f), new Vector2(110f, 26f), out _betHintText, 17, Color.white);
-            _betHintText.text = "BETS";
-            _betHintText.alignment = TextAlignmentOptions.Left;
-            ((RectTransform)_betHintText.transform).offsetMin = new Vector2(52f, 0f);
-            var cap = UiKit.Keycap(_betHint, "B", 12, 22f);
-            cap.GetComponent<LayoutElement>().ignoreLayout = true;
-            cap.anchorMin = cap.anchorMax = cap.pivot = new Vector2(0f, 0.5f);
-            cap.anchoredPosition = new Vector2(24f, 1f);
-            if (UiKit.New) // docs/24: on plates in the corner; the feed starts below them (MatchHud.TopRightInset)
-            {
-                Corner(_chipsPill, -20f, new Vector2(176f, 40f));
-                _chips.fontSize = 21;
-                _chips.alignment = TextAlignmentOptions.Center;
-                Corner(_betHint, -64f, new Vector2(112f, 34f));
-            }
-
-            _betHint.gameObject.SetActive(false);
-            MatchHud.BetClicked = ToggleBet;
-            BuildBet();
             BuildDropBar();
             BuildBanner();
             BuildReceipt();
-            MatchHud.DealOddsProvider = DealOdds;
             MatchHud.DealProvider = DealLink;
             MatchHud.ChampionExtrasProvider = ChampionExtras;
             _debugPanel = Pill(_canvas, new Vector2(0f, 0.5f), new Vector2(14f, -40f), new Vector2(560f, 300f), new Color(0.08f, 0.04f, 0.16f, 0.88f), out _debug, 13, Color.white);
@@ -122,29 +78,6 @@ namespace FallRush.OnChain
                 Instance = null;
             if (_canvas != null)
                 Destroy(_canvas.gameObject);
-        }
-
-        private static void Corner(RectTransform rt, float y, Vector2 size)
-        {
-            rt.anchoredPosition = new Vector2(-20f, y);
-            rt.sizeDelta = size;
-            UiKit.Plate(rt);
-        }
-
-        /// <summary>P7-UX2: outlined game type, right-aligned, no background (HUD chips / hints).</summary>
-        private static RectTransform Bare(Transform canvas, Vector2 anchor, Vector2 pos, Vector2 size, out TMP_Text text, int fontSize, Color face)
-        {
-            var go = new GameObject("Hud", typeof(RectTransform));
-            var rt = (RectTransform)go.transform;
-            rt.SetParent(canvas, false);
-            rt.anchorMin = rt.anchorMax = rt.pivot = anchor;
-            rt.anchoredPosition = pos;
-            rt.sizeDelta = size;
-            text = UiKit.HudText(rt, fontSize, face);
-            text.alignment = TextAlignmentOptions.Right;
-            text.richText = true;
-            UiKit.Stretch((RectTransform)text.transform);
-            return rt;
         }
 
         private static RectTransform Pill(Transform canvas, Vector2 anchor, Vector2 pos, Vector2 size, Color fill, out TMP_Text text, int fontSize, Color textColor)
@@ -186,161 +119,6 @@ namespace FallRush.OnChain
 
         // ------------------------------------------------------------------ build
 
-        /// <summary>Bottom-sheet height (reference units): the spectate bar rides on top of it when it is open.</summary>
-        public const float SheetHeight = 284f;
-
-        /// <summary>
-        /// P7-UX (OC-44): the bet drawer. A full-width sheet that slides up from the bottom (it was a 470 × 660 card forced open
-        /// on the right for every eliminated player): market tabs + state + pool, the players as a 6 × 2 grid of odds chips,
-        /// the stake stepper, the payout and PLACE BET. Opened only by B or the spectate bar's BET; closed by B, ✕ or Esc.
-        /// </summary>
-        private void BuildBet()
-        {
-            _betCard = UiKit.MakeCard(_canvas, UiKit.CardSize.S, UiKit.CardHue.Soda, "RUSH MARKETS", new Vector2(1040f, SheetHeight), UiIcon.Chip);
-            _bet = _betCard.Root;
-            _bet.anchorMin = _bet.anchorMax = _bet.pivot = new Vector2(0.5f, 0f);
-            _bet.anchoredPosition = new Vector2(0f, 8f);
-            var x = Small(_betCard.Ribbon, "✕", UiKit.CardPastel(UiKit.CardHue.Soda), 30f, CloseBet, 16, 24f);
-            x.GetComponent<LayoutElement>().ignoreLayout = true;
-            var xrt = (RectTransform)x.transform;
-            xrt.anchorMin = xrt.anchorMax = xrt.pivot = new Vector2(1f, 0.5f);
-            xrt.anchoredPosition = new Vector2(-8f, 0f);
-            xrt.sizeDelta = new Vector2(30f, 24f);
-            var esc = UiKit.Keycap(_betCard.Ribbon, "B", 11, 18f);
-            esc.GetComponent<LayoutElement>().ignoreLayout = true;
-            esc.anchorMin = esc.anchorMax = esc.pivot = new Vector2(1f, 0.5f);
-            esc.anchoredPosition = new Vector2(-46f, 1f);
-            var body = _betCard.Body;
-            var v = body.GetComponent<VerticalLayoutGroup>();
-            v.spacing = 6;
-            v.padding = new RectOffset(14, 14, 6, 6);
-
-            // P7-UX2 (OC-50): row 1 the market tabs; row 2 the market name + state on the left, pool + sealed chip on the
-            // right (they ran into each other on one row)
-            var head = UiKit.Row(body, 32f, 8f);
-            for (var k = 0; k < 5; k++)
-            {
-                var kk = k;
-                _tabs[k] = Small(head, TabNames[k], UiKit.SkyLight, 84f, () => { _betMarket = kk; _pick = -1; GameAudio.Ui(GameAudio.UiCue.Tick); }, 15, 30f);
-            }
-
-            var head2 = UiKit.Row(body, 28f, 10f);
-            _betTitle = UiKit.Cell(head2, string.Empty, 240f, 21, UiKit.Ink, TextAlignmentOptions.Left, true);
-            _betTitle.font = UiKit.Display;
-            _betState = UiKit.Cell(head2, string.Empty, 110f, 15, UiKit.Grape, TextAlignmentOptions.Left, true);
-            _pool = UiKit.Cell(head2, string.Empty, 470f, 15, UiKit.Ink, TextAlignmentOptions.Right, true);
-            _sealedChip = UiKit.Chip(head2, "sealed", UiKit.CardRim(UiKit.CardHue.Grape), Color.white, UiIcon.Lock, 13, 26f);
-
-            // row 2: the players, 6 per row
-            var gridGo = new GameObject("Players", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement));
-            var grid = (RectTransform)gridGo.transform;
-            grid.SetParent(body, false);
-            var gl = gridGo.GetComponent<GridLayoutGroup>();
-            gl.cellSize = new Vector2(162f, 40f); // dot 14 + name 72 + odds 42 + padding/spacing 34 = 162: nothing overflows
-            gl.spacing = new Vector2(6f, 6f);
-            gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-            gl.constraintCount = 6;
-            gl.childAlignment = TextAnchor.UpperCenter;
-            var gle = gridGo.GetComponent<LayoutElement>();
-            gle.minHeight = gle.preferredHeight = 86f;
-            for (var i = 0; i < _rows.Length; i++)
-            {
-                var slot = new GameObject("PlayerChip", typeof(RectTransform)).GetComponent<RectTransform>();
-                slot.SetParent(grid, false);
-                var face = new GameObject("Face", typeof(RectTransform), typeof(HorizontalLayoutGroup)).GetComponent<RectTransform>();
-                face.SetParent(slot, false);
-                UiKit.Stretch(face);
-                var hl = face.GetComponent<HorizontalLayoutGroup>();
-                hl.padding = new RectOffset(8, 8, 2, 8);
-                hl.spacing = 4;
-                hl.childAlignment = TextAnchor.MiddleLeft;
-                hl.childControlWidth = hl.childControlHeight = true;
-                hl.childForceExpandWidth = hl.childForceExpandHeight = false;
-                var rim = UiKit.Shape(face, "Rim", UiKit.CardRim(UiKit.CardHue.Soda));
-                UiKit.Stretch(rim.rectTransform);
-                var hi = UiKit.Shape(face, "Hi", Color.white);
-                UiKit.Stretch(hi.rectTransform, 2f);
-                hi.raycastTarget = true;
-                rim.transform.SetAsFirstSibling();
-                hi.transform.SetSiblingIndex(1);
-                var ii = i;
-                var btn = face.gameObject.AddComponent<Button>();
-                btn.targetGraphic = hi;
-                btn.transition = Selectable.Transition.None;
-                btn.onClick.AddListener(() => { _pick = ii; GameAudio.Ui(GameAudio.UiCue.Tick); UiMotion.Bump(face); });
-                var dot = UiKit.Dot(face, UiKit.Grape, 12f);
-                var name = UiKit.Cell(face, string.Empty, 72f, 15, UiKit.Ink, TextAlignmentOptions.Left, true);
-                var odds = UiKit.Cell(face, string.Empty, 42f, 15, UiKit.Grape, TextAlignmentOptions.Right, true);
-                // the odds bar runs along the chip's foot: its width eases to the outcome's share of the pool
-                var track = UiKit.Shape(face, "Track", UiKit.Track(0.1f));
-                track.rectTransform.anchorMin = new Vector2(0f, 0f);
-                track.rectTransform.anchorMax = new Vector2(1f, 0f);
-                track.rectTransform.offsetMin = new Vector2(10f, 4f);
-                track.rectTransform.offsetMax = new Vector2(-10f, 8f);
-                track.pixelsPerUnitMultiplier = 6f;
-                var fill = UiKit.Shape(track.transform, "Fill", UiKit.CardRim(UiKit.CardHue.Soda));
-                fill.rectTransform.anchorMin = Vector2.zero;
-                fill.rectTransform.anchorMax = new Vector2(0f, 1f);
-                fill.rectTransform.offsetMin = fill.rectTransform.offsetMax = Vector2.zero;
-                fill.pixelsPerUnitMultiplier = 6f;
-                var stake = UiKit.Label(face, string.Empty, 10, UiKit.Magenta, FontStyle.Bold, 12);
-                stake.GetComponent<LayoutElement>().ignoreLayout = true;
-                var srt = (RectTransform)stake.transform;
-                srt.anchorMin = srt.anchorMax = srt.pivot = new Vector2(1f, 1f);
-                srt.anchoredPosition = new Vector2(-6f, 2f);
-                srt.sizeDelta = new Vector2(70f, 12f);
-                stake.alignment = TextAlignmentOptions.TopRight;
-                _rows[i] = new BetRow { Root = slot, Face = face, Bar = fill, Hi = hi, Rim = rim, Dot = dot, Name = name, Odds = odds, Stake = stake, Outcome = -1 };
-                _rows[i].Root.gameObject.SetActive(false);
-            }
-
-            // row 3: sealed / qualify note (one line)
-            _sealedLine = UiKit.Label(body, string.Empty, 14, UiKit.Grape, FontStyle.Bold, 18);
-            _sealedLine.alignment = TextAlignmentOptions.Left;
-            _sealedLine.textWrappingMode = TextWrappingModes.NoWrap;
-            _sealedLine.overflowMode = TextOverflowModes.Ellipsis;
-
-            // row 4: stake stepper | payout | PLACE BET | note
-            var step = UiKit.Row(body, 44f, 8f);
-            Small(step, "–", UiKit.Magenta, 40f, () => StepStake(-1), 22, 38f);
-            _stakeText = UiKit.Cell(step, string.Empty, 110f, 20, UiKit.Ink, TextAlignmentOptions.Center, true);
-            _stakeText.font = UiKit.Display;
-            Small(step, "+", UiKit.Magenta, 40f, () => StepStake(1), 22, 38f);
-            _payout = UiKit.Cell(step, string.Empty, 270f, 15, UiKit.Grape, TextAlignmentOptions.Left, true);
-            _confirm = Small(step, "Pick a player", UiKit.SunYellow, 300f, Confirm, 18, 42f);
-            _confirmRt = (RectTransform)_confirm.transform;
-            _betNote = UiKit.Cell(step, string.Empty, 190f, 13, UiKit.Ink, TextAlignmentOptions.Left, true);
-            _betNote.textWrappingMode = TextWrappingModes.Normal;
-            // the devnet note rides in the ribbon (it sat under the confirm button)
-            _betFoot = UiKit.Label(_betCard.Ribbon, "DEVNET TEST CHIPS · NO REAL MONEY", 11, Color.white, FontStyle.Bold, 14);
-            _betFoot.GetComponent<LayoutElement>().ignoreLayout = true;
-            var frt = (RectTransform)_betFoot.transform;
-            frt.anchorMin = frt.anchorMax = frt.pivot = new Vector2(1f, 0.5f);
-            frt.anchoredPosition = new Vector2(-80f, 0f);
-            frt.sizeDelta = new Vector2(320f, 16f);
-            _betFoot.alignment = TextAlignmentOptions.Right;
-            _bet.gameObject.SetActive(false);
-        }
-
-        private void CloseBet()
-        {
-            _betOpen = false;
-            GameAudio.Ui(GameAudio.UiCue.Tick);
-        }
-
-        private void ToggleBet()
-        {
-            _betOpen = !_betOpen;
-            GameAudio.Ui(GameAudio.UiCue.Tick);
-        }
-
-        private void StepStake(int d)
-        {
-            _stakeIx = Mathf.Clamp(_stakeIx + d, 0, Stakes.Length - 1);
-            UiMotion.Bump((RectTransform)_stakeText.transform);
-            GameAudio.Ui(GameAudio.UiCue.Tick);
-        }
-
         private static UiIcon DropIcon(int k) => k switch
         {
             ChaosDropFx.LidFrenzy => UiIcon.Final,
@@ -359,15 +137,15 @@ namespace FallRush.OnChain
 
         /// <summary>
         /// P7-UX (OC-44): the Chaos Drops dock, bottom-right above the chain chip (it was a 900 × 150 bar over the middle of
-        /// the Final): four round buttons with the drop's icon, a cooldown ring and the price.
+        /// the Final): four round buttons with the drop's icon and a cooldown ring.
         /// </summary>
         private void BuildDropBar()
         {
-            var bar = UiKit.MakeCard(_canvas, UiKit.CardSize.S, UiKit.CardHue.Grape, "CHAOS DROPS", new Vector2(372f, 148f), UiIcon.Bolt);
+            var bar = UiKit.MakeCard(_canvas, UiKit.CardSize.S, UiKit.CardHue.Grape, "CHAOS DROPS", new Vector2(372f, 132f), UiIcon.Bolt);
             _dropBar = bar.Root;
             _dropBar.anchorMin = _dropBar.anchorMax = _dropBar.pivot = new Vector2(1f, 0f);
             _dropBar.anchoredPosition = new Vector2(-16f, 92f);
-            var row = UiKit.Row(bar.Body, 96f, 10f, TextAnchor.MiddleCenter);
+            var row = UiKit.Row(bar.Body, 80f, 10f, TextAnchor.MiddleCenter);
             for (var k = 1; k <= 4; k++)
             {
                 var kk = k;
@@ -390,9 +168,7 @@ namespace FallRush.OnChain
                 UiKit.Stretch(ring.rectTransform, -4f);
                 var name = UiKit.Label(col, Title(ChaosDropFx.Names[k]), 11, UiKit.Ink, FontStyle.Bold, 13);
                 name.textWrappingMode = TextWrappingModes.NoWrap;
-                var price = UiKit.Label(col, string.Empty, 14, UiKit.Grape, FontStyle.Bold, 15);
-                price.textWrappingMode = TextWrappingModes.NoWrap;
-                _drops[k] = new DropCard { Root = (RectTransform)b.transform, Button = b, Ring = ring, Price = price };
+                _drops[k] = new DropCard { Root = (RectTransform)b.transform, Button = b, Ring = ring };
             }
 
             _dropInfo = UiKit.Label(bar.Ribbon, string.Empty, 12, Color.white, FontStyle.Bold, 14);
@@ -435,7 +211,6 @@ namespace FallRush.OnChain
             crt.sizeDelta = new Vector2(32f, 28f);
             _rChamp = UiKit.Label(body, string.Empty, 22, UiKit.Ink, FontStyle.Bold, 30);
             _rChamp.font = UiKit.Display;
-            _rChips = UiKit.Label(body, string.Empty, 16, UiKit.Grape, FontStyle.Bold, 22);
             _steps = ReceiptCard.Create(body, 440f, 150f);
             _rLines = UiKit.Label(body, string.Empty, 13, UiKit.Ink, FontStyle.Normal, 20); // P7-UX2: grows with its lines (was a fixed 96 px)
             _rLines.alignment = TextAlignmentOptions.TopLeft;
@@ -464,54 +239,11 @@ namespace FallRush.OnChain
             return $"Rushling {s + 1}";
         }
 
-        /// <summary>The player's shell colour (cosmetic preset) for the odds chips.</summary>
-        private static Color SlotColour(int s)
-        {
-            var m = ClientSim.Instance != null ? ClientSim.Instance.Match : null;
-            if (m != null && m.Slots != null)
-                foreach (var x in m.Slots)
-                    if (x.Slot == s)
-                        return Characters.Dot(x);
-            return UiKit.Grape;
-        }
-
         private static string Short(string pk) => string.IsNullOrEmpty(pk) || pk.Length < 8 ? pk : pk.Substring(0, 4) + "…" + pk.Substring(pk.Length - 4);
-
-        private static readonly System.Collections.Generic.List<int> s_Outs = new System.Collections.Generic.List<int>(12);
-
-        /// <summary>The outcomes of the current market, in panel order (slots).</summary>
-        private static System.Collections.Generic.List<int> Outcomes(EState s)
-        {
-            s_Outs.Clear();
-            if (s?.match == null)
-                return s_Outs;
-            for (var i = 0; i < s.match.players && i < s.match.slots.Length; i++)
-                if (s.match.slots[i] == 1 || s.match.slots[i] == 2)
-                    s_Outs.Add(i);
-            return s_Outs;
-        }
 
         private static void BackupKey() => Application.OpenURL("/me?backup=1");
 
         private static string Explorer(string address) => $"https://explorer.solana.com/address/{address}?cluster=devnet";
-
-        /// <summary>P5 0.6: the Deal screen's market line per capsule (Qualify R1–R3 for rounds 1–3, Champion for the Final).</summary>
-        private static string DealOdds(int r, int rounds)
-        {
-            var st = ChainEconomy.Instance != null ? ChainEconomy.Instance.State : null;
-            if (st?.markets == null)
-                return string.Empty;
-            var k = r == rounds - 1 ? 0 : 2 + r;
-            if (k > 4 || k >= st.markets.Length || st.markets[k] == null || st.markets[k].status < 1)
-                return string.Empty;
-            var mk = st.markets[k];
-            var pool = ChainEconomy.Parse(mk.pool);
-            long top = 0;
-            foreach (var x in mk.stake)
-                top = System.Math.Max(top, ChainEconomy.Parse(x));
-            var odds = top > 0 ? $" · fav x{pool / (double)top:0.0#}" : string.Empty;
-            return $"{(k == 0 ? "Champion" : "Qualify")} market\npool {ChainEconomy.Rush(pool)} RUSH{odds}";
-        }
 
         /// <summary>P7: the match's on-chain VRF deal (the arena keeper's request_deal) for the Deal screen.</summary>
         private static MatchHud.DealLink DealLink()
@@ -577,36 +309,6 @@ namespace FallRush.OnChain
             });
         }
 
-        private void Confirm()
-        {
-            var e = ChainEconomy.Instance;
-            var outs = Outcomes(e?.State);
-            if (e == null || _pick < 0 || _pick >= outs.Count || !e.MarketOpen(_betMarket))
-            {
-                UiMotion.Shake(_bet);
-                GameAudio.Ui(GameAudio.UiCue.Click);
-                return;
-            }
-
-            var amount = Stakes[_stakeIx];
-            _lastBetErr = null;
-            _betNote.text = "<color=#7B2FF7>placing the bet…</color>";
-            e.Bet(_betMarket, outs[_pick], amount, ok =>
-            {
-                if (ok)
-                {
-                    UiMotion.Bump(_confirmRt);
-                    GameAudio.Ui(GameAudio.UiCue.Coin);
-                    _lastBetSig = e.LastSig;
-                }
-                else
-                {
-                    UiMotion.Shake(_bet);
-                    _lastBetErr = e.LastError;
-                }
-            });
-        }
-
         // ------------------------------------------------------------------ frame
 
         private void Update()
@@ -617,41 +319,26 @@ namespace FallRush.OnChain
             var session = OnChainSession.Instance;
             var on = e != null && session != null && session.isActiveAndEnabled && e.Available && session.Cfg.target != "emu";
             MatchHud.RecordedMatch = on;
-            // the waiting room's player list stands in the same corner
-            var chips = on && !(UiKit.New && ClientSim.Instance?.Match is { Phase: MatchPhase.LobbyOpen or MatchPhase.Countdown });
-            _chipsPill.gameObject.SetActive(chips);
-            MatchHud.TopRightInset = !chips ? 0f : _betHint.gameObject.activeSelf ? 84f : 48f;
             if (!on)
             {
-                _betOpen = false;
-                CursorPolicy.SetOpen("bet", false);
                 CursorPolicy.SetOpen("drops", false);
                 CursorPolicy.ChainOut = false;
-                MatchHud.BetAvailable = false;
-                MatchHud.BottomInset = 0f;
-                _bet.gameObject.SetActive(false);
                 _dropBar.gameObject.SetActive(false);
                 _receipt.gameObject.SetActive(false);
                 _banner.gameObject.SetActive(false);
-                _betHint.gameObject.SetActive(false);
                 _debugPanel.gameObject.SetActive(false);
                 MatchHud.ExternalReceipt = false;
                 return;
             }
 
             var kb = Keyboard.current;
-            if (kb != null && kb.bKey.wasPressedThisFrame)
-                ToggleBet();
-            if (kb != null && kb.escapeKey.wasPressedThisFrame && _betOpen)
-                _betOpen = false; // Esc closes the drawer first (CursorPolicy keeps the settings shut this frame)
             if (kb != null && kb.f3Key.wasPressedThisFrame)
                 _showDebug = !_showDebug;
             var s = e.State;
-            _chips.text = e.Balance >= 0 ? $"⬡ {ChainEconomy.Rush(e.Balance)} RUSH" : "⬡ chips…";
 
             // P7 fix: who is spectating. Rounds 1–3 run on the Classic server (the pre-joined on-chain session has no slot
-            // yet), so there the bet panel opens by itself only for players who are out (or not in the match); during the
-            // on-chain Final, for eliminated players and watchers. An alive player opens it with B.
+            // yet), so there it is whoever is out (or not in the match); during the on-chain Final, eliminated players and
+            // watchers.
             var inFinal = s?.match != null && ChainEconomy.ChainRuns(s.match.flags);
             var cs = ClientSim.Instance;
             var classicOut = cs != null && cs.Match != null && (cs.MatchSlot == 255 || (cs.TryGetSlotInfo(cs.MatchSlot, out var si) && !si.Has(MatchSlotInfo.Alive)));
@@ -660,24 +347,8 @@ namespace FallRush.OnChain
             // RUSH state after the Final until the next one starts: P7 fix, the drop bar stayed up into the next lobby)
             var classicFinal = cs?.Match != null && cs.Match.Phase >= MatchPhase.RoundIntro && cs.Match.Phase <= MatchPhase.RoundActive;
             var finalRush = s?.world != null && inFinal && s.world.round == 4 && s.world.roundPhase == 3 && s.match.status < 5 && classicFinal;
-            var anyOpen = false;
-            for (var k = 0; k < 5; k++)
-                anyOpen |= e.MarketOpen(k);
-            // P7-UX (OC-44): the drawer opens only on B / BET (it used to force itself open for every eliminated player and
-            // could not be closed); while it is open the cursor is free (CursorPolicy) and the spectate bar rides above it
-            var betVisible = _betOpen;
-            if (betVisible && !_bet.gameObject.activeSelf)
-                UiMotion.SlideIn(_bet, new Vector2(0f, -SheetHeight - 20f));
-            else if (!betVisible)
-                UiMotion.SetVisible(_bet, false);
-            if (betVisible)
-                DrawBet(e, s);
-            CursorPolicy.SetOpen("bet", betVisible);
             CursorPolicy.ChainOut = inFinal && spectating;
-            MatchHud.BetAvailable = anyOpen || betVisible;
-            MatchHud.BottomInset = betVisible ? SheetHeight + 8f : 0f;
-            UiMotion.SetVisible(_betHint, anyOpen && !betVisible && !spectating && chips);
-            var dropsVisible = spectating && finalRush && !betVisible;
+            var dropsVisible = spectating && finalRush;
             if (dropsVisible && !_dropBar.gameObject.activeSelf)
                 UiMotion.SlideIn(_dropBar, new Vector2(200f, 0f));
             else if (!dropsVisible)
@@ -692,133 +363,21 @@ namespace FallRush.OnChain
                 DrawDebug(e, s);
         }
 
-        private void DrawBet(ChainEconomy e, EState s)
-        {
-            var now = Time.unscaledTime;
-            for (var k = 0; k < 5; k++)
-            {
-                var img = _tabs[k].GetComponentInChildren<Image>();
-                _ = img;
-                var sel = k == _betMarket;
-                var face = _tabs[k].transform.Find("Face/Fill");
-                if (face != null)
-                    face.GetComponent<Image>().color = sel ? UiKit.SunYellow : e.MarketOpen(k) ? UiKit.Mint : UiKit.SkyLight;
-            }
-
-            var m = s?.markets != null && _betMarket < s.markets.Length ? s.markets[_betMarket] : null;
-            var sealedOpen = _betMarket == 0 && e.Sealed != null && (e.Sealed.open || (e.Sealed.escrow != null && e.Sealed.escrow.n > 0));
-            _sealedChip.gameObject.SetActive(sealedOpen);
-            if (m == null || m.status < 0)
-            {
-                _betTitle.text = MarketNames[_betMarket];
-                _betState.text = string.Empty;
-                _pool.text = "loading the market…";
-                for (var i = 0; i < _rows.Length; i++)
-                    if (_rows[i].Root.gameObject.activeSelf)
-                        _rows[i].Root.gameObject.SetActive(false);
-                _confirm.interactable = false;
-                return;
-            }
-
-            var open = e.MarketOpen(_betMarket);
-            var pool = ChainEconomy.Parse(m.pool);
-            _betTitle.text = MarketNames[_betMarket];
-            _betState.text = open ? "<color=#1FA36A>OPEN</color>" : m.status >= 2 ? "SETTLED" : "closed";
-            _poolCount.Set(pool / (double)ChainEconomy.One, now);
-            var settledBy = m.status >= 2 ? Labels[Mathf.Clamp(m.label, 0, 5)] : _betMarket <= 1 ? "◆ program-settled" : "● server-recorded";
-            _pool.text = $"<size=12><color=#7B2FF7>{settledBy}</color></size>  Pool <b>{_poolCount.Value(now):N0} RUSH</b>";
-            var outs = Outcomes(s);
-            var pickOutcome = -1;
-            for (var i = 0; i < _rows.Length; i++)
-            {
-                ref var row = ref _rows[i];
-                var has = i < outs.Count;
-                if (!has)
-                {
-                    if (row.Root.gameObject.activeSelf)
-                        row.Root.gameObject.SetActive(false);
-                    continue;
-                }
-
-                if (!row.Root.gameObject.activeSelf)
-                    UiMotion.Stagger(row.Root, i);
-                var o = outs[i];
-                var st = o < m.stake.Length ? ChainEconomy.Parse(m.stake[o]) : 0;
-                var mine = o < m.mine.Length ? ChainEconomy.Parse(m.mine[o]) : 0;
-                var win = m.status >= 2 && (m.winners >> o & 1) == 1;
-                row.Name.text = (win ? "<color=#1FA36A>★ " : string.Empty) + SlotName(o) + (win ? "</color>" : string.Empty);
-                var ox = st > 0 ? pool / (double)st : 0;
-                row.Odds.text = st <= 0 ? "new" : ox >= 10 ? $"x{ox:0}" : $"x{ox:0.0}"; // P7-UX2: fits the chip ("x18." was cut)
-                row.Stake.text = mine > 0 ? $"you {ChainEconomy.Rush(mine)}" : string.Empty;
-                row.Dot.color = SlotColour(o);
-                var target = pool > 0 ? Mathf.Clamp01((float)(st / (double)pool)) : 0f;
-                row.Fill = GameSettings.ReducedMotion ? target : Mathf.Lerp(row.Fill, target, 1f - Mathf.Exp(-Time.unscaledDeltaTime * 6f));
-                row.Bar.rectTransform.anchorMax = new Vector2(Mathf.Max(0.04f, row.Fill), 1f);
-                row.Bar.color = win ? UiKit.Mint : UiKit.CardRim(UiKit.CardHue.Soda);
-                var picked = i == _pick;
-                row.Hi.color = picked ? UiKit.CardPastel(UiKit.CardHue.Lemon) : UiKit.RowFill;
-                row.Rim.color = picked ? UiKit.SunYellow : win ? UiKit.Mint : UiKit.Sharp ? Color.clear : new Color(UiKit.Ink.r, UiKit.Ink.g, UiKit.Ink.b, 0.18f);
-                row.Outcome = o;
-                if (i == _pick)
-                    pickOutcome = o;
-            }
-
-            // sealed line (P6): picks hidden in MagicBlock's private rollup until close
-            _sb.Clear();
-            if (_betMarket == 0 && e.Sealed?.escrow != null && e.Sealed.escrow.n + (e.Sealed.open ? 1 : 0) > 0)
-            {
-                var es = e.Sealed.escrow;
-                _sb.Append("Sealed picks (MagicBlock private rollup): ").Append(es.n).Append(" · ")
-                    .Append(ChainEconomy.Rush(ChainEconomy.Parse(es.pool))).Append(" RUSH · revealed at close");
-                if (es.state >= 2)
-                    _sb.Append(" · revealed ").Append(es.nRevealed).Append('/').Append(es.n).Append(es.nForfeit > 0 ? $", {es.nForfeit} forfeited" : string.Empty);
-                foreach (var mine in e.Sealed.mine)
-                    _sb.Append(" · yours: ").Append(ChainEconomy.Rush(ChainEconomy.Parse(mine.amount))).Append(" on ").Append(mine.saved != null && !string.IsNullOrEmpty(mine.saved.amount) ? SlotName(mine.saved.outcome) : "?")
-                        .Append(mine.state == 1 ? " ✓" : mine.state == 2 ? " (forfeited)" : string.Empty);
-            }
-            else if (_betMarket >= 2)
-                _sb.Append("Backers of every qualifier share the pool");
-            _sealedLine.text = _sb.ToString();
-
-            // stake stepper + payout preview (pari-mutuel: your share of the pool if your pick wins)
-            var stake = Stakes[_stakeIx];
-            _stakeText.text = $"{stake} RUSH";
-            if (pickOutcome >= 0)
-            {
-                var st = pickOutcome < m.stake.Length ? ChainEconomy.Parse(m.stake[pickOutcome]) / (double)ChainEconomy.One : 0;
-                var poolR = pool / (double)ChainEconomy.One;
-                var pays = (poolR + stake) * stake / (st + stake);
-                _payoutCount.Set(pays, now);
-                _payout.text = $"Pays ~<b>{_payoutCount.Value(now):N0}</b> if {SlotName(pickOutcome)} {(_betMarket >= 2 ? "qualifies" : "wins")}";
-            }
-            else
-                _payout.text = "Pick a player above";
-
-            var can = open && pickOutcome >= 0 && e.Balance >= stake * ChainEconomy.One;
-            _confirm.interactable = can;
-            UiKit.SetButtonText(_confirm, !open ? (m.status >= 2 ? "Settled" : "Closed") : pickOutcome < 0 ? "Pick a player" : $"BET {stake} · {SlotName(pickOutcome).ToUpperInvariant()}{(sealedOpen && e.Sealed.open ? " (sealed)" : string.Empty)}");
-            if (!string.IsNullOrEmpty(_lastBetErr))
-                _betNote.text = "<color=#FF3EA5>Refused: " + (_lastBetErr.Length > 48 ? _lastBetErr.Substring(0, 48) : _lastBetErr) + "</color>";
-            else if (!string.IsNullOrEmpty(_lastBetSig))
-                _betNote.text = "<color=#1FA36A>✓ Bet on-chain" + (e.LastSession ? " · no popup" : string.Empty) + "</color>";
-            else if (_betNote.text.StartsWith("<color=#7B2FF7>placing") == false)
-                _betNote.text = string.Empty;
-        }
-
         private void DrawDrops(ChainEconomy e, EState s)
         {
             var ok = e.DropOpen(out var why);
             var tick = s?.world?.tick ?? 0;
             var last = s?.drops?.lastTick ?? 0;
             var cd = s?.drops != null && s.drops.count > 0 ? Mathf.Clamp01((last + ChainEconomy.DropCooldownTicks - tick) / (float)ChainEconomy.DropCooldownTicks) : 0f;
+            var broke = e.Balance >= 0;
             for (var k = 1; k <= 4; k++)
             {
+                // the program takes a few of the day's free test chips per drop; nobody has to know or buy anything
                 var price = s.prices != null && k < s.prices.Length ? s.prices[k] : 0;
                 var d = _drops[k];
-                var text = $"⬡{price}";
-                if (d.Price.text != text)
-                    d.Price.text = text;
-                var can = ok && e.KindOnSale(k) && e.Balance >= price * ChainEconomy.One;
+                var paid = e.Balance >= price * ChainEconomy.One;
+                broke &= !paid;
+                var can = ok && e.KindOnSale(k) && paid;
                 d.Button.interactable = can;
                 // the cooldown ring empties as the cooldown runs out; full and coloured when ready
                 d.Ring.fillAmount = cd > 0f ? 1f - cd : 1f;
@@ -826,7 +385,7 @@ namespace FallRush.OnChain
             }
 
             var left = 3 - (s.drops?.count ?? 0);
-            _dropInfo.text = !string.IsNullOrEmpty(_lastDropErr) ? "refused" : ok ? $"{left} left" : (why ?? string.Empty).Length > 22 ? why.Substring(0, 22) : why;
+            _dropInfo.text = !string.IsNullOrEmpty(_lastDropErr) ? "refused" : broke ? "none left today" : ok ? $"{left} left" : (why ?? string.Empty).Length > 22 ? why.Substring(0, 22) : why;
         }
 
         private void DrawBanner(EState s)
@@ -900,14 +459,12 @@ namespace FallRush.OnChain
             UiMotion.SetVisible(_receipt, true);
             MatchHud.ExternalReceipt = true;
             var r = e.Receipt;
-            var now = Time.unscaledTime;
             if (r?.receipt == null)
             {
                 _claim.gameObject.SetActive(false);
                 _backup.gameObject.SetActive(false);
                 _rWarnRow.gameObject.SetActive(false);
                 _rChamp.text = "Writing the receipt…";
-                _rChips.text = string.Empty;
                 _rLines.text = "The program writes the receipt on the rollup, then commits it to Solana.";
                 _steps.ShowSteps(false, false, null, null);
                 UiKit.FitHeight(_receiptCard, 200f, 560f); // P7-UX2: the card fits its content (no empty half)
@@ -921,16 +478,6 @@ namespace FallRush.OnChain
             var champ = r.champion;
             var champName = champ < 12 ? SlotName(champ) : cs?.Match != null && cs.Match.Champion < 12 ? SlotName(cs.Match.Champion) : "…";
             _rChamp.text = $"♛ {champName}{(champ == me && me >= 0 ? " (you)" : string.Empty)}";
-            if (e.MatchStartBalance >= 0 && e.Balance >= 0)
-            {
-                var d = (e.Balance - e.MatchStartBalance) / (double)ChainEconomy.One;
-                _chipsCount.Set(d, now);
-                var v = _chipsCount.Value(now);
-                _rChips.text = $"Chips this match: <b>{(v >= 0 ? "+" : "–")}{System.Math.Abs(v):N0} RUSH</b>";
-            }
-            else
-                _rChips.text = string.Empty;
-
             _steps.ShowSteps(true, r.onSolana, Explorer(r.match), "/receipt/" + r.match);
             // minted assets pop in after Solana ✓
             if (_steps.SolanaShown && !_assetsShown && me >= 0)
@@ -953,17 +500,6 @@ namespace FallRush.OnChain
                 _steps.SetBadges(sp.achievements);
 
             _sb.Clear();
-            for (var k = 0; k < r.receipt.markets.Length && k < MarketNames.Length; k++)
-            {
-                var mk = r.receipt.markets[k];
-                if (mk.status == 0)
-                    continue;
-                _sb.Append(MarketNames[k]).Append(": pool ").Append(ChainEconomy.Rush(ChainEconomy.Parse(mk.pool))).Append(" · ").Append(Labels[Mathf.Clamp(mk.label, 0, 5)]).Append('\n');
-            }
-
-            if (r.receipt.sealedN > 0)
-                _sb.Append("Sealed Champion bets: ").Append(r.receipt.sealedN).Append(" · revealed ").Append(r.receipt.sealedRevealed)
-                    .Append(r.receipt.sealedForfeits > 0 ? $" · {r.receipt.sealedForfeits} forfeited" : string.Empty).Append(" ◆\n");
             if (sp != null && me >= 0 && e.SeasonFor == r.match)
                 _sb.Append("<color=#7B2FF7>").Append(champ == me ? $"+1 crown this season ({sp.crowns} total) · " : string.Empty).Append(sp.finals).Append(" Final(s) this season</color>\n");
             _sb.Append("<color=#8C88A6>Drops ").Append(r.receipt.drops).Append((r.receipt.trust & 4) != 0 ? " · all 4 rounds ◆ program-computed · core v" : " · rounds 1–3 ● server-recorded · Final ◆ program-computed · core v").Append(r.receipt.coreVersion).Append("</color>");
@@ -991,10 +527,6 @@ namespace FallRush.OnChain
                 _sb.Append("world tick ").Append(s.world.tick).Append(" round ").Append(s.world.round).Append(" rphase ").Append(s.world.roundPhase).Append(" rush@").Append(s.world.roundStart).Append('\n');
             if (s?.match != null)
                 _sb.Append("match ").Append(Short(s.match.pda)).Append(" status ").Append(s.match.status).Append(" round ").Append(s.match.round).Append(" flags 0x").Append(s.match.flags.ToString("x")).Append('\n');
-            if (s?.markets != null)
-                foreach (var m in s.markets)
-                    if (m != null && m.status >= 0)
-                        _sb.Append("  k").Append(m.k).Append(' ').Append(m.name).Append(" st ").Append(m.status).Append(" pool ").Append(ChainEconomy.Rush(ChainEconomy.Parse(m.pool))).Append(" bets ").Append(m.nBets).Append(e.MarketOpen(m.k) ? " OPEN" : "").Append('\n');
             if (s?.drops != null)
                 _sb.Append("drops ").Append(s.drops.count).Append(" last@").Append(s.drops.lastTick).Append(" pot ").Append(ChainEconomy.Rush(ChainEconomy.Parse(s.drops.pot))).Append('\n');
             for (var i = 0; i < 8; i++)

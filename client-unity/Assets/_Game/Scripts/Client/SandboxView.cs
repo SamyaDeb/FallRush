@@ -734,7 +734,7 @@ namespace FallRush.Client
             _plates = new Nameplates(plateCanvas, PhysxMotorWorld.GameplayMask());
             // P7-UX (OC-45): the controls as a keycap card bottom-left (was a 1010 px caption strip): shown for 10 s in the
             // first two matches, then on F1 only.
-            var hintCard = UiKit.MakeCard(canvas, UiKit.CardSize.S, UiKit.CardHue.Grape, "CONTROLS", new Vector2(196f, 252f), UiIcon.None);
+            var hintCard = UiKit.MakeCard(canvas, UiKit.CardSize.S, UiKit.CardHue.Grape, "CONTROLS", new Vector2(196f, 228f), UiIcon.None);
             var hrt = hintCard.Root;
             hrt.anchorMin = hrt.anchorMax = hrt.pivot = new Vector2(0f, 0f);
             hrt.anchoredPosition = new Vector2(16f, 90f);
@@ -745,7 +745,6 @@ namespace FallRush.Client
             UiKit.KeyHint(hintCard.Body, "1-4", "Emote", 14, 24f);
             UiKit.KeyHint(hintCard.Body, CursorToggle.KeyName, "Cursor on/off", 14, 24f);
             UiKit.KeyHint(hintCard.Body, "Q E", "Watch next", 14, 24f);
-            UiKit.KeyHint(hintCard.Body, "B", "Bets", 14, 24f);
             UiKit.KeyHint(hintCard.Body, "Esc", "Menu", 14, 24f);
             _hint = hrt.gameObject;
             var seen = PlayerPrefs.GetInt("fr.controlsSeen", 0);

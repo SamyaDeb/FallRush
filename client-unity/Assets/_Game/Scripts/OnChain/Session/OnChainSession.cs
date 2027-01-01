@@ -87,7 +87,7 @@ namespace FallRush.OnChain
         public OnChainClock Clock => _clock;
         public string Status => _status;
         public int OwnSlot => _ownSlot;
-        /// <summary>P4: our slot is out of the on-chain round (eliminated): the economy HUD shows bets + the drop bar.</summary>
+        /// <summary>P4: our slot is out of the on-chain round (eliminated): the economy HUD shows the drop bar.</summary>
         public bool OwnOut => ClientSim.Instance != null && ClientSim.Instance.OwnOutOfSim;
         public uint NewestTick => _newestTick;
 
@@ -167,7 +167,7 @@ namespace FallRush.OnChain
             var auto = OnChainAutoPlay.Arg();
             if (auto > 0)
                 OnChainAutoPlay.Attach(this, auto);
-            // P4 economy (rollup targets): chips on first use, markets, drops, receipt
+            // P4 economy (rollup targets): chips on first use, drops, receipt
             if (Cfg.target != "emu")
             {
                 ChainEconomy.Ensure();
@@ -659,7 +659,7 @@ namespace FallRush.OnChain
         /// <summary>P4: a Chaos Drop appeared in the World (kind, trigger tick).</summary>
         public event Action<byte, uint> DropSeen;
 
-        /// <summary>P4: the newest World's tick and RUSH tick (the economy HUD's drop bar / bet windows).</summary>
+        /// <summary>P4: the newest World's tick and RUSH tick (the economy HUD's drop bar).</summary>
         public uint LastWorldTick, LastRushTick;
 
         /// <summary>P4 0.1: the arena's match runs another rush-core version; this client refuses it.</summary>

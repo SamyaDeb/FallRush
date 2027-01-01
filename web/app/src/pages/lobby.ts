@@ -80,7 +80,7 @@ export function lobby(root: HTMLElement) {
         ${phone ? `<a class="l-b1 l-cut l-start" href="/live" data-link id="l-watch">WATCH LIVE</a><button class="l-b2" id="l-copy">Copy link for my computer</button><button class="l-b2" data-go="poster">Make a poster</button>`
     : `<button class="l-b1 l-cut l-start" id="l-start"><span id="l-st">START</span><i class="l-load" id="l-load"></i></button><button class="l-b2 l-sm" data-go="poster">Make a poster</button>`}
       </div>
-      <nav class="l-nav" aria-label="Lobby">${nav('rank', 'rank', 'RANK')}${nav('board', 'board', 'LEADERBOARD')}${nav('rushlings', 'suit', 'RUSHLINGS')}${nav('missions', 'mission', 'MISSIONS')}<a href="/live" data-link id="l-n-live">${ic('bet')}LIVE BETS<i class="l-air" id="l-air" hidden></i></a></nav>
+      <nav class="l-nav" aria-label="Lobby">${nav('rank', 'rank', 'RANK')}${nav('board', 'board', 'LEADERBOARD')}${nav('rushlings', 'suit', 'RUSHLINGS')}${nav('missions', 'mission', 'MISSIONS')}<a href="/live" data-link id="l-n-live">${ic('watch')}WATCH LIVE<i class="l-air" id="l-air" hidden></i></a></nav>
       <div class="l-panel l-p" id="l-panel" role="dialog" aria-label="Settings" hidden></div><div id="l-pt"></div></div>
       <div id="l-screen" hidden></div><div id="l-share" hidden></div>
       <div class="l-note l-p l-cut" id="l-note" role="status" hidden><span id="l-nt"></span><button class="l-b2" id="l-cancel" hidden>Cancel</button><button class="l-b2" id="l-link" hidden>Copy link</button></div>
@@ -186,11 +186,11 @@ export function lobby(root: HTMLElement) {
     draw(); $('#l-poster').hidden = false; if (screen !== 'lobby' && screen !== 'result' && screen !== 'chest') paint();
     if (rank) { $('#l-sname').textContent = rank.season.name; $('#l-left').textContent = S.left(rank.season).replace('Season 1 starts in ', 'Season 1 in '); $('#l-season').hidden = false; }
   };
-  /** Is a match running that people can bet on? Asked while the lobby is on screen, never while you play. */
+  /** Is a match running that people can watch? Asked while the lobby is on screen, never while you play. */
   const ON = /^(deal|start_sim|rounds_1_3|onchain_match|start_final|final|sealed_reveal)$/;
   const air = async () => {
     if (gone || state === 'playing') return;
-    if (!document.hidden && screen === 'lobby') { const s = await api('/status').catch(() => null); if (gone || (state as State) === 'playing') return; onAir = (s?.servers ?? []).filter((x: any) => x.up && x.arena != null && !x.classic && (x.inMatch || (x.keeper?.alive && ON.test(x.keeper.stage)))).map((x: any) => x.arena); const d = root.querySelector<HTMLElement>('#l-air'); if (d) { d.hidden = !onAir.length; $('#l-n-live').title = onAir.length ? 'A match is on now' : 'Watch and bet on the next match'; } }
+    if (!document.hidden && screen === 'lobby') { const s = await api('/status').catch(() => null); if (gone || (state as State) === 'playing') return; onAir = (s?.servers ?? []).filter((x: any) => x.up && x.arena != null && !x.classic && (x.inMatch || (x.keeper?.alive && ON.test(x.keeper.stage)))).map((x: any) => x.arena); const d = root.querySelector<HTMLElement>('#l-air'); if (d) { d.hidden = !onAir.length; $('#l-n-live').title = onAir.length ? 'A match is on now' : 'Watch the next match'; } }
     airT = window.setTimeout(air, 20_000);
   };
   const loadBoard = async () => { const t = tab; if (boards[t] === undefined) paint(); const b = await getBoard(t, me); if (gone) return; boards[t] = b; if (screen === 'board' && tab === t) paint(); };

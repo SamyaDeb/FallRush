@@ -27,7 +27,7 @@ export function replay(root: HTMLElement, params: string[]) {
     // beta audit: any failure says so (it stayed on "loading the archive…"); an aborted match has nothing to replay
     const m = await api(`/match/${id}`).catch((e: any) => ({ ok: false, error: 'archive unavailable: ' + (e?.message ?? e) }));
     if (!m.ok) { $('#st').innerHTML = `<span class="bad">${esc(m.error)}</span>`; return; }
-    if (m.summary?.receipt?.status === 6) { $('#st').innerHTML = 'This match was <b>aborted</b> (every bet refunded): there is no on-chain Final to replay.'; return; }
+    if (m.summary?.receipt?.status === 6) { $('#st').innerHTML = 'This match was <b>aborted</b>: there is no on-chain Final to replay.'; return; }
     const full = ((m.summary?.receipt?.trust ?? 0) & 4) !== 0;
     if (!m.summary?.final && !full) { $('#st').innerHTML = 'This match has no on-chain Final recording (rounds 1–3 run on the Classic server).'; return; }
     const v = await verifyMatch(id, m.summary, (i, n) => { if (!stop) $('#st').textContent = `checking ${i}/${n} ${full ? 'Worlds (4 rounds)' : 'ticks'}…`; });

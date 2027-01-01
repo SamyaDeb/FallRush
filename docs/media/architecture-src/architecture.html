@@ -70,22 +70,21 @@ text(40, 44, 'Fall Rush: every round runs inside a MagicBlock Ephemeral Rollup',
 frame(40, 120, 430, 560, 'Players and spectators');
 card(70, 160, 370, 110, ['Unity WebGL game', 'rush-core (WASM) predicts', 'every Rushling locally']);
 card(70, 300, 370, 110, ['Guest wallet +', 'MagicBlock session key', 'signs everything, no popups']);
-card(70, 440, 370, 110, ['Phone: /live', 'bet on markets,', 'drop chaos into the Final']);
+card(70, 440, 370, 110, ['Phone: /live', 'drop chaos into the Final']);
 card(70, 580, 370, 72, ['Receipt + replay in the browser'], { size: 19 });
 
 // ---------------------------------------------------------------- rollup (center)
 frame(640, 120, 560, 560, 'MagicBlock Ephemeral Rollup', { strokeWidth: 2.4 });
 box(675, 165, 490, 300, { strokeWidth: 3 });
 text(920, 215, 'fall_rush program', { size: 30 });
-text(920, 262, ['rush-core compiled to sBPF', 'steps the world 30 times a second', '', 'Capsule Run → Goo Tower →', 'Star Fountain → Lid Flip', 'markets · Chaos Drops · receipt'], { size: 21 });
+text(920, 262, ['rush-core compiled to sBPF', 'steps the world 30 times a second', '', 'Capsule Run → Goo Tower →', 'Star Fountain → Lid Flip', 'Chaos Drops · receipt'], { size: 21 });
 card(675, 495, 235, 90, ['Task scheduler', 'calls tick()'], { size: 19 });
 card(930, 495, 235, 90, ['VRF', 'deal + capsule rarity'], { size: 19 });
 text(920, 630, 'free, fast, 400k CU per tick', { size: 18 });
 
 // ---------------------------------------------------------------- right column
-card(1390, 135, 370, 120, ['Private ER (TEE)', 'sealed Champion book', 'hidden until betting closes']);
 cylinder(1390, 330, 370, 300);
-text(1575, 405, ['Solana devnet', '', 'Match + receipt', 'Seasons', 'Crown + capsule NFTs', 'RUSH SPL token'], { size: 21 });
+text(1575, 405, ['Solana devnet', '', 'Match + receipt', 'Seasons', 'Crown + capsule NFTs'], { size: 21 });
 
 // ---------------------------------------------------------------- our server (bottom left)
 frame(40, 790, 800, 200, 'Our server (untrusted helpers)');
@@ -100,11 +99,7 @@ card(1100, 860, 380, 110, ['Anyone: replay-check', 'same inputs → same bytes',
 // players ↔ rollup
 arrow([[675, 215], [440, 215]], 'world state, 30 Hz', 540, 202, { size: 17 });
 arrow([[440, 355], [675, 355]], ['inputs', '(session key)'], 545, 322, { size: 17 });
-arrow([[440, 495], [675, 445]], ['bets +', 'Chaos Drops'], 560, 505, { size: 17 });
-// sealed pick: browser → TEE over the top of the rollup
-arrow([[430, 160], [470, 104], [700, 86], [1100, 84], [1390, 170]], 'sealed Champion pick', 1215, 86, { size: 18 });
-// TEE → program
-arrow([[1390, 225], [1165, 260]], ['reveal at close,', 'checked vs', 'commitments'], 1295, 278, { size: 16 });
+arrow([[440, 495], [675, 445]], 'Chaos Drops', 560, 505, { size: 17 });
 // program → Solana
 arrow([[1165, 385], [1390, 425]], ['commit after', 'every round'], 1295, 360, { size: 16 });
 arrow([[1165, 445], [1390, 525]], ['undelegate +', 'Magic Action', 'mints the Crown'], 1290, 545, { size: 16 });
