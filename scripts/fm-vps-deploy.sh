@@ -30,8 +30,8 @@ case "$CMD" in
     "${SCP[@]}" infra/prod/docker-compose.yml "root@$VPS_IP:/opt/fallrush/docker-compose.first.yml"
     # the live files are the starting point: only what differs is sent; run again after a break and it goes on
     "${SSH[@]}" 'cd /opt/fallrush; [ -d web.first ] || { mkdir web.first; cp -a web/unity web.first/unity; }'
-    RS=(rsync -az --delete --partial --timeout=20 -e "ssh -o IdentitiesOnly=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -i $SSH_KEY")
-    send() { for _ in 1 2 3; do "${RS[@]}" "$1/" "root@$VPS_IP:$2/" && return 0; sleep 2; done; return 1; }
+    RS=(rsync -az --delete --partial --inplace --timeout=60 -e "ssh -o IdentitiesOnly=yes -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=6 -i $SSH_KEY")
+    send() { for _ in 1 2 3 4 5 6; do "${RS[@]}" "$1/" "root@$VPS_IP:$2/" && return 0; sleep 2; done; return 1; }
     send "$STAGE/n" /opt/fallrush/build/node-first & P1=$!; send "$STAGE/w" /opt/fallrush/web.first & P2=$!; wait $P1; wait $P2
     (cd "$STAGE/w" && find . -type f -exec md5 -r {} + | awk '{h=$1; sub(/^[^ ]+ /,""); print h"  "$0}' | LC_ALL=C sort -k2) >"$STAGE/l"
     "${SSH[@]}" "cd /opt/fallrush/web.first && find . -type f -exec md5sum {} + | LC_ALL=C sort -k2" >"$STAGE/r"
