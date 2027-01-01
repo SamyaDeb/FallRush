@@ -96,7 +96,7 @@ The card at the top left opens it. Left: your Rushling, your name, your rank. Ri
 
 ### 4.2 Watch live (the /live page)
 
-**Betting was removed on 2027-01-01** (in 200 live matches, none of the 73 wallets that played ever placed a bet, and it took attention from the game). This page used to be called Live bets.
+**Betting was removed on 2027-01-01** (in 200 live matches, none of the 73 wallets that played ever placed a bet, and it took attention from the game). This page used to be called Live bets. Live since 2027-01-01 20:53 UTC (game build `e0ab230c9f76`, on top of the easier round 1), with the market maker and sealed bets off on both keepers (`MM=0`, `SEALED=0`). Release and undo: `scripts/nb-vps-deploy.sh` (`rollback` keeps the easier round 1).
 
 - **One screen on a computer:** the map and the order on the left, the players on the right, chaos drops under the map. On a phone it is one column.
 - **Follow a player.** Press one on the map, in the order or in the list. They glow, the map keeps them in view, and the page says when they get through or fall. Press again to stop.

@@ -87,7 +87,7 @@ export default function Finale({ live }: { live: Live }) {
           <span className="word small">
             FALL <span className="yellow">RUSH</span>
           </span>
-          <span>Every round is computed by the program on a MagicBlock Ephemeral Rollup (if the rollup is down, a match falls back to our game server and the receipt says so). Devnet test chips only, no real-money value.</span>
+          <span>Every round is computed by the program on a MagicBlock Ephemeral Rollup (if the rollup is down, a match falls back to our game server and the receipt says so). It runs on Solana devnet and is free to play.</span>
           <nav>
             <Link to="/guide">Guide</Link>
             <Link to="/privacy">Privacy</Link>
