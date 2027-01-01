@@ -10,6 +10,10 @@ import { CoreWorld, CHAIN_MAPS, HZ, SF, worldInfo, type Hz, type WorldInfo } fro
 
 export const SHELL = ['#FF3EA5', '#3FA9F5', '#FFD21F', '#5BE3B5', '#7B2FF7', '#FF8A3D', '#2EC4B6', '#E84855', '#FF9BD2', '#3A2E8C', '#FFE45C', '#B79CFF'];
 const INK = '#2A1250';
+/** The two looks of the map: light = the replay page, dark = the live page in the game's own colours (docs/24). Set at the start of every draw. */
+const LIGHT = { w: '', head: 'Lilita One', body: 'Varela Round', sky: ['#BEE3FF', '#E9F5FF'], dot: 'rgba(255,255,255,.55)', rail: 'rgba(255,255,255,.9)', edge: '#E4DAF8', track: '#D9CCFF', text: INK, veil: 'rgba(255,255,255,.55)', tag: 'rgba(255,255,255,.8)', drop: 'rgba(42,18,80,.13)' };
+const DARK: typeof LIGHT = { w: '700 ', head: 'BC', body: 'BC', sky: ['#5a31b8', '#2b1560'], dot: 'rgba(255,255,255,.07)', rail: 'rgba(21,10,43,.82)', edge: 'rgba(255,255,255,.14)', track: 'rgba(255,255,255,.2)', text: '#fff', veil: 'rgba(21,10,43,.62)', tag: 'rgba(21,10,43,.75)', drop: 'rgba(21,10,43,.45)' };
+let T = LIGHT;
 const LID = ['#F9EDC2', '#FFD43B', '#2A1250', '#b9b2cc', '#FF8FB8'];
 // pastel floor bands low → high, per round (Capsule Run, Goo Tower, Star Fountain, Lid Flip)
 const BANDS = [
@@ -40,6 +44,8 @@ export interface BoardOpts {
   onMoment?: (slot: number, kind: 'out' | 'qualified' | 'star' | 'bonk') => void;
   /** between matches: the last World dimmed under this line */
   idle?: string;
+  /** the live page: the game's dark look */
+  dark?: boolean;
 }
 interface Pop { x: number; z: number; text: string; color: string; t0: number; big?: boolean }
 interface Confetto { x: number; y: number; vx: number; vy: number; c: string; r: number; t0: number }
@@ -71,6 +77,7 @@ export class LiveBoard {
   }
 
   draw(w: CoreWorld, o: BoardOpts) {
+    T = o.dark ? DARK : LIGHT;
     this.again = () => { if (this.cv.isConnected) this.draw(w, o); };
     const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
@@ -128,7 +135,8 @@ export class LiveBoard {
     let k: number, cx: number, cz: number;
     if (round === 0 && bd) {
       // the race: the track's width fills the view; follow the pick, else the leader, eased
-      k = vw / (bd.bounds[2] - bd.bounds[0] + 3000);
+      const wide = bd.bounds[2] - bd.bounds[0] + 3000;
+      k = Math.min(vw / wide, vh / wide); // a wide window still shows as much of the track ahead as a square one
       // the pick, else the furthest racer still running (finishers wait at the line: the race for the last spots is the show)
       const racing = players.filter((p, s) => p && states[s] === 'in') as { z: number }[];
       const fol = o.pick != null && live[o.pick] && states[o.pick] === 'in' ? live[o.pick]! : (racing.length ? racing : (live.filter(Boolean) as { z: number }[])).sort((a, b) => b.z - a.z)[0];
@@ -148,7 +156,7 @@ export class LiveBoard {
     // ---- background: the fall zone (soft sky + candy dots)
     if (!this.pattern) this.pattern = dots(g, dpr);
     const sky = g.createLinearGradient(0, 0, 0, H);
-    sky.addColorStop(0, '#BEE3FF'); sky.addColorStop(1, '#E9F5FF');
+    sky.addColorStop(0, T.sky[0]); sky.addColorStop(1, T.sky[1]);
     g.fillStyle = sky; g.fillRect(0, 0, W, H);
     if (this.pattern) { g.fillStyle = this.pattern; g.fillRect(0, 0, W, H); }
 
@@ -163,7 +171,7 @@ export class LiveBoard {
         g.beginPath();
         s.p.forEach(([x, z], i) => (i ? g.lineTo(X(x) + (pass ? 0 : 3 * dpr), Z(z) + (pass ? 0 : 4 * dpr)) : g.moveTo(X(x) + (pass ? 0 : 3 * dpr), Z(z) + (pass ? 0 : 4 * dpr))));
         g.closePath();
-        if (!pass) { g.fillStyle = 'rgba(42,18,80,.13)'; g.fill(); continue; }
+        if (!pass) { g.fillStyle = T.drop; g.fill(); continue; }
         const drowned = s.y1 < gooY;
         g.fillStyle = s.k === 'r' ? '#8C6CF0' : drowned ? '#FF8FC8' : c; g.fill();
         g.lineWidth = Math.max(1, 1.5 * dpr); g.strokeStyle = s.k === 'r' ? '#5B3BC4' : drowned ? '#E8559F' : RIM(c); g.stroke();
@@ -235,7 +243,7 @@ export class LiveBoard {
     for (const p of this.pops) {
       const a = (now - p.t0) / 1300, x = X(p.x), y = Z(p.z) - (24 + 40 * a) * dpr;
       g.globalAlpha = 1 - a * a;
-      g.font = `${Math.round((p.big ? 22 : 16) * dpr * (1 + 0.25 * Math.sin(Math.min(1, a * 4) * Math.PI)))}px Lilita One`;
+      g.font = `${T.w}${Math.round((p.big ? 22 : 16) * dpr * (1 + 0.25 * Math.sin(Math.min(1, a * 4) * Math.PI)))}px ${T.head}`;
       g.textAlign = 'center'; g.lineWidth = 4 * dpr; g.strokeStyle = '#fff'; g.strokeText(p.text, x, y); g.fillStyle = p.color; g.fillText(p.text, x, y);
       g.globalAlpha = 1;
     }
@@ -253,21 +261,21 @@ export class LiveBoard {
 
     // ---- countdown / banner / label
     if (o.idle) {
-      g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(0, 0, W, H);
+      g.fillStyle = T.veil; g.fillRect(0, 0, W, H);
       big(g, o.idle, W / 2, H / 2 - 14 * dpr, dpr, 30);
-      g.font = `${Math.round(13 * dpr)}px Varela Round`; g.textAlign = 'center'; g.fillStyle = INK;
-      g.fillText('the last match is shown · join from Play', W / 2, H / 2 + 26 * dpr);
+      g.font = `${T.w}${Math.round(13 * dpr)}px ${T.body}`; g.textAlign = 'center'; g.fillStyle = T.text;
+      g.fillText('You see the last one. Press START in the lobby to play in the next.', W / 2, H / 2 + 26 * dpr);
     } else if (info.phase === 1 || info.phase === 2) {
       const left = Math.ceil((info.rushTick - info.tick) / 30);
       const txt = info.phase === 1 ? (round >= 0 ? ROUND_NAMES[round].toUpperCase() : 'GET READY') : left > 0 ? String(left) : 'GO!';
       big(g, txt, W / 2, H / 2, dpr, info.phase === 1 ? 34 : 64);
     } else if (info.phase === 4 && round >= 0) big(g, 'ROUND OVER', W / 2, H / 2, dpr, 30);
-    if (o.banner) { g.fillStyle = 'rgba(255,62,165,.94)'; g.fillRect(0, topH, W, 34 * dpr); g.fillStyle = '#fff'; g.font = `${Math.round(18 * dpr)}px Lilita One`; g.textAlign = 'center'; g.fillText(o.banner, W / 2, topH + 24 * dpr); }
+    if (o.banner) { g.fillStyle = 'rgba(255,62,165,.94)'; g.fillRect(0, topH, W, 34 * dpr); g.fillStyle = '#fff'; g.font = `${T.w}${Math.round(18 * dpr)}px ${T.head}`; g.textAlign = 'center'; g.fillText(o.banner, W / 2, topH + 24 * dpr); }
     if (o.label) {
-      g.font = `${Math.round(11.5 * dpr)}px Varela Round`; g.textAlign = 'left';
+      g.font = `${T.w}${Math.round(11.5 * dpr)}px ${T.body}`; g.textAlign = 'left';
       const tw = g.measureText(o.label).width, lx = (round === 0 ? railW : 0) + 8 * dpr;
-      g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.roundRect(lx - 4 * dpr, H - 24 * dpr, tw + 8 * dpr, 18 * dpr, 8 * dpr); g.fill();
-      g.fillStyle = INK; g.fillText(o.label, lx, H - 11 * dpr);
+      g.fillStyle = T.tag; g.beginPath(); g.roundRect(lx - 4 * dpr, H - 24 * dpr, tw + 8 * dpr, 18 * dpr, 8 * dpr); g.fill();
+      g.fillStyle = T.text; g.fillText(o.label, lx, H - 11 * dpr);
     }
   }
 
@@ -323,9 +331,9 @@ export class LiveBoard {
 
   private progressRail(g: CanvasRenderingContext2D, bd: Board, players: ReturnType<CoreWorld['player']>[], states: RankRow['state'][], H: number, railW: number, dpr: number, o: BoardOpts) {
     const fin = bd.checkpoints[bd.checkpoints.length - 1]?.z ?? 222000, y0 = H - 20 * dpr, y1 = 26 * dpr, x = railW / 2;
-    g.fillStyle = 'rgba(255,255,255,.88)'; g.fillRect(0, 0, railW, H);
-    g.strokeStyle = '#E4DAF8'; g.lineWidth = 1 * dpr; g.beginPath(); g.moveTo(railW, 0); g.lineTo(railW, H); g.stroke();
-    g.lineCap = 'round'; g.strokeStyle = '#D9CCFF'; g.lineWidth = 8 * dpr; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
+    g.fillStyle = T.rail; g.fillRect(0, 0, railW, H);
+    g.strokeStyle = T.edge; g.lineWidth = 1 * dpr; g.beginPath(); g.moveTo(railW, 0); g.lineTo(railW, H); g.stroke();
+    g.lineCap = 'round'; g.strokeStyle = T.track; g.lineWidth = 8 * dpr; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1); g.stroke();
     const Y = (z: number) => y0 + (y1 - y0) * Math.max(0, Math.min(1, z / fin));
     bd.checkpoints.forEach((c, i) => { const y = Y(c.z), last = i === bd.checkpoints.length - 1; g.fillStyle = last ? '#FF3EA5' : '#B79CFF'; g.fillRect(x - 12 * dpr, y - 1.5 * dpr, 24 * dpr, 3 * dpr); });
     flag(g, x + 4 * dpr, y1 - 2 * dpr, dpr * 0.7);
@@ -334,7 +342,7 @@ export class LiveBoard {
       const y = Y(p.z), r = (o.pick === s ? 9 : 7) * dpr;
       g.fillStyle = SHELL[s]; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
       g.lineWidth = (o.pick === s ? 3 : 1.5) * dpr; g.strokeStyle = o.pick === s ? '#FFD21F' : INK; g.stroke();
-      g.fillStyle = '#fff'; g.font = `${Math.round(8.5 * dpr)}px Varela Round`; g.textAlign = 'center'; g.fillText(String(s + 1), x, y + 3 * dpr);
+      g.fillStyle = '#fff'; g.font = `${T.w}${Math.round(8.5 * dpr)}px ${T.body}`; g.textAlign = 'center'; g.fillText(String(s + 1), x, y + 3 * dpr);
       this.screen[s] ??= { x, y };
     });
   }
@@ -342,14 +350,14 @@ export class LiveBoard {
   private heightGauge(g: CanvasRenderingContext2D, bd: Board, players: ReturnType<CoreWorld['player']>[], states: RankRow['state'][], info: WorldInfo, W: number, H: number, railW: number, dpr: number, o: BoardOpts, goo: Hz | undefined) {
     const goal = bd.checkpoints[bd.checkpoints.length - 1]?.y ?? bd.top, x0 = W - railW, x = x0 + railW / 2, y0 = H - 20 * dpr, y1 = 30 * dpr;
     const Y = (y: number) => y0 + (y1 - y0) * Math.max(0, Math.min(1, y / goal));
-    g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(x0, 0, railW, H);
-    g.strokeStyle = '#E4DAF8'; g.lineWidth = 1 * dpr; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0, H); g.stroke();
-    g.fillStyle = '#EDE6FF'; g.beginPath(); g.roundRect(x - 7 * dpr, y1, 14 * dpr, y0 - y1, 7 * dpr); g.fill();
+    g.fillStyle = T.rail; g.fillRect(x0, 0, railW, H);
+    g.strokeStyle = T.edge; g.lineWidth = 1 * dpr; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0, H); g.stroke();
+    g.fillStyle = T.track; g.beginPath(); g.roundRect(x - 7 * dpr, y1, 14 * dpr, y0 - y1, 7 * dpr); g.fill();
     if (goo) {
       const gy = Y(goo.y);
       const grad = g.createLinearGradient(0, gy, 0, y0); grad.addColorStop(0, '#FF6FB5'); grad.addColorStop(1, '#E8559F');
       g.fillStyle = grad; g.beginPath(); g.roundRect(x - 7 * dpr, gy, 14 * dpr, Math.max(0, y0 - gy), 7 * dpr); g.fill();
-      g.fillStyle = '#E8559F'; g.font = `${Math.round(9 * dpr)}px Varela Round`; g.textAlign = 'center'; g.fillText('goo', x, Math.min(y0 + 13 * dpr, gy + 12 * dpr));
+      g.fillStyle = '#E8559F'; g.font = `${T.w}${Math.round(9 * dpr)}px ${T.body}`; g.textAlign = 'center'; g.fillText('goo', x, Math.min(y0 + 13 * dpr, gy + 12 * dpr));
     }
     flag(g, x + 2 * dpr, y1 - 4 * dpr, dpr * 0.7);
     players.forEach((p, s) => {
@@ -357,13 +365,13 @@ export class LiveBoard {
       const y = Y(Math.max(info.slots[s].height, p.y)), r = (o.pick === s ? 9 : 7) * dpr, xx = x + ((s % 2) * 2 - 1) * 9 * dpr;
       g.fillStyle = SHELL[s]; g.beginPath(); g.arc(xx, y, r, 0, 7); g.fill();
       g.lineWidth = (o.pick === s ? 3 : 1.5) * dpr; g.strokeStyle = o.pick === s ? '#FFD21F' : INK; g.stroke();
-      g.fillStyle = '#fff'; g.font = `${Math.round(8.5 * dpr)}px Varela Round`; g.textAlign = 'center'; g.fillText(String(s + 1), xx, y + 3 * dpr);
+      g.fillStyle = '#fff'; g.font = `${T.w}${Math.round(8.5 * dpr)}px ${T.body}`; g.textAlign = 'center'; g.fillText(String(s + 1), xx, y + 3 * dpr);
     });
   }
 
   private topStrip(g: CanvasRenderingContext2D, W: number, h: number, dpr: number, round: number, info: WorldInfo, o: BoardOpts) {
-    g.fillStyle = 'rgba(255,255,255,.92)'; g.fillRect(0, 0, W, h);
-    g.strokeStyle = '#E4DAF8'; g.lineWidth = 1 * dpr; g.beginPath(); g.moveTo(0, h); g.lineTo(W, h); g.stroke();
+    g.fillStyle = T.rail; g.fillRect(0, 0, W, h);
+    g.strokeStyle = T.edge; g.lineWidth = 1 * dpr; g.beginPath(); g.moveTo(0, h); g.lineTo(W, h); g.stroke();
     const rows = this.rank.filter((r) => r.state !== 'out');
     const q = info.qualifyCount || (round === 3 ? 1 : 0);
     const cw = Math.min(58 * dpr, (W - 8 * dpr) / Math.max(1, rows.length)), cr = Math.min(9 * dpr, cw * 0.2);
@@ -372,10 +380,10 @@ export class LiveBoard {
       if (round === 2 && q && i === q) { g.strokeStyle = '#FF3EA5'; g.setLineDash([3 * dpr, 3 * dpr]); g.beginPath(); g.moveTo(x - cw / 2, 4 * dpr); g.lineTo(x - cw / 2, h - 4 * dpr); g.stroke(); g.setLineDash([]); }
       g.fillStyle = SHELL[r.slot]; g.beginPath(); g.arc(x - cw * 0.18, y, cr, 0, 7); g.fill();
       g.lineWidth = (o.pick === r.slot ? 3 : 1.5) * dpr; g.strokeStyle = o.pick === r.slot ? '#FFD21F' : INK; g.stroke();
-      g.fillStyle = '#fff'; g.font = `${Math.round(cr * 0.95)}px Varela Round`; g.textAlign = 'center'; g.fillText(String(r.slot + 1), x - cw * 0.18, y + cr * 0.33);
-      if (round === 2) { g.fillStyle = INK; g.font = `${Math.round(Math.min(13 * dpr, cw * 0.3))}px Lilita One`; g.textAlign = 'left'; g.fillText(String(info.slots[r.slot].score), x - cw * 0.18 + cr + 2 * dpr, y + 4 * dpr); }
+      g.fillStyle = '#fff'; g.font = `${T.w}${Math.round(cr * 0.95)}px ${T.body}`; g.textAlign = 'center'; g.fillText(String(r.slot + 1), x - cw * 0.18, y + cr * 0.33);
+      if (round === 2) { g.fillStyle = T.text; g.font = `${T.w}${Math.round(Math.min(13 * dpr, cw * 0.3))}px ${T.head}`; g.textAlign = 'left'; g.fillText(String(info.slots[r.slot].score), x - cw * 0.18 + cr + 2 * dpr, y + 4 * dpr); }
     });
-    if (round === 3) { g.fillStyle = INK; g.font = `${Math.round(12 * dpr)}px Lilita One`; g.textAlign = 'right'; g.fillText(`${rows.length} ALIVE`, W - 8 * dpr, h / 2 + 4 * dpr); }
+    if (round === 3) { g.fillStyle = T.text; g.font = `${T.w}${Math.round(12 * dpr)}px ${T.head}`; g.textAlign = 'right'; g.fillText(`${rows.length} ALIVE`, W - 8 * dpr, h / 2 + 4 * dpr); }
   }
 }
 
@@ -424,13 +432,13 @@ function token(g: CanvasRenderingContext2D, x: number, y: number, r: number, s: 
   g.fillStyle = SHELL[s]; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
   g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(x - r * 0.3, y - r * 0.35, r * 0.42, r * 0.26, -0.5, 0, 7); g.fill();
   g.lineWidth = (f.human ? 3.5 : 2) * dpr; g.strokeStyle = f.human ? '#FFD21F' : INK; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke();
-  g.fillStyle = '#fff'; g.font = `${Math.round(Math.max(10 * dpr, r * 0.95))}px Lilita One`; g.textAlign = 'center'; g.lineWidth = 2.5 * dpr; g.strokeStyle = 'rgba(42,18,80,.6)'; g.strokeText(String(s + 1), x, y + r * 0.34); g.fillText(String(s + 1), x, y + r * 0.34);
+  g.fillStyle = '#fff'; g.font = `${T.w}${Math.round(Math.max(10 * dpr, r * 0.95))}px ${T.head}`; g.textAlign = 'center'; g.lineWidth = 2.5 * dpr; g.strokeStyle = 'rgba(42,18,80,.6)'; g.strokeText(String(s + 1), x, y + r * 0.34); g.fillText(String(s + 1), x, y + r * 0.34);
   if (f.done) { g.fillStyle = '#16A37F'; g.beginPath(); g.arc(x + r * 0.8, y - r * 0.8, r * 0.45, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2 * dpr; g.beginPath(); g.moveTo(x + r * 0.6, y - r * 0.8); g.lineTo(x + r * 0.76, y - r * 0.62); g.lineTo(x + r * 1.02, y - r * 0.98); g.stroke(); }
   if (f.crown) crown(g, x, y - r * 1.15, r * 0.75, dpr);
   if (f.stun) for (let i = 0; i < 3; i++) { const a2 = f.t * 5 + (i * Math.PI * 2) / 3; star(g, x + Math.cos(a2) * r * 1.1, y - r * 0.9 + Math.sin(a2) * r * 0.35, r * 0.32, '#FFD21F', dpr, 0); }
   if (f.pick) {
     const txt = f.odds ? `YOUR PICK ${f.odds}` : 'YOUR PICK';
-    g.font = `${Math.round(10.5 * dpr)}px Lilita One`; const tw = g.measureText(txt).width + 12 * dpr, ty = y + r * 1.4 + 12 * dpr;
+    g.font = `${T.w}${Math.round(10.5 * dpr)}px ${T.head}`; const tw = g.measureText(txt).width + 12 * dpr, ty = y + r * 1.4 + 12 * dpr;
     g.fillStyle = '#FFD21F'; g.beginPath(); g.roundRect(x - tw / 2, ty - 11 * dpr, tw, 16 * dpr, 8 * dpr); g.fill(); g.lineWidth = 1.5 * dpr; g.strokeStyle = INK; g.stroke();
     g.fillStyle = INK; g.textAlign = 'center'; g.fillText(txt, x, ty + 1 * dpr);
   }
@@ -460,15 +468,15 @@ function checker(g: CanvasRenderingContext2D, x: number, y: number, w: number, h
   for (let i = 0; i * c < w; i++) for (let j = 0; j * c < h; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : INK; g.fillRect(x + i * c, y + j * c, Math.min(c, w - i * c), Math.min(c, h - j * c)); }
 }
 function label(g: CanvasRenderingContext2D, t: string, x: number, y: number, dpr: number, c: string) {
-  g.font = `${Math.round(11 * dpr)}px Lilita One`; g.textAlign = 'center'; g.lineWidth = 3 * dpr; g.strokeStyle = '#fff'; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y);
+  g.font = `${T.w}${Math.round(11 * dpr)}px ${T.head}`; g.textAlign = 'center'; g.lineWidth = 3 * dpr; g.strokeStyle = '#fff'; g.strokeText(t, x, y); g.fillStyle = c; g.fillText(t, x, y);
 }
 function big(g: CanvasRenderingContext2D, t: string, x: number, y: number, dpr: number, size: number) {
-  g.font = `${Math.round(size * dpr)}px Lilita One`; g.textAlign = 'center'; g.lineJoin = 'round';
+  g.font = `${T.w}${Math.round(size * dpr)}px ${T.head}`; g.textAlign = 'center'; g.lineJoin = 'round';
   g.lineWidth = 8 * dpr; g.strokeStyle = INK; g.strokeText(t, x, y + size * dpr * 0.35); g.fillStyle = '#FFD21F'; g.fillText(t, x, y + size * dpr * 0.35);
 }
 function dots(g: CanvasRenderingContext2D, dpr: number): CanvasPattern | null {
   const c = document.createElement('canvas'), s = Math.round(28 * dpr); c.width = c.height = s;
-  const d = c.getContext('2d')!; d.fillStyle = 'rgba(255,255,255,.55)'; d.beginPath(); d.arc(s / 4, s / 4, 2.2 * dpr, 0, 7); d.arc((3 * s) / 4, (3 * s) / 4, 2.2 * dpr, 0, 7); d.fill();
+  const d = c.getContext('2d')!; d.fillStyle = T.dot; d.beginPath(); d.arc(s / 4, s / 4, 2.2 * dpr, 0, 7); d.arc((3 * s) / 4, (3 * s) / 4, 2.2 * dpr, 0, 7); d.fill();
   return g.createPattern(c, 'repeat');
 }
 /** Lid Flip has two grids (9 × 9 on top, 5 × 5 below): the first grid's count, both square. */

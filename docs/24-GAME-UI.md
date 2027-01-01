@@ -72,10 +72,39 @@ Sources: [lobby shots](https://www.sportskeeda.com/esports/pubg-mobile-new-era-1
 | Leaderboard | Season, This week, Near you. Your row is always visible |
 | Rushlings | Big preview, grid, tabs for titles, landing puffs and confetti |
 | Missions | List with one CLAIM button, big picture of the prize |
+| Profile | The card at the top left opens it. See §4.1 |
+| Live bets | The coin icon in the menu opens it. See §4.2 |
 | Spectate | Previous and next player, bet panel bottom right |
 | First time | See §7 |
 
 **Kept, restyled, not in the prototype:** settings, room lobby with its code, round table, Chaos Drops, champion podium, on-chain receipt, profile link, wallet button (dev only). "You Claim" is called Missions, and its prizes come out of the chest (§7.1).
+
+### 4.1 The profile (replaces the Me page)
+
+The card at the top left opens it. Left: your Rushling, your name, your rank. Right, four tabs:
+
+| Tab | What is in it |
+|---|---|
+| Overview | Crowns, matches, chips, capsules, this week's Finals and bets, the four badges |
+| Capsules | The Crown and every capsule. Wear a shell, or send one to Phantom |
+| Wallet | RUSH chips and cash out, real RUSH and sending it to Phantom, the guest wallet's address |
+| Save your key | Show the secret key (two presses, hidden again when you leave), or bring a saved key back |
+
+- **Looking makes no wallet.** Somebody who never played sees "Play your first match". Gas is used only when a button needs it.
+- **The old address still works.** `/me` opens the profile and `/me?backup=1` its key tab, because the game links to both.
+- Code: `web/app/src/lobby/profile.ts`.
+
+### 4.2 Live bets (the /live page, rebuilt)
+
+- **One screen on a computer:** the map and the order on the left, bets on the right, chaos drops under the map. On a phone it is one column.
+- **One question at a time.** The five long lists are now five tabs. The page opens the one you can bet on right now and follows the match, unless you pick a tab yourself.
+- **Watching is free.** The page used to set up a funded wallet for every visitor. Now that happens on **Get free chips**, or with the first bet. It takes about 8 seconds, and bets on round 1 are open for only about 10, so a new viewer usually starts with the Crown bet.
+- **The map** has the game's colours (`dark` in `lib/board.ts`); the replay page keeps the light ones.
+- **The lobby icon** has a pink dot while a match is running. The lobby asks for that every 20 seconds.
+- **Two faults a real match showed, both fixed.** One empty answer from the rollup made all bets and chips vanish for 3 seconds: the page now keeps what it has. And the map's connection could go quiet without closing, so the map stayed on round 2 until the match was over: the page now notices after 6 seconds and connects again.
+- **The proof** (match, world account, program) is in "Proof on Solana" at the bottom right.
+
+**The Season page is gone.** `/season` opens the lobby's leaderboard. The weekly on-chain boards (champions, predictors, drop MVPs) still show on `/arenas`, with a link to the Season account.
 
 ## 5. The lobby scene: The Big Drop, live in 3D
 
@@ -140,7 +169,9 @@ Source: `web/app/src/lobby/scene.ts`, one copy for the real page (§6.1) and the
 | `/join` and the waitlist | `/join` goes to `/`. **The saved emails stay where they are** |
 | `waitlist.fallrush.fun` (a copy of the landing on Cloudflare) | Goes to `fallrush.fun` |
 | `/guide`, `/privacy` | Stay. They use files from the landing project, so that project is not deleted |
-| `/live`, `/replay`, `/receipt`, `/me`, `/season`, `/arenas` | Stay as they are |
+| `/me`, `/season` | Open the profile and the leaderboard in the lobby (§4.1, §4.2) |
+| `/live` | Rebuilt in the lobby's look (§4.2) |
+| `/replay`, `/receipt`, `/arenas` | Stay as they are |
 | The landing's explanation of the on-chain part | One "How it works" link in Settings, to `/arenas` and a receipt. Judges and investors still need it |
 | Page title, text and picture for shared links | Rewritten, no more "Join the waitlist". The new picture is the lobby scene |
 
@@ -171,6 +202,7 @@ Source: `web/app/src/lobby/scene.ts`, one copy for the real page (§6.1) and the
 | To undo | Run |
 |---|---|
 | Only the front page: `/` shows the landing again, the lobby stays at `/lobby` | `bash scripts/lb-vps-deploy.sh landing-front` |
+| Only the last small page update | `bash scripts/lb-vps-deploy.sh page-undo` |
 | All web files and the game | `bash scripts/lb-vps-deploy.sh rollback-web` |
 | Everything, with the servers | `bash scripts/lb-vps-deploy.sh rollback` |
 | Only ranks | `RANKS_ON=0` in the server's `.env`, then start the indexer again |

@@ -10,6 +10,7 @@ import * as S from '../lobby/screens';
 import { card, postUrl, words } from '../lobby/share';
 import { mute, muted } from '../lobby/sound';
 import * as B from '../lobby/booth';
+import { Profile, type PTab } from '../lobby/profile';
 import pPosterViolet from '../lobby/img/poster-violet.webp';
 import pPosterOcean from '../lobby/img/poster-ocean.webp';
 import pPosterSunset from '../lobby/img/poster-sunset.webp';
@@ -26,7 +27,7 @@ const cleanCode = (s: string | null) => { const c = (s ?? '').trim().toUpperCase
 
 const HOME = location.pathname.startsWith('/lobby') ? '/lobby' : '/';
 type State = 'idle' | 'queued' | 'opening' | 'playing';
-type Screen = 'lobby' | 'match' | 'rank' | 'board' | 'rushlings' | 'missions' | 'result' | 'chest' | 'guide' | 'poster';
+type Screen = 'lobby' | 'match' | 'rank' | 'board' | 'rushlings' | 'missions' | 'result' | 'chest' | 'guide' | 'poster' | 'profile';
 
 export function lobby(root: HTMLElement) {
   const ua = navigator.userAgent;
@@ -56,6 +57,10 @@ export function lobby(root: HTMLElement) {
   // the poster booth: what is picked, and the picture under the words
   let poster: B.Poster = { bg: 0, who: -1, pose: 0, text: B.LINES[0] }, shot: HTMLCanvasElement | null = null, shotOf = '', shotTurn = 0;
 
+  // the profile, and an address that asks for a screen (/?open=profile, board, key: the old /me and /season end there)
+  const prof = new Profile(() => me, () => { if (!gone && screen === 'profile') paint(); });
+  let wanted = q0.get('open'), onAir: number[] = [], airT = 0;
+
   const top = document.getElementById('top')!, foot = document.getElementById('foot')!, title = document.title;
   top.style.display = foot.style.display = 'none';
   document.title = 'Fall Rush';
@@ -63,7 +68,7 @@ export function lobby(root: HTMLElement) {
   root.innerHTML = `<div class="lb" id="lb"><canvas id="unity-canvas" tabindex="-1"></canvas><div class="l-over" id="l-over">
     <div class="l-gl l-wait" id="l-gl"><img class="l-hero" id="l-hero" alt=""></div>
     <div class="l-ui" id="l-ui"><div id="l-home" class="l-home">
-      <div class="l-tl"><button class="l-me l-p l-cut" id="l-me" data-go="rank"></button>
+      <div class="l-tl"><button class="l-me l-p l-cut" id="l-me" data-go="profile" aria-label="Your profile"></button>
         ${phone ? '' : `<button class="l-do l-p" data-way="create">${ic('users')}<b class="l-h3">Play with friends</b>${ic('next', 18)}</button><button class="l-do l-p" id="l-prac" data-way="practice">${ic('shield')}<b class="l-h3">Practice</b>${ic('next', 18)}</button><button class="l-do l-p" id="l-how" data-go="guide">${ic('help')}<b class="l-h3">How to play</b><span class="l-s l-g" id="l-new">New? Start here</span>${ic('next', 18)}</button>`}</div>
       <div class="l-colours" role="group" aria-label="Lobby colour">${COLOURS.map((c) => `<button data-colour="${c[0]}" aria-label="${c[1]}" title="${c[1]}"><i style="background:${c[2]}"></i></button>`).join('')}<button id="l-gear" data-open="set" aria-label="Settings" title="Settings">${ic('gear')}</button></div>
       <div class="l-cards"><button class="l-card l-cut" id="l-mission" data-go="missions" hidden></button>
@@ -75,7 +80,7 @@ export function lobby(root: HTMLElement) {
         ${phone ? `<a class="l-b1 l-cut l-start" href="/live" data-link id="l-watch">WATCH LIVE</a><button class="l-b2" id="l-copy">Copy link for my computer</button><button class="l-b2" data-go="poster">Make a poster</button>`
     : `<button class="l-b1 l-cut l-start" id="l-start"><span id="l-st">START</span><i class="l-load" id="l-load"></i></button><button class="l-b2 l-sm" data-go="poster">Make a poster</button>`}
       </div>
-      <nav class="l-nav" aria-label="Lobby">${nav('rank', 'rank', 'RANK')}${nav('board', 'board', 'LEADERBOARD')}${nav('rushlings', 'suit', 'RUSHLINGS')}${nav('missions', 'mission', 'MISSIONS')}<a href="/live" data-link>${ic('watch')}WATCH</a></nav>
+      <nav class="l-nav" aria-label="Lobby">${nav('rank', 'rank', 'RANK')}${nav('board', 'board', 'LEADERBOARD')}${nav('rushlings', 'suit', 'RUSHLINGS')}${nav('missions', 'mission', 'MISSIONS')}<a href="/live" data-link id="l-n-live">${ic('bet')}LIVE BETS<i class="l-air" id="l-air" hidden></i></a></nav>
       <div class="l-panel l-p" id="l-panel" role="dialog" aria-label="Settings" hidden></div><div id="l-pt"></div></div>
       <div id="l-screen" hidden></div><div id="l-share" hidden></div>
       <div class="l-note l-p l-cut" id="l-note" role="status" hidden><span id="l-nt"></span><button class="l-b2" id="l-cancel" hidden>Cancel</button><button class="l-b2" id="l-link" hidden>Copy link</button></div>
@@ -113,7 +118,6 @@ export function lobby(root: HTMLElement) {
     const st = root.querySelector('#l-st'); if (st) st.textContent = state === 'idle' ? 'START' : 'STARTING';
     $('#l-cancel').hidden = state !== 'queued';
     for (const b of ui.querySelectorAll<HTMLButtonElement>('.l-home [data-go],.l-home [data-chest],.l-home [data-way],.l-home [data-open],#l-start')) b.disabled = state !== 'idle';
-    for (const e of ui.querySelectorAll<HTMLButtonElement>('#l-me')) if (!ranks()) e.dataset.go = 'rushlings'; else e.dataset.go = 'rank';
   };
   /** Draws the open screen again, and keeps the focus and the scroll where they were. Only a screen that opens (enter) moves in. */
   const paint = (enter = false) => {
@@ -121,14 +125,14 @@ export function lobby(root: HTMLElement) {
     const at = (document.activeElement as HTMLElement | null)?.closest('#l-screen') ? [...(document.activeElement as HTMLElement).attributes].find((a) => a.name.startsWith('data-')) : null, y = el.querySelector('.l-rows')?.scrollTop ?? 0;
     const img = RUSHLINGS[look()][2];
     html(el, screen === 'match' ? S.match(mode, ranks() ? rank : null, practice) : screen === 'rank' ? S.rank(rank!) : screen === 'board' ? S.board(boards[tab], tab, { name, img }) : screen === 'rushlings' ? S.rushlings(kind, sel, look(), mis)
-      : screen === 'missions' ? S.missions(mis, S.NEW, seeing) : screen === 'guide' ? S.guide(ranks() ? rank : null, /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'https://fallrush.fun/guide' : '/guide') : screen === 'poster' ? B.booth(poster, hasTumble(), !scene, B.rude(poster.text)) : screen === 'result' ? S.result(rank!, line!, mis, waiting().length + Number(up)) : S.chest(boxes[boxAt], boxAt, boxes.length, hits, out, flat, muted(), err));
+      : screen === 'missions' ? S.missions(mis, S.NEW, seeing) : screen === 'guide' ? S.guide(ranks() ? rank : null, /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'https://fallrush.fun/guide' : '/guide') : screen === 'profile' ? prof.html({ name, img, rank: ranks() ? rank : null, me }) : screen === 'poster' ? B.booth(poster, hasTumble(), !scene, B.rude(poster.text)) : screen === 'result' ? S.result(rank!, line!, mis, waiting().length + Number(up)) : S.chest(boxes[boxAt], boxAt, boxes.length, hits, out, flat, muted(), err));
     if (screen === 'poster') { const i = $<HTMLInputElement>('#l-pl'); if (i.value !== poster.text) i.value = poster.text; void drawPoster(); }
     el.hidden = false; const rows = el.querySelector('.l-rows'); if (rows) rows.scrollTop = y;
     if (at) el.querySelector<HTMLElement>(`[${at.name}="${CSS.escape(at.value)}"]`)?.focus();
   };
   const open = (k: Screen) => {
     if ((k === 'rank' || k === 'board' || k === 'result') && !ranks()) k = 'lobby'; if (k === 'chest' && !boxes.length) k = 'lobby';
-    const from = screen; screen = k; if (panel) settings(false); unshare(); boxTurn++;
+    const from = screen; screen = k; if (from === 'profile') prof.hide(); if (panel) settings(false); unshare(); boxTurn++;
     if (k === 'rushlings') { kind = 'rushling'; sel = look(); } if (k === 'missions') seeing = mis?.missions.find((x) => x.state === 'ready')?.id ?? 'tumble';
     $('#l-note').classList.toggle('l-quiet', k !== 'lobby'); // on a small window an old note would cover the screen
     $('#l-home').hidden = k !== 'lobby'; if (k !== 'lobby') point(null);
@@ -137,10 +141,10 @@ export function lobby(root: HTMLElement) {
     if (k === 'chest') { boxAt = 0; newBox(); }
     if (k === 'poster') { if (from === 'rushlings' && kind === 'rushling' && (sel < TUMBLE || hasTumble())) poster.who = sel; else if (poster.who < 0) poster.who = look(); }
     paint(true); draw();
-    if (k === 'lobby') { if (from !== 'lobby') ui.querySelector<HTMLElement>(`#l-n-${from}`)?.focus({ preventScroll: true }); hint(); }
+    if (k === 'lobby') { if (from !== 'lobby') ui.querySelector<HTMLElement>(from === 'profile' ? '#l-me' : `#l-n-${from}`)?.focus({ preventScroll: true }); hint(); }
     else if (k === 'chest') ui.querySelector<HTMLElement>('[data-press="1"]')?.focus({ preventScroll: true });
     else if (k !== 'result') ui.querySelector<HTMLElement>('.l-back')?.focus({ preventScroll: true });
-    if (k === 'board') void loadBoard(); if (k === 'rank' || k === 'missions') void refresh();
+    if (k === 'profile') prof.open(); if (k === 'board') void loadBoard(); if (k === 'rank' || k === 'missions') void refresh();
     if (k === 'result') setTimeout(() => { const a = root.querySelector<SVGElement>('.l-arc'), c = root.querySelector<HTMLElement>('#l-count'); if (a) a.style.strokeDashoffset = a.dataset.to!; if (c) countUp(c); }, 60);
   };
   const countUp = (e: HTMLElement) => { const a = +e.dataset.from!, b = +e.dataset.to!, t = performance.now() + 350, f = () => { const k = calm ? 1 : Math.max(0, Math.min(1, (performance.now() - t) / 1200)); e.textContent = Math.round(a + (b - a) * (1 - (1 - k) ** 3)).toLocaleString('en-US'); if (k < 1 && e.isConnected) requestAnimationFrame(f); }; f(); };
@@ -149,7 +153,7 @@ export function lobby(root: HTMLElement) {
     if (!on) { ui.querySelector<HTMLElement>('#l-gear')?.focus(); return; }
     html(el, ''); html(el, `<div class="l-ph"><b class="l-h2">Settings</b><button class="l-x" data-close aria-label="Close">${ic('close')}</button></div>
       <form id="l-nf"><b class="l-h3">Your name</b><input id="l-ni" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Your name" placeholder="Guest" value="${esc(name)}"><button class="l-b2">Save</button><p class="l-s">Other players see it. Up to 16 letters.</p></form>
-      ${phone ? '' : `<button class="l-set" data-go="guide">${ic('help')}<b class="l-h3">How to play</b></button>`}<a class="l-set" href="/me" data-link>${ic('me')}<b class="l-h3">My matches and wallet</b></a><a class="l-set" href="/arenas" data-link>${ic('shield')}<b class="l-h3">How it works on Solana</b></a>
+      ${phone ? '' : `<button class="l-set" data-go="guide">${ic('help')}<b class="l-h3">How to play</b></button>`}<button class="l-set" data-go="profile">${ic('me')}<b class="l-h3">Your profile and wallet</b></button><a class="l-set" href="/arenas" data-link>${ic('shield')}<b class="l-h3">How it works on Solana</b></a>
       <p class="l-s">Sound, camera and mouse settings are in the game.</p>`);
     $('#l-ni').focus();
   };
@@ -181,6 +185,13 @@ export function lobby(root: HTMLElement) {
     if (r) rank = r; if (m) { mis = m; if (scene) scene.wear(look(), RUSHLINGS[look()][2]); }
     draw(); $('#l-poster').hidden = false; if (screen !== 'lobby' && screen !== 'result' && screen !== 'chest') paint();
     if (rank) { $('#l-sname').textContent = rank.season.name; $('#l-left').textContent = S.left(rank.season).replace('Season 1 starts in ', 'Season 1 in '); $('#l-season').hidden = false; }
+  };
+  /** Is a match running that people can bet on? Asked while the lobby is on screen, never while you play. */
+  const ON = /^(deal|start_sim|rounds_1_3|onchain_match|start_final|final|sealed_reveal)$/;
+  const air = async () => {
+    if (gone || state === 'playing') return;
+    if (!document.hidden && screen === 'lobby') { const s = await api('/status').catch(() => null); if (gone || (state as State) === 'playing') return; onAir = (s?.servers ?? []).filter((x: any) => x.up && x.arena != null && !x.classic && (x.inMatch || (x.keeper?.alive && ON.test(x.keeper.stage)))).map((x: any) => x.arena); const d = root.querySelector<HTMLElement>('#l-air'); if (d) { d.hidden = !onAir.length; $('#l-n-live').title = onAir.length ? 'A match is on now' : 'Watch and bet on the next match'; } }
+    airT = window.setTimeout(air, 20_000);
   };
   const loadBoard = async () => { const t = tab; if (boards[t] === undefined) paint(); const b = await getBoard(t, me); if (gone) return; boards[t] = b; if (screen === 'board' && tab === t) paint(); };
   /** After a quick match: the points come when the match is over, which can be minutes after you were out. */
@@ -312,7 +323,7 @@ export function lobby(root: HTMLElement) {
   root.addEventListener('click', onClick);
   function onClick(e: Event) {
     const t = (e.target as HTMLElement).closest<HTMLElement>('button'); if (!t || state === 'playing') return;
-    const d = t.dataset;
+    const d = t.dataset; if (screen === 'profile' && prof.click(d)) return;
     if (t.id === 'l-start' || t.id === 'l-go' || t.id === 'l-again') { if (t.id === 'l-again') { mode = { kind: 'quick' }; draw(); } void go(); }
     else if (t.id === 'l-cancel') { if (state !== 'queued') return; turn++; back2idle(''); }
     else if (t.id === 'l-copy') { const u = location.origin + HOME; (navigator.clipboard?.writeText(u) ?? Promise.reject()).then(() => note('Link copied. Open it on a computer.'), () => note('Open this on a computer: ' + u)); }
@@ -382,7 +393,7 @@ export function lobby(root: HTMLElement) {
   };
   const repose = (p: Partial<B.Poster>) => { poster = { ...poster, ...p }; paint(); };
   const onType = (e: Event) => {
-    const i = e.target as HTMLInputElement; if (i.id !== 'l-pl') return; poster.text = B.clean(i.value); if (i.value !== poster.text && !(e as InputEvent).isComposing) i.value = poster.text; const bad = B.rude(poster.text);
+    const i = e.target as HTMLInputElement; if (screen === 'profile') return prof.input(i); if (i.id !== 'l-pl') return; poster.text = B.clean(i.value); if (i.value !== poster.text && !(e as InputEvent).isComposing) i.value = poster.text; const bad = B.rude(poster.text);
     $('#l-pe').textContent = bad ? 'Pick other words for your poster.' : ''; $<HTMLButtonElement>('[data-poster]').disabled = bad; for (const b of root.querySelectorAll<HTMLElement>('[data-line]')) b.setAttribute('aria-pressed', String(B.LINES[+b.dataset.line!] === poster.text)); void drawPoster();
   };
   root.addEventListener('input', onType);
@@ -414,6 +425,7 @@ export function lobby(root: HTMLElement) {
   };
   const onSubmit = async (e: Event) => {
     e.preventDefault();
+    if ((e.target as HTMLElement).id === 'l-pf') { name = cleanName($<HTMLInputElement>('#l-pn').value); save(KEY.name, name); draw(); paint(); const b = $('#l-pf button'); b.textContent = 'Saved'; setTimeout(() => { b.textContent = 'Save'; }, 1400); return; }
     if ((e.target as HTMLElement).id === 'l-nf') { name = cleanName($<HTMLInputElement>('#l-ni').value); save(KEY.name, name); draw(); settings(false); return; }
     const code = cleanCode($<HTMLInputElement>('#l-ci').value), err = $('#l-ce');
     if (!code) { err.textContent = 'A code has 4 to 8 letters or numbers.'; return; }
@@ -429,7 +441,9 @@ export function lobby(root: HTMLElement) {
 
   draw(); size(); mark('shown');
   // who you are (only someone who has played has a wallet), then the numbers, then the match you just left
-  void guestWallet().then(async (w) => { me = w; await refresh(); if (gone) return; hint(); void watchResult(); });
+  if (wanted) { history.replaceState({}, '', HOME); if (wanted !== 'board') { prof.tab = ({ key: 'key', caps: 'caps', wallet: 'wallet' } as Record<string, PTab>)[wanted] ?? 'you'; open('profile'); } }
+  void guestWallet().then(async (w) => { me = w; if (screen === 'profile') prof.open(), paint(); await refresh(); if (gone) return; if (wanted === 'board' && screen === 'lobby') open('board'); wanted = null; hint(); void watchResult(); });
+  void air();
   import('../lobby/scene').then(({ LobbyScene }) => {
     if (gone || state === 'playing') return;
     scene = new LobbyScene(); (window as any).__fr.scene = scene;
@@ -440,7 +454,7 @@ export function lobby(root: HTMLElement) {
   }).catch((e) => console.warn('[lobby] no 3D here, the picture stays:', e)).finally(() => { gl.classList.remove('l-wait'); if (demo && !gone) openBoxes([S.boxOf({ id: 'tumble', item: 'char.tumble', kind: 'character', name: 'Tumble' }), ...samples()]); if (!(navigator as any).connection?.saveData) fetchGame(); if (back && !phone) void go(); });
 
   return () => {
-    gone = true; turn++; stop.abort(); observer?.disconnect(); unlisten(); walking?.free(); walking = null; scene?.free(); scene = null;
+    gone = true; clearTimeout(airT); turn++; stop.abort(); observer?.disconnect(); unlisten(); walking?.free(); walking = null; scene?.free(); scene = null;
     root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit); root.removeEventListener('input', onType);
     removeEventListener('keydown', onKey); removeEventListener('resize', size); removeEventListener('fallrush', onGame);
     top.style.display = foot.style.display = ''; document.title = title;

@@ -42,6 +42,7 @@ const P = {
   watch: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6', gear: 'M12 8a4 4 0 100 8 4 4 0 000-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2', swap: 'M4 8h14l-4-4M20 16H6l4 4',
   lock: 'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3', check: 'M4 12l6 6L20 6', users: 'M9 11a4 4 0 100-8 4 4 0 000 8M2 21a7 7 0 0114 0M17 11a3 3 0 100-6M22 20a6 6 0 00-5-6', shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', next: 'M9 5l7 7-7 7',
   sound: 'M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 010 6M18.500 6.500a8 8 0 010 11', mute: 'M4 9v6h4l5 4V5L8 9zM17 9.500l5 5M22 9.500l-5 5', save: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  bet: 'M12 5c4.400 0 8 1.300 8 3s-3.600 3-8 3-8-1.300-8-3 3.600-3 8-3M4 8v4c0 1.700 3.600 3 8 3s8-1.300 8-3V8M4 12v4c0 1.700 3.600 3 8 3s8-1.300 8-3v-4',
   pic: 'M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15 8.500v.1',
   clock: 'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3', close: 'M6 6l12 12M18 6L6 18', crown: 'M4 18h16l1-10-5 4-4-7-4 7-5-4z', help: 'M12 3a9 9 0 100 18 9 9 0 000-18M9.5 9.5a2.5 2.5 0 113.5 2.3c-.7.3-1 .8-1 1.7M12 16.8v.2', me: 'M12 12a4 4 0 100-8 4 4 0 000 8M4 21a8 8 0 0116 0',
 };
@@ -120,7 +121,7 @@ export function board(b: Board | null | undefined, tab: string, me: { name: stri
   return scr('board', bLow, 'l-side-dark', `${top('Leaderboard', b ? `<span class="l-s l-time">${ic('clock', 18)}${b.season.name}, ${left(b.season)}</span>` : '')}<div class="l-body">
     <div class="l-lead">${first && tab !== 'near' ? `${em(first.tier, 250, 'l-pop')}<div class="l-p l-cut"><b class="l-h3">${esc(first.name)}</b><span class="l-s">${week ? 'Most points this week' : '1st this season'}</span></div>` : b === undefined ? '' : `<img class="l-hero2" src="${me.img}" alt="">`}</div>
     <div class="l-table">${body}${own}</div>
-    <div class="l-tabs">${TABS.map(([k, t]) => `<button class="l-p" data-tab="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}<div class="l-p l-unf">${em(6, 92)}<b class="l-h3">Unfallen</b><span class="l-s">The top 10 with 2,400 points or more. Given every day at 00:00 UTC.</span></div><a class="l-p l-more" href="/season" data-link><b class="l-h3">Predictors and Drop MVPs</b><span class="l-s">This week's other boards ${ic('next', 16)}</span></a></div></div>`);
+    <div class="l-tabs">${TABS.map(([k, t]) => `<button class="l-p" data-tab="${k}" aria-pressed="${k === tab}">${t}</button>`).join('')}<div class="l-p l-unf">${em(6, 92)}<b class="l-h3">Unfallen</b><span class="l-s">The top 10 with 2,400 points or more. Given every day at 00:00 UTC.</span></div></div></div>`);
 }
 
 // ------------------------------------------------------------------ Rushlings, titles, clouds, confetti

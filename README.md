@@ -161,7 +161,7 @@ pnpm install
 bash scripts/p1-check.sh            # rush-core: native tests, WASM build, cross-target vectors (cargo --offline: fetch crates first)
 bash scripts/p5-local-hybrid.sh     # a local match: game server + local validator + keeper
 node packages/chain/scripts/build.mjs                         # the browser chain bundle
-(cd web/app && node scripts/assets.mjs && npx vite build)     # /play /live /receipt /replay /me /season /arenas
+(cd web/app && node scripts/assets.mjs && npx vite build)     # lobby (LOBBY=1), /play /live /receipt /replay /arenas
 ```
 
 </details>
@@ -175,7 +175,7 @@ crates/rush-core/     integer 3D physics + game rules → sBPF, WASM, native
 client-unity/         Unity 6 WebGL client: prediction, rendering, UI
 packages/chain/       browser bundle: guest wallet, session keys, inputs, bets, sealed picks
 tools/keeper/         arena keeper: match setup, crank, settlement, archive
-web/                  fallrush.fun landing, /live, /receipt, /replay, /me, /season
+web/                  fallrush.fun landing, /live, /receipt, /replay and the lobby
 maps/                 map blobs: BlockPartyDash = Capsule Run, GooTower, StarScramble = Star Fountain, CrumbleShelf = Lid Flip
 docs/                 design docs, decisions, test proofs
 ```
