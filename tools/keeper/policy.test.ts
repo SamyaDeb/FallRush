@@ -360,3 +360,16 @@ test("dropqTopup: tops up below 3 matches of fees, to 12; keeps the wallet reser
   assert.equal(P.dropqTopup(rent, rent, 3e9), 72_000_000); // only rent
   assert.equal(P.dropqTopup(rent, rent, 500_000_000 + 71_999_999), 0); // the wallet would drop under 0.5 SOL
 });
+
+// ------------------------------------------------------------------ the lobby's bot mix
+test("botMixOf: only a known mix from the server, and only when switched on", () => {
+  assert.equal(P.botMixOf({ botMix: 0 }, true), 0);
+  assert.equal(P.botMixOf({ botMix: 2 }, true), 2);
+  for (const h of [{ botMix: 1 }, { botMix: 3 }, { botMix: "0" }, {}, null, undefined]) assert.equal(P.botMixOf(h, true), 1);
+  assert.equal(P.botMixOf({ botMix: 0 }, false), 1);
+});
+test("botTiers: the same vectors as rush-core (bot_mix_matches_the_classic_rule…)", () => {
+  const row = (b: number, mix: number) => P.botTiers(new Uint8Array(32).fill(b), mix).map((t) => ({ Easy: 1, Normal: 2, Good: 3 } as any)[t]).join("");
+  assert.deepEqual([0, 1, 2].map((m) => row(7, m)), ["111111111111", "212231111111", "212221321211"]);
+  assert.deepEqual(P.botTiers(new Uint8Array(32), 0), []); // not dealt yet
+});

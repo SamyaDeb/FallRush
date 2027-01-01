@@ -970,7 +970,7 @@ namespace FallRush.Net
                 }
 
                 _log.WriteLine("{\"type\":\"match\",\"version\":1,\"matchId\":\"" + Sha256.Hex(d.MatchId) + "\",\"serial\":" + d.MatchSerial +
-                               ",\"practice\":true," + (d.JudgeMatch ? "\"judge\":true," : "") + (d.PrivateRoom ? "\"room\":true," : "") + (AllEligible ? "\"onchainAll\":true," : "") + "\"seed\":\"" + Sha256.Hex(d.MatchSeed) + "\",\"seedSource\":\"local\",\"rosterHash\":\"" + Sha256.Hex(d.RosterHashBytes) +
+                               ",\"practice\":true," + (d.JudgeMatch ? "\"judge\":true," : "") + (d.PrivateRoom ? "\"room\":true," : "") + (AllEligible ? "\"onchainAll\":true," : "") + "\"botMix\":" + d.LockedBotMix + ",\"seed\":\"" + Sha256.Hex(d.MatchSeed) + "\",\"seedSource\":\"local\",\"rosterHash\":\"" + Sha256.Hex(d.RosterHashBytes) +
                                "\",\"transcriptInit\":\"" + Sha256.Hex(d.TranscriptInit) + "\",\"players\":" + d.PlayerCount +
                                ",\"targets\":[" + string.Join(",", d.Targets) + "],\"deal\":{\"maps\":[" + string.Join(",", d.DealResult.Maps) + "],\"variants\":[" +
                                string.Join(",", d.DealResult.Variants) + "],\"modifiers\":[" + string.Join(",", d.DealResult.Modifiers) + "]},\"plan\":[" +

@@ -99,7 +99,7 @@ namespace FallRush.Tests
             foreach (var d in hz.Bumpers)
                 sweeps.Add(("bumper", (d.CenterZMm - d.RadiusMm) * 0.001f, (d.CenterZMm + d.RadiusMm) * 0.001f));
             var sections = Sections(map);
-            Assert.That(sections.Count, Is.EqualTo(5));
+            Assert.That(sections.Count, Is.EqualTo(6), "doc 26: six sections since the Hop Field's halfway checkpoint");
             for (var k = 0; k < sections.Count; k++)
             {
                 var (z0, z1) = sections[k];
@@ -109,7 +109,7 @@ namespace FallRush.Tests
             }
         }
 
-        /// <summary>Every section 0…4 has at least one route the bots can use (both variants: no route needs a door the variant keeps shut).</summary>
+        /// <summary>Every section 0…5 has at least one route the bots can use (both variants: no route needs a door the variant keeps shut).</summary>
         [Test]
         public void EverySection_HasARoute([Values(0, 1)] int variant)
         {

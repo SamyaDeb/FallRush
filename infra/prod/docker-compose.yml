@@ -92,7 +92,7 @@ services:
     <<: *node
     container_name: fallrush-keeper-1
     command: ["node", "--experimental-strip-types", "--no-warnings", "tools/keeper/daemon.ts"]
-    environment: { ARENA: "2", LOG_DIR: /logs, ARCHIVE: /archive, STATUS_PORT: "3111", ONCHAIN_ALL: "${FC_ONCHAIN_ALL_A2:-1}" }
+    environment: { ARENA: "2", LOG_DIR: /logs, ARCHIVE: /archive, STATUS_PORT: "3111", ONCHAIN_ALL: "${FC_ONCHAIN_ALL_A2:-1}", BOT_MIX: "${BOT_MIX:-0}" }
     ports: ["127.0.0.1:3111:3111"]
     volumes: ["./logs/gs1:/logs:ro", "./archive:/archive", "./secrets/game-authority.json:/secrets/game-authority.json:ro", "./keys:/app/tools/keeper/.keys"]
     cpus: 1.0 # fullchain: the crank signs + sends ~50 tx/s (0.25 starved the event loop: 0.2x real time)
@@ -103,7 +103,7 @@ services:
     container_name: fallrush-keeper-2
     profiles: ["gs2"]
     command: ["node", "--experimental-strip-types", "--no-warnings", "tools/keeper/daemon.ts"]
-    environment: { ARENA: "3", LOG_DIR: /logs, ARCHIVE: /archive, STATUS_PORT: "3111", ONCHAIN_ALL: "${FC_ONCHAIN_ALL_A3:-1}" }
+    environment: { ARENA: "3", LOG_DIR: /logs, ARCHIVE: /archive, STATUS_PORT: "3111", ONCHAIN_ALL: "${FC_ONCHAIN_ALL_A3:-1}", BOT_MIX: "${BOT_MIX:-0}" }
     ports: ["127.0.0.1:3113:3111"]
     volumes: ["./logs/gs2:/logs:ro", "./archive:/archive", "./secrets/game-authority.json:/secrets/game-authority.json:ro", "./keys:/app/tools/keeper/.keys"]
     cpus: 1.0 # fullchain: the crank signs + sends ~50 tx/s (0.25 starved the event loop: 0.2x real time)

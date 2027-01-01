@@ -171,6 +171,11 @@ fn emit<H: Hasher>(w: &mut World, h: &mut H, ev: &mut StepEvents, tag: u8, round
 /// `LockRoster`: bots fill every free slot below `size` (4…12), bot tiers from the seed, round targets, the deal and
 /// the transcript init. `roster_hash` comes from `transcript::roster_hash`. DEAL follows after the dealing phase.
 pub fn start_match<H: Hasher>(w: &mut World, lobby: &MapView, seed: &[u8; 32], size: u8, roster_hash: &[u8; 32], h: &mut H) {
+    start_match_mix(w, lobby, seed, size, roster_hash, deal::mix::CONTENDER, h)
+}
+
+/// [`start_match`] with the lobby's bot mix ([`deal::mix`]): it changes the bots' tiers and nothing else.
+pub fn start_match_mix<H: Hasher>(w: &mut World, lobby: &MapView, seed: &[u8; 32], size: u8, roster_hash: &[u8; 32], mix: u8, h: &mut H) {
     let now = w.tick;
     let mut size = (size as usize).clamp(rules::targets::MIN_PLAYERS as usize, MAX_PLAYERS);
     for i in 0..MAX_PLAYERS {
@@ -187,7 +192,7 @@ pub fn start_match<H: Hasher>(w: &mut World, lobby: &MapView, seed: &[u8; 32], s
         d.alive |= 1 << i;
         if w.players[i].is_bot() {
             d.bots |= 1 << i;
-            w.players[i].bot.tier = deal::bot_tier(h, seed, i as u8);
+            w.players[i].bot.tier = deal::bot_tier_mix(h, seed, i as u8, mix);
         }
     }
     d.targets = rules::targets::round_targets(size as i32).unwrap_or([1, 1, 1, 1]);

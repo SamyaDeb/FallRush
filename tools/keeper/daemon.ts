@@ -11,7 +11,8 @@
 //   before a minting finalize; ensureFinal (no non-final Match left with bets; MarketBusy recovery); runFinal cleans up
 //   in a finally; orphaned full matches abort; seasons pause at the commit cap. Decisions: policy.ts (+ policy.test.ts).
 //   P2_NET=devnet ARENA=2 LOG_DIR=/logs/gs1 ARCHIVE=/archive STATUS_PORT=3111 node --experimental-strip-types tools/keeper/daemon.ts
-import { PublicKey, Transaction, SystemProgram } from "@solana/web3.js";
+import { PublicKey, Transaction, TransactionInstruction, SystemProgram } from "@solana/web3.js";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { mkdirSync, appendFileSync, writeFileSync, readFileSync, existsSync, readdirSync, statSync, copyFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
@@ -34,6 +35,9 @@ const POLL_MS = Number(process.env.POLL_MS ?? 200);
 const DRIVE_MS = Number(process.env.DRIVE_MS ?? 6000);
 const WAIT_HUMANS_S = Number(process.env.WAIT_HUMANS_S ?? 4);
 const MM = process.env.MM !== "0";
+// doc 26: the lobby's bot mix reaches the program (start_sim_mix). Off (default) = every match has the default mix, as
+// before; switch it on only after the program upgrade that has start_sim_mix
+const BOT_MIX = process.env.BOT_MIX === "1";
 const ACTION = process.env.ACTION === "1"; // P5 0.3: finalize with the post-undelegate Magic Action (mint_rewards)
 const ACTION_WAIT_S = Number(process.env.ACTION_WAIT_S ?? 60);
 const SEALED = process.env.SEALED !== "0"; // P6: sealed Champion bets (escrow + private book on the TEE)
@@ -168,12 +172,18 @@ async function baseOwner(k: PublicKey) { for (let i = 0; i < 6; i++) { try { con
 async function arenaAcc(): Promise<any> { for (;;) { try { return await pe.account.arena.fetch(arena); } catch (e) { log({ ev: "arena_read_failed", err: String(e).slice(0, 200) }); await sleep(2000); } } }
 const ZERO = PublicKey.default.toBase58();
 
+/** `start_sim`, or `start_sim_mix(mix)` (the same accounts + one byte) for a lobby whose mix is not the default. */
+async function startSimIx(matchPda: PublicKey, lobbyMap: PublicKey, mix: number): Promise<TransactionInstruction> {
+  const ix = await pe.methods.startSim().accountsPartial({ authority: wallet.publicKey, arena, world, matchAccount: matchPda, lobbyMap }).instruction();
+  if (mix !== 1) ix.data = Buffer.concat([createHash("sha256").update("global:start_sim_mix").digest().subarray(0, 8), Buffer.from([mix])]);
+  return ix;
+}
 /** The market maker (labelled "mm"): seeds each market once its window opens. */
-function mmWatcher(matchPda: PublicKey, tiers: (string | undefined)[], mlog: any[], judge = false, full = false, humanSlots: number[] | null = null) {
+function mmWatcher(matchPda: PublicKey, tiersOf: (m: any) => (string | undefined)[], mlog: any[], judge = false, full = false, humanSlots: number[] | null = null) {
   const mm = key("mm");
   let stopped = false;
   const done = new Set<string>();
-  const seed = async (tag: string, k: number, slots: number[]) => {
+  const seed = async (tag: string, k: number, slots: number[], tiers: (string | undefined)[]) => {
     if (done.has(tag)) return;
     done.add(tag);
     const r = await E.mmSeed(mm, ARENA, k, matchPda, slots, tiers, k === 0 ? 1n : 2n);
@@ -192,7 +202,7 @@ function mmWatcher(matchPda: PublicKey, tiers: (string | undefined)[], mlog: any
           // review: the World is read only near the Final (full mode sets 0x20 for the whole match: no 2.5 req/s from R1)
           const wi = finalMode && !done.has("final") && ((m.flags & 0x40) !== 0 || m.currentRound >= 3) ? await er.getAccountInfo(world, "processed") : null;
           const plan = P.mmSeeds({ status: s, currentRound: m.currentRound, flags: m.flags, alive }, { judge, full, humanSlots, worldRound: wi?.data[139], worldPhase: wi?.data[199] });
-          for (const x of plan) await seed(x.tag, x.k, alive);
+          for (const x of plan) await seed(x.tag, x.k, alive, tiersOf(m));
         }
       } catch {}
       await sleep(400);
@@ -745,13 +755,17 @@ async function driveMatch(matchHex: string, jsonl: string | null, resumed: boole
     }
     sw = sealedWatcher(matchPda, mlog, out);
   }
+  const mix = P.botMixOf(h, BOT_MIX && full);
   let mmw: { stop: () => Promise<void> } | null = null;
   const mmLog: any[] = [];
   // P6 (D-OTHER): the market maker seeds only when a human is seated (no seeded pools on bot-only matches)
   const humansInRoster = (h?.roster ?? []).filter((r: any) => r.bot === false).length;
   out.humansInRoster = humansInRoster;
   if (MM && !["completed", "aborted"].includes(statusName(m)) && (humansInRoster > 0 || !h)) {
-    const tiers = (h?.roster ?? []).map((r: any) => (r.bot ? r.tier : undefined));
+    // the bots that play: in full mode the program rolls their tiers from the match's VRF seed and the mix (not the
+    // Classic roster's seed); before the deal nobody knows them, so every bot weighs the same
+    const classicTiers = (h?.roster ?? []).map((r: any) => (r.bot ? r.tier : undefined));
+    const tiers = (m: any) => (full ? P.botTiers(m.vrfSeed, mix) : classicTiers);
     const humanSlots = h?.roster ? h.roster.filter((r: any) => r.bot === false).map((r: any) => Number(r.slot)) : null;
     mmw = mmWatcher(matchPda, tiers, mmLog, judge, full, humanSlots);
   }
@@ -805,7 +819,8 @@ async function driveMatch(matchHex: string, jsonl: string | null, resumed: boole
       out.ensureFinal = await ensureFinal(matchPda, 6, true, mlog);
     } else if (full && !(m.flags & 0x20) && !["completed", "aborted"].includes(statusName(m))) {
       stage("start_sim", { humans: out.humans });
-      out.sigs.startSim = (await act("start_sim", async () => sendEr([cu(400_000), await pe.methods.startSim().accountsPartial({ authority: wallet.publicKey, arena, world, matchAccount: matchPda, lobbyMap: maps[4] }).instruction()], [wallet], "start_sim"), mlog)).sig;
+      out.sigs.startSim = (await act("start_sim", async () => sendEr([cu(400_000), await startSimIx(matchPda, maps[4], mix)], [wallet], "start_sim"), mlog)).sig;
+      out.botMix = mix;
     } else if (!(m.flags & 0x40) && !(m.flags & 0x20) && !["completed", "aborted"].includes(statusName(m))) {
       if (!jsonl) {
         // resumed without the server's log: the Classic rounds cannot be bridged; abort (markets refund)

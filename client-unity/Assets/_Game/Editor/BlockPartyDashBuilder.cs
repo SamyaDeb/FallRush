@@ -20,9 +20,10 @@ using UnityEngine.SceneManagement;
 /// <item>Wave Gates (z 54…62, a 10 m choke): five 1.8 m grille doors in a wall at z 58.6 lifting in a travelling wave
 /// (always ≥ 1 open; variant = wave direction), one ROLLING_BALL crossing the approach at z 55.5 (knocks you
 /// sideways into the crowd; variant = period / speed).</item>
-/// <item>S2 Hop Field (z 62…104, over the void): centre column of eleven bobbing blocks (gaps ≈ 1.5 m; variant A
-/// vertical / B lateral), two outer columns of nine static 2 m blocks at x ±4.6 (gaps 2.3–2.4 m, rises ≤ 0.3 m); a
-/// gantry at z 83 with one MALLET over each column swinging across it. CP2 (z 104…108).</item>
+/// <item>S2 Hop Field (z 62…120, over the void; made easier 2027-01-01, doc 26): two halves of 27 m with a solid rest
+/// deck and CP2 between them (z 89…93). Per half a centre column of seven bobbing blocks (gaps 1.275 m; variant A
+/// vertical / B lateral) and two outer columns of five long static blocks at x ±4.6 (gaps 1.8 m, rises ≤ 0.3 m); a gantry
+/// at z 106.5 with one MALLET over each column swinging across it. CP3 (z 120…124).</item>
 /// <item>S3 Sweep Pad (z 108…132): static disc r 9.3 m with a hub pillar, two SWEEPER arms (9 m) turning in opposite
 /// directions: low (0.35 m, jump) and high (0.95 m, dive under). CP3 (z 132…136).</item>
 /// <item>Mallet Run (z 136…166, a 7 m choke): bridge with 0.4 m rails under three MALLETs swinging along it
@@ -44,6 +45,8 @@ public static class BlockPartyDashBuilder
     private const float Y1 = 5f;                     // deck height after the slope
     private const float SlopeZ0 = 14f, SlopeZ1 = 50f; // S1 Gumball Slope
     private static readonly float[] BallLaneX = { -4.8f, -2.4f, 0f, 2.4f, 4.8f };
+    // Do not thin these lanes to help new players: bots lose most of their time here, so fewer balls speeds the bots up
+    // far more than it helps a person (doc 26 §6).
     // Lane tuning (G4.2c log in docs/proof/G4.2-capsule-run.md): A / B release periods (ticks) and speeds (mm/s).
     private static readonly int[] BallPeriodA = { 112, 126, 104, 134, 118 };
     private static readonly int[] BallPeriodB = { 122, 108, 130, 114, 138 };
@@ -53,21 +56,26 @@ public static class BlockPartyDashBuilder
     private const float GateWallZ = 58.6f, CrossBallZ = 55.5f;
     private static readonly float[] DoorX = { -4f, -2f, 0f, 2f, 4f };
 
-    private const float HopZ0 = 62f, HopZ1 = 120f, GantryZ = 91f; // G4.2c: 42 → 58 m (normal-bot median was 71 s)
+    private const float HopZ0 = 62f, HopZ1 = 120f; // G4.2c: 42 → 58 m (normal-bot median was 71 s)
+    // Easier round 1 (doc 26): a solid rest deck with a checkpoint splits the field into two halves of 27 m; the gantry
+    // stands in the middle of the second half only.
+    private const float MidZ0 = 89f, MidZ1 = 93f, HalfLen = MidZ0 - HopZ0, GantryZ = 106.5f;
+    private const int PerHalf = 7;
     private const float OuterX = 4.6f;
-    /// <summary>Centre column: 15 bobbing blocks, 3 m wide × 2.2 m deep, gaps 1.5625 m; block 7 sits under the gantry.</summary>
-    private const int CentreCount = 15;
-    private const float CentreDepth = 2.2f, CentreWidth = 3.0f;
-    private static readonly float CentreGap = (HopZ1 - HopZ0 - CentreCount * CentreDepth) / (CentreCount + 1);
-    private static readonly float[] CentreTop = { 0.3f, 0.6f, 0.9f, 1.2f, 0.9f, 0.6f, 0.9f, 0.6f, 0.9f, 1.2f, 0.9f, 0.6f, 0.9f, 0.6f, 0.3f };
-    private const int CentreMalletBlock = 7;
-    /// <summary>Outer columns: 13 static blocks (depth, gap before it, top above the deck); block 6 sits under the gantry.</summary>
-    // G4.2c: 2.2 m blocks, 2.22 m gaps (first cut 2.0–2.2 m blocks with 2.3–2.4 m gaps: reference bots landed 0.1–0.3 m
-    // short on the 2.4 m gaps, QA trace).
-    private static readonly float[] OuterDepth = { 2.2f, 2.0f, 2.2f, 2.0f, 2.2f, 2.0f, 2.2f, 2.0f, 2.2f, 2.0f, 2.2f, 2.0f, 2.0f };
-    private static readonly float[] OuterGap = { 2.2f, 2.2f, 2.2f, 2.2f, 2.2f, 2.2f, 2.2f, 2.2f, 2.2f, 2.2f, 2.2f, 2.2f, 2.2f }; // + 2.2 m to CP2
-    private static readonly float[] OuterTop = { 0.2f, 0.5f, 0.8f, 0.5f, 0.8f, 0.5f, 0.6f, 0.9f, 0.6f, 0.3f, 0.6f, 0.9f, 0.5f };
-    private const int OuterMalletBlock = 6;
+    /// <summary>Centre column: 7 bobbing blocks per half, 3 m wide × 2.4 m deep, gaps 1.275 m; block 10 sits under the gantry.</summary>
+    private const int CentreCount = 2 * PerHalf;
+    private const float CentreDepth = 2.4f, CentreWidth = 3.0f;
+    private const float CentreGap = (HalfLen - PerHalf * CentreDepth) / (PerHalf + 1);
+    private static readonly float[] CentreTop = { 0.3f, 0.6f, 0.9f, 1.2f, 0.9f, 0.6f, 0.3f, 0.3f, 0.6f, 0.9f, 0.6f, 0.9f, 0.6f, 0.3f };
+    private const int CentreMalletBlock = 10;
+    /// <summary>Outer columns: 5 static blocks per half, 2.4 m wide × 3.24 m long, gaps 1.8 m; block 7 sits under the gantry.</summary>
+    // Doc 26 §6: long blocks, not short gaps. With 2 m blocks and 1.6 m gaps a running jump overshot the block, and a
+    // simulated clumsy player fell more often than on the G4.2 field (2 m blocks, 2.2 m gaps).
+    private const int OuterPerHalf = 5, OuterCount = 2 * OuterPerHalf;
+    private const float OuterGap = 1.8f, OuterWidth = 2.4f;
+    private const float OuterDepth = (HalfLen - (OuterPerHalf + 1) * OuterGap) / OuterPerHalf;
+    private static readonly float[] OuterTop = { 0.2f, 0.5f, 0.8f, 0.5f, 0.2f, 0.2f, 0.5f, 0.8f, 0.5f, 0.2f };
+    private const int OuterMalletBlock = OuterPerHalf + 2;
 
     private const float PadZ = 135.5f, PadR = 9.3f, SweepArm = 9.0f;
     private const float RunZ0 = 152f, RunZ1 = 182f, RunHalfW = 3.5f;
@@ -81,22 +89,17 @@ public static class BlockPartyDashBuilder
 
     /// <summary>
     /// G4.6 render-only section tag (doc 17 §3.1 hue table, <c>PaletteTokens.Sections</c>) from the layout constants: the
-    /// z of an object's centre. Checkpoint decks belong to the section they end (CP1 → slope, CP2 → hop, CP3 → sweep, CP4 → mallet).
+    /// z of an object's centre. Checkpoint decks belong to the section they end (CP1 → slope, CP2 / CP3 → hop, CP4 → sweep, CP5 → mallet).
     /// </summary>
     public static string SectionAt(Vector3 p) => p.z < SlopeZ0 ? "start" : p.z < 54f ? "slope" : p.z < HopZ0 ? "gates" :
         p.z < 124f ? "hop" : p.z < RunZ0 ? "sweep" : p.z < BeltZ0 ? "mallet" : "belt";
 
     private static float SlopeY(float z) => Mathf.Clamp01((z - SlopeZ0) / (SlopeZ1 - SlopeZ0)) * Y1;
     private static float BeltY(float z) => Y1 + Mathf.Clamp01((z - BeltZ0) / (BeltZ1 - BeltZ0)) * BeltRise;
-    private static float CentreZ(int i) => HopZ0 + CentreGap + CentreDepth * 0.5f + i * (CentreDepth + CentreGap);
+    private static float HalfZ0(bool second) => second ? MidZ1 : HopZ0;
+    private static float CentreZ(int i) => HalfZ0(i >= PerHalf) + CentreGap + CentreDepth * 0.5f + i % PerHalf * (CentreDepth + CentreGap);
 
-    private static float OuterZ0(int i)
-    {
-        var z = HopZ0;
-        for (var k = 0; k < i; k++)
-            z += OuterGap[k] + OuterDepth[k];
-        return z + OuterGap[i];
-    }
+    private static float OuterZ0(int i) => HalfZ0(i >= OuterPerHalf) + OuterGap + i % OuterPerHalf * (OuterDepth + OuterGap);
 
     private static Transform _geo, _hz;
     private static Material _walk, _deck, _block, _wall;
@@ -233,12 +236,16 @@ public static class BlockPartyDashBuilder
         }
 
         foreach (var s in new[] { -1f, 1f })
-            for (var i = 0; i < OuterDepth.Length; i++)
+            for (var i = 0; i < OuterCount; i++)
             {
                 var z0 = OuterZ0(i);
                 var top = Y1 + OuterTop[i];
-                Box($"HopBlock{(s < 0 ? "L" : "R")}_{i}", new Vector3(s * OuterX, (top + Y1 - 2.5f) * 0.5f, z0 + OuterDepth[i] * 0.5f), new Vector3(2f, top - (Y1 - 2.5f), OuterDepth[i]), _block);
+                Box($"HopBlock{(s < 0 ? "L" : "R")}_{i}", new Vector3(s * OuterX, (top + Y1 - 2.5f) * 0.5f, z0 + OuterDepth * 0.5f), new Vector3(OuterWidth, top - (Y1 - 2.5f), OuterDepth), _block);
             }
+
+        // ---------------- CP2, the rest deck halfway (z 89…93): a fall costs half the field, not all of it
+        Deck("HopMidDeck", -6f, 6f, MidZ0, MidZ1, Y1);
+        var cp2 = Checkpoint(2, new Vector3(0f, Y1 + 1.5f, MidZ0 + 0.8f), new Vector3(12f, 4f, 1.6f), Y1, MidZ0 + 2f, MidZ0 + 3.2f, 6f, false);
 
         // Gantry with one mallet over each column, swinging across it (x). Low point: head centre 0.55 m over the
         // block top; arm 3 m, ±50° (the outer and centre heads never meet).
@@ -260,9 +267,9 @@ public static class BlockPartyDashBuilder
 
         Gantry("HopGantry", GantryZ, 7.2f, Y1 - 3f, lowTop + 3.75f);
 
-        // ---------------- CP2 (z 104…108)
-        Deck("CP2Deck", -6f, 6f, HopZ1, 124f, Y1);
-        var cp2 = Checkpoint(2, new Vector3(0f, Y1 + 1.5f, 120.8f), new Vector3(12f, 4f, 1.6f), Y1, 122f, 123.2f, 6f, false);
+        // ---------------- CP3 (z 120…124)
+        Deck("CP3Deck", -6f, 6f, HopZ1, 124f, Y1);
+        var cp3 = Checkpoint(3, new Vector3(0f, Y1 + 1.5f, 120.8f), new Vector3(12f, 4f, 1.6f), Y1, 122f, 123.2f, 6f, false);
 
         // ---------------- S3 Sweep Pad (z 108…132)
         Deck("PadInDeck", -3f, 3f, 124f, PadZ - PadR + 0.6f, Y1);
@@ -276,9 +283,9 @@ public static class BlockPartyDashBuilder
             DestroyGeo($"SpinnerPost_{id}");
         KitBuilder.Prism(_geo, "SweepHub", new Vector3(0f, Y1 + 1.5f, PadZ), 0.6f, 1.5f, KitBuilder.Grape, collider: true).isStatic = true;
 
-        // ---------------- CP3 (z 132…136)
-        Deck("CP3Deck", -6f, 6f, 148f, RunZ0, Y1);
-        var cp3 = Checkpoint(3, new Vector3(0f, Y1 + 1.5f, 148.8f), new Vector3(12f, 4f, 1.6f), Y1, 150f, 151.2f, 6f, false);
+        // ---------------- CP4 (z 148…152)
+        Deck("CP4Deck", -6f, 6f, 148f, RunZ0, Y1);
+        var cp4 = Checkpoint(4, new Vector3(0f, Y1 + 1.5f, 148.8f), new Vector3(12f, 4f, 1.6f), Y1, 150f, 151.2f, 6f, false);
 
         // ---------------- Mallet Run (z 136…166, 7 m bridge, 0.4 m rails on its edges)
         Deck("MalletBridge", -RunHalfW, RunHalfW, RunZ0, RunZ1, Y1);
@@ -301,9 +308,9 @@ public static class BlockPartyDashBuilder
             Gantry($"RunGantry_{i}", MalletZ[i], 4.3f, Y1 - 3f, Y1 + 5.7f);
         }
 
-        // ---------------- CP4 (z 166…170; widened to 16 m so the side ledges connect)
-        Deck("CP4Deck", -LedgeX1, LedgeX1, RunZ1, BeltZ0, Y1);
-        var cp4 = Checkpoint(4, new Vector3(0f, Y1 + 1.5f, 182.6f), new Vector3(15.6f, 4f, 1.2f), Y1, 183.8f, 184.8f, 7.5f, false);
+        // ---------------- CP5 (z 182…186; widened to 16 m so the side ledges connect)
+        Deck("CP5Deck", -LedgeX1, LedgeX1, RunZ1, BeltZ0, Y1);
+        var cp5 = Checkpoint(5, new Vector3(0f, Y1 + 1.5f, 182.6f), new Vector3(15.6f, 4f, 1.2f), Y1, 183.8f, 184.8f, 7.5f, false);
 
         // ---------------- S4 Belt Climb (z 170…200, +6 m)
         var bPitch = Mathf.Atan2(BeltRise, BeltZ1 - BeltZ0) * Mathf.Rad2Deg;
@@ -342,13 +349,13 @@ public static class BlockPartyDashBuilder
         // ---------------- Finish (z 200…213)
         Box("FinishDeck", new Vector3(0f, FinishY - 0.5f, (BeltZ1 + FinishZ1) * 0.5f), new Vector3(14f, 1f, FinishZ1 - BeltZ1), KitBuilder.Mint);
         Box("FinishBackboard", new Vector3(0f, FinishY + 1.25f, FinishZ1 + 0.2f), new Vector3(14f, 2.5f, 0.4f), _wall);
-        var finish = Checkpoint(5, new Vector3(0f, FinishY + 5f, FinishZ), new Vector3(14f, 10f, 2f), FinishY, 224.5f, 226.5f, 6f, true);
+        var finish = Checkpoint(6, new Vector3(0f, FinishY + 5f, FinishZ), new Vector3(14f, 10f, 2f), FinishY, 224.5f, 226.5f, 6f, true);
         Arch();
 
         // ---------------- MapInfo, definition, course line, bot routes
         var info = new GameObject("MapInfo").AddComponent<MapInfo>();
         var def = SandboxBuilder.MapDefinitionAsset("BlockPartyDash", MapPoolV1.BlockPartyDash, "Race", KillY, new[] { 0, 1, 2, 3, 5 });
-        def.checkpointCount = 5;
+        def.checkpointCount = 6;
         def.targetDuration = new Vector2Int(85, 110);
         def.timerCapSeconds = 150;
         def.introSeconds = 3f;
@@ -375,7 +382,7 @@ public static class BlockPartyDashBuilder
             new Vector3(0, 0, 0), new Vector3(0, 0, SlopeZ0), new Vector3(0, Y1, SlopeZ1), new Vector3(0, Y1, HopZ1), new Vector3(0, Y1, RunZ0),
             new Vector3(0, Y1, BeltZ0), new Vector3(0, FinishY, BeltZ1), new Vector3(0, FinishY, FinishZ),
         };
-        var cps = new[] { cp1, cp2, cp3, cp4, finish };
+        var cps = new[] { cp1, cp2, cp3, cp4, cp5, finish };
         foreach (var cp in cps)
             cp.courseDistance = CourseDistance(info.courseLine, cp.transform.position);
         info.checkpoints = cps;
@@ -597,7 +604,7 @@ public static class BlockPartyDashBuilder
             r.Add(new BotRoute { Section = 0, Name = $"S1-slope{(x < 0 ? "L" : "R")}{Mathf.Abs(x):0.0}", Points = p.ToArray() });
         }
 
-        // Section 1: CP1 → CP2: a Wave Gates door (1…5, door index 1…5; 0 is the start gate) × a Hop Field column.
+        // Section 1: CP1 → the rest deck (CP2): a Wave Gates door (1…5, door index 1…5; 0 is the start gate) × a Hop Field column.
         for (var door = 0; door < DoorX.Length; door++)
         {
             var dx = DoorX[door];
@@ -611,18 +618,23 @@ public static class BlockPartyDashBuilder
             // The columns within reach of this door (≤ 4.6 m sideways): a diagonal across the whole deck is not a line
             // anyone takes (it was the only route over 1.25×, QA).
             if (Mathf.Abs(dx - 0f) <= OuterX)
-                r.Add(new BotRoute { Section = 1, Name = $"gate{door + 1}+hopC", Points = Join(Gates(), HopCentre()) });
+                r.Add(new BotRoute { Section = 1, Name = $"gate{door + 1}+hopC", Points = Join(Gates(), HopCentre(0)) });
             if (Mathf.Abs(dx + OuterX) <= OuterX)
-                r.Add(new BotRoute { Section = 1, Name = $"gate{door + 1}+hopL", Points = Join(Gates(), HopOuter(-1f)) });
+                r.Add(new BotRoute { Section = 1, Name = $"gate{door + 1}+hopL", Points = Join(Gates(), HopOuter(-1f, 0)) });
             if (Mathf.Abs(dx - OuterX) <= OuterX)
-                r.Add(new BotRoute { Section = 1, Name = $"gate{door + 1}+hopR", Points = Join(Gates(), HopOuter(1f)) });
+                r.Add(new BotRoute { Section = 1, Name = $"gate{door + 1}+hopR", Points = Join(Gates(), HopOuter(1f, 0)) });
         }
 
-        // Section 2: CP2 → CP3 across the Sweep Pad, left or right of the hub (the bar reflex jumps / dives).
+        // Section 2: the rest deck → CP3: the second half of a column, under the gantry.
+        r.Add(new BotRoute { Section = 2, Name = "mid+hopC", Points = HopCentre(1) });
+        r.Add(new BotRoute { Section = 2, Name = "mid+hopL", Points = HopOuter(-1f, 1) });
+        r.Add(new BotRoute { Section = 2, Name = "mid+hopR", Points = HopOuter(1f, 1) });
+
+        // Section 3: CP3 → CP4 across the Sweep Pad, left or right of the hub (the bar reflex jumps / dives).
         foreach (var s in new[] { -1f, 1f })
             r.Add(new BotRoute
             {
-                Section = 2, Name = $"sweep-{(s < 0 ? "left" : "right")}",
+                Section = 3, Name = $"sweep-{(s < 0 ? "left" : "right")}",
                 Points = new[]
                 {
                     W(s * 1.0f, Y1, 123f, WaypointAction.Run, 0, 0.8f), W(s * 2.0f, Y1, PadZ - PadR + 1.0f, WaypointAction.Run, 0, 0.8f),
@@ -632,18 +644,18 @@ public static class BlockPartyDashBuilder
                 },
             });
 
-        // Section 3: CP3 → CP4 under the mallets: wait in the pocket before each mallet until the run to the next pocket is clear.
+        // Section 4: CP4 → CP5 under the mallets: wait in the pocket before each mallet until the run to the next pocket is clear.
         var run = new List<Waypoint> { W(0f, Y1, RunZ0 + 0.2f, WaypointAction.Run, 0, 0.8f), W(0f, Y1, MalletZ[0] - 4.4f, WaypointAction.WaitClear, 1, 0.6f) };
         for (var i = 0; i + 1 < MalletZ.Length; i++)
             run.Add(W(0f, Y1, (MalletZ[i] + MalletZ[i + 1]) * 0.5f, WaypointAction.WaitClear, 1, 0.6f));
         run.Add(W(0f, Y1, RunZ1 - 1.4f, WaypointAction.Run, 0, 0.8f));
         run.Add(W(0f, Y1, 183.9f, WaypointAction.Run, 0, 1.0f));
-        r.Add(new BotRoute { Section = 3, Name = "mallet-run", Points = run.ToArray() });
+        r.Add(new BotRoute { Section = 4, Name = "mallet-run", Points = run.ToArray() });
 
-        // Section 4: CP4 → finish: the belt (left / centre / right, round one bumper each) or a ledge spring.
+        // Section 5: CP5 → finish: the belt (left / centre / right, round one bumper each) or a ledge spring.
         r.Add(new BotRoute
         {
-            Section = 4, Name = "belt-left",
+            Section = 5, Name = "belt-left",
             Points = new[]
             {
                 W(-3.3f, Y1, 184.9f, WaypointAction.Run, 0, 0.8f), W(-3.3f, BeltY(188.5f), 188.5f), W(-1.0f, BeltY(BumperXZ[0].y), BumperXZ[0].y),
@@ -652,7 +664,7 @@ public static class BlockPartyDashBuilder
         });
         r.Add(new BotRoute
         {
-            Section = 4, Name = "belt-centre",
+            Section = 5, Name = "belt-centre",
             Points = new[]
             {
                 W(0f, Y1, 184.9f, WaypointAction.Run, 0, 0.8f), W(0f, BeltY(195.5f), 195.5f), W(-2.2f, BeltY(BumperXZ[1].y), BumperXZ[1].y),
@@ -661,7 +673,7 @@ public static class BlockPartyDashBuilder
         });
         r.Add(new BotRoute
         {
-            Section = 4, Name = "belt-right",
+            Section = 5, Name = "belt-right",
             Points = new[]
             {
                 W(3.3f, Y1, 184.9f, WaypointAction.Run, 0, 0.8f), W(3.3f, BeltY(202.5f), 202.5f), W(1.0f, BeltY(BumperXZ[2].y), BumperXZ[2].y),
@@ -671,7 +683,7 @@ public static class BlockPartyDashBuilder
         foreach (var s in new[] { -1f, 1f })
             r.Add(new BotRoute
             {
-                Section = 4, Name = $"spring-{(s < 0 ? "left" : "right")}",
+                Section = 5, Name = $"spring-{(s < 0 ? "left" : "right")}",
                 Points = new[]
                 {
                     W(s * 4.6f, Y1, 183.9f, WaypointAction.Run, 0, 0.8f),
@@ -695,11 +707,13 @@ public static class BlockPartyDashBuilder
     }
 
     /// <summary>Hop Field centre: board each bobbing block in turn; on the block before the gantry wait until the next two blocks are clear of the mallet.</summary>
-    private static Waypoint[] HopCentre()
+    private static Waypoint[] HopCentre(int half)
     {
+        float z0 = half == 0 ? HopZ0 : MidZ1, z1 = half == 0 ? MidZ0 : HopZ1;
+        int first = half * PerHalf, end = first + PerHalf;
         // Line up first (from a door we would take off moving sideways and miss the block).
-        var p = new List<Waypoint> { W(0f, Y1, HopZ0 - 1.6f, WaypointAction.Run, 0, 0.4f), W(0f, Y1, HopZ0 - 0.35f, WaypointAction.JumpToPlatform, 0, 0.4f) };
-        for (var i = 0; i < CentreCount; i++)
+        var p = new List<Waypoint> { W(0f, Y1, z0 - 1.6f, WaypointAction.Run, 0, 0.4f), W(0f, Y1, z0 - 0.35f, WaypointAction.JumpToPlatform, first, 0.4f) };
+        for (var i = first; i < end; i++)
         {
             var top = Y1 + CentreTop[i];
             p.Add(W(0f, top, CentreZ(i), WaypointAction.Platform, i));
@@ -708,34 +722,36 @@ public static class BlockPartyDashBuilder
             // Take off 0.55 m past the middle (a running hop of ≈ 3.1 m lands on the next block's middle). From the front
             // edge it landed 1.4 m deep at full speed and slid off; from the middle the landing of the previous hop was
             // already past the take-off circle (QA traces).
-            p.Add(i + 1 < CentreCount
+            p.Add(i + 1 < end
                 ? W(0f, top, CentreZ(i) + 0.55f, WaypointAction.JumpToPlatform, i + 1, 0.4f)
                 : W(0f, top, CentreZ(i) + CentreDepth * 0.5f - 0.3f, WaypointAction.Jump, 0, 0.3f));
         }
 
-        p.Add(W(0f, Y1, HopZ1 + 1.2f, WaypointAction.Run, 0, 1.0f));
-        p.Add(W(0f, Y1, 122.4f, WaypointAction.Run, 0, 1.0f));
+        p.Add(W(0f, Y1, z1 + 1.2f, WaypointAction.Run, 0, 1.0f));
+        p.Add(W(0f, Y1, z1 + 2.4f, WaypointAction.Run, 0, 1.0f));
         return p.ToArray();
     }
 
     /// <summary>Hop Field outer column (static blocks, real jumps): land, jump at the front edge; before the gantry block wait until it is clear.</summary>
-    private static Waypoint[] HopOuter(float s)
+    private static Waypoint[] HopOuter(float s, int half)
     {
+        float a = half == 0 ? HopZ0 : MidZ1, b = half == 0 ? MidZ0 : HopZ1;
+        int first = half * OuterPerHalf, end = first + OuterPerHalf;
         var x = s * OuterX;
         // Line up on the column first (coming from a door we would take off moving sideways and fall short).
-        var p = new List<Waypoint> { W(x, Y1, HopZ0 - 1.7f, WaypointAction.Run, 0, 0.4f), W(x, Y1, HopZ0 - 0.25f, WaypointAction.Jump, 0, 0.25f) };
-        for (var i = 0; i < OuterDepth.Length; i++)
+        var p = new List<Waypoint> { W(x, Y1, a - 1.7f, WaypointAction.Run, 0, 0.4f), W(x, Y1, a - 0.25f, WaypointAction.Jump, 0, 0.25f) };
+        for (var i = first; i < end; i++)
         {
             var z0 = OuterZ0(i);
             var top = Y1 + OuterTop[i];
-            p.Add(W(x, top, z0 + Mathf.Min(1.0f, OuterDepth[i] * 0.5f), WaypointAction.Land, 0, 0.8f));
+            p.Add(W(x, top, z0 + Mathf.Min(1.0f, OuterDepth * 0.5f), WaypointAction.Land, 0, 0.8f));
             if (i == OuterMalletBlock - 1)
-                p.Add(W(x, top, z0 + OuterDepth[i] * 0.5f, WaypointAction.WaitClear, 3, 0.8f));
-            p.Add(W(x, top, z0 + OuterDepth[i] - 0.25f, WaypointAction.Jump, 0, 0.25f));
+                p.Add(W(x, top, z0 + OuterDepth * 0.5f, WaypointAction.WaitClear, 3, 0.8f));
+            p.Add(W(x, top, z0 + OuterDepth - 0.25f, WaypointAction.Jump, 0, 0.25f));
         }
 
-        p.Add(W(x * 0.8f, Y1, HopZ1 + 1.2f, WaypointAction.Run, 0, 1.0f));
-        p.Add(W(x * 0.4f, Y1, 122.4f, WaypointAction.Run, 0, 1.0f));
+        p.Add(W(x * 0.8f, Y1, b + 1.2f, WaypointAction.Run, 0, 1.0f));
+        p.Add(W(x * 0.4f, Y1, b + 2.4f, WaypointAction.Run, 0, 1.0f));
         return p.ToArray();
     }
 }
