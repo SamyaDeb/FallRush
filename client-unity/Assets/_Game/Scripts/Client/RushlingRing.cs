@@ -11,10 +11,13 @@ namespace FallRush.Client
     public sealed class RushlingRing : MonoBehaviour
     {
         public const float Radius = 2.7f;
-        private const float StepDeg = 360f / 12f;
+        /// <summary>The 13th place: Tumble (docs/22). White and unpainted until he is yours.</summary>
+        public const int TumbleAt = 12, Places = 13;
+        private int _count = 12;
+        private float StepDeg => 360f / _count;
 
-        private readonly RushlingVisuals[] _v = new RushlingVisuals[12];
-        private readonly bool[] _shown = { true, true, true, true, true, true, true, true, true, true, true, true };
+        private readonly RushlingVisuals[] _v = new RushlingVisuals[Places];
+        private readonly bool[] _shown = { true, true, true, true, true, true, true, true, true, true, true, true, false };
         private Camera _cam;
         private Vector3 _centre, _centreTarget;
         private float _angle, _angleTarget;
@@ -32,19 +35,22 @@ namespace FallRush.Client
             var r = go.AddComponent<RushlingRing>();
             r._cam = cam;
             var mat = Resources.Load<Material>("FallRush/Character");
-            for (var i = 0; i < 12; i++)
+            for (var i = 0; i < Places; i++)
             {
                 var root = new GameObject($"Rushling{i}").transform;
                 root.SetParent(go.transform, false);
                 var v = root.gameObject.AddComponent<RushlingVisuals>();
-                v.Build(i, i, mat, null);
-                v.SetVisible(true);
+                v.Build(i, i % 12, mat, null);
+                if (i == TumbleAt)
+                    v.SetCharacter(Characters.TumbleLook);
+                v.SetVisible(i < 12);
                 r._v[i] = v;
             }
 
             r._table = BuildTable(go.transform, mat);
             r.Layout(false, true);
-            r.Pick(GameSettings.CosmeticPreset, false);
+            r.ShowTumble(Characters.HasTumble);
+            r.Pick(Wearing, false);
             r._angle = r._angleTarget;
             return r;
         }
@@ -98,10 +104,51 @@ namespace FallRush.Client
                 _centre = _centreTarget;
         }
 
+        /// <summary>The place in the ring of what the player wears now.</summary>
+        public static int Wearing => Characters.IdOf(Characters.Mine) == Characters.Dino ? TumbleAt : GameSettings.CosmeticPreset;
+
+        /// <summary>Adds Tumble's place (missions are on, or he is yours already) and paints him once he is yours.</summary>
+        public void ShowTumble(bool on)
+        {
+            var n = on ? Places : 12;
+            _v[TumbleAt].SetUnpainted(!Characters.HasTumble);
+            _v[TumbleAt].SetCharacter(Characters.TumbleLook);
+            if (n == _count)
+                return;
+            _count = n;
+            var at = _picked < n ? _picked : 0;
+            _picked = -1;
+            _angle = -at * StepDeg;
+            Pick(at, false);
+        }
+
+        /// <summary>Another skin was picked: he shows it off.</summary>
+        public void TumbleSkinPicked()
+        {
+            _v[TumbleAt].SetCharacter(Characters.TumbleLook);
+            _v[TumbleAt].PlayEmote(1);
+        }
+
+        private bool _held;
+        private Vector3 _heldAt;
+        private float _heldScale;
+
+        /// <summary>You Claim: the picked one stands here (without its turntable), or back in the hub (null).</summary>
+        public void Hold(Vector3? at, float scale = 1f)
+        {
+            _held = at.HasValue;
+            if (_held)
+                _heldAt = at.Value;
+            _heldScale = scale;
+        }
+
+        /// <summary>The picked one plays an emote (1 wave, 2 dance, 3 cheer).</summary>
+        public void Emote(int id) => _v[_picked].PlayEmote(id);
+
         /// <summary>Turns the ring so <paramref name="preset"/> faces the camera.</summary>
         public void Pick(int preset, bool cheer = true)
         {
-            preset = ((preset % 12) + 12) % 12;
+            preset = (preset % _count + _count) % _count;
             if (preset == _picked)
                 return;
             // shortest turn from the current angle
@@ -133,7 +180,7 @@ namespace FallRush.Client
             var dt = Time.unscaledDeltaTime;
             var k = GameSettings.ReducedMotion ? 1f : 1f - Mathf.Exp(-dt * 7f);
             _angle = Mathf.Lerp(_angle, _angleTarget, k);
-            _centre = Vector3.Lerp(_centre, _centreTarget, k);
+            _centre = Vector3.Lerp(_centre, _held ? _heldAt : _centreTarget, k);
             _soloT = Mathf.MoveTowards(_soloT, _solo ? 1f : 0f, dt * 3f);
             var f = _cam.transform.forward;
             f.y = 0f;
@@ -143,11 +190,11 @@ namespace FallRush.Client
             if (_table != null)
             {
                 _table.position = _centre;
-                _table.localScale = Vector3.one * Mathf.Lerp(1f, 0.42f, _soloT);
+                _table.localScale = Vector3.one * Mathf.Lerp(1f, _held ? 0.24f : 0.42f, _soloT);
                 _table.rotation = Quaternion.Euler(0f, frontYaw + _angle, 0f);
             }
 
-            for (var i = 0; i < 12; i++)
+            for (var i = 0; i < Places; i++)
             {
                 var a = (frontYaw + _angle + i * StepDeg) * Mathf.Deg2Rad;
                 var dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
@@ -158,7 +205,7 @@ namespace FallRush.Client
                 var yaw = Mathf.Atan2(toCam.x, toCam.z) * Mathf.Rad2Deg;
                 // the back of the ring faces outwards (a crowd around a turntable), the front ones face the camera
                 var facing = Mathf.Abs(Mathf.DeltaAngle(a * Mathf.Rad2Deg, frontYaw)) < 70f ? yaw : a * Mathf.Rad2Deg;
-                var visible = !_solo || picked || _soloT < 0.5f;
+                var visible = i < _count && (!_solo || picked || _soloT < 0.5f);
                 if (_shown[i] != visible)
                 {
                     _shown[i] = visible;
@@ -167,7 +214,7 @@ namespace FallRush.Client
 
                 if (!visible)
                     continue;
-                _v[i].transform.localScale = Vector3.one * (picked ? Mathf.Lerp(1.15f, 1.6f, _soloT) : 0.92f);
+                _v[i].transform.localScale = Vector3.one * (picked ? Mathf.Lerp(1.15f, _held ? _heldScale : 1.6f, _soloT) : 0.92f);
                 _v[i].Drive(feet, Vector3.zero, MotorState.Grounded, (byte)Mathf.RoundToInt(Mathf.Repeat(facing, 360f) / 360f * 256f), 0, dt);
             }
         }

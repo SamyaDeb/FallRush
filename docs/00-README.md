@@ -15,6 +15,8 @@ Built for **MagicBlock Solana Blitz V10** (Entertainment Finance). Window: Nov 2
 | 15 | [Decisions & Risks](15-DECISIONS-AND-RISKS.md) | ADR log (approved and pending), risk register |
 | 01 | [GDD](01-GDD.md) | Rounds, modes, movement, Chaos Capsules, Fan Picks, progression, UX |
 | 17 | [Art Direction](17-ART-DIRECTION.md) | Rushlings, world, palette, shading, feel, UI, audio, originality guardrails |
+| 21 | [Characters and skins](21-CHARACTERS-AND-SKINS.md) | Tumble and his 7 skins are live (2027-01-01); 6 more characters and the other skins are proposed |
+| 22 | [You Claim](22-MISSIONS-AND-CLAIM.md) | Live: missions, the reward chest, how players get Tumble |
 | 08 | [Maps & Obstacle Kit](08-MAP-DESIGN.md) | 4 (+1) maps, deterministic hazard kit, QA |
 | 02 | [PRD](02-PRD.md) | Requirements, priorities, acceptance criteria |
 | 03 | [Architecture](03-TECHNICAL-ARCHITECTURE.md) | System diagram, source of truth, repo layout |

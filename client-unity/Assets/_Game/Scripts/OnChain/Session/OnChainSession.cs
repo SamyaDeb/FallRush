@@ -30,6 +30,8 @@ namespace FallRush.OnChain
         public int WantSlot = -1;
         /// <summary>Hybrid pre-join: the Classic match id (hex) whose arena lobby to join.</summary>
         public string MatchHex;
+        /// <summary>The match's id as the server named it, pre-joined or not. Only for showing and remembering it.</summary>
+        public string ServerMatchHex;
         public bool Spectate;
         /// <summary>fullchain: the arena plays the whole match (rounds 1–4, <c>fonc</c> <c>"all":true</c>): the map follows
         /// the World's <c>map_key</c> (scene + prediction blob per round), the feed reads the World's director, and the

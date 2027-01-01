@@ -38,6 +38,7 @@ namespace FallRush.Net
         private bool _loadingScene;
         private readonly HashSet<ulong> _viewers = new HashSet<ulong>();
         private readonly Dictionary<ulong, float> _rxAt = new Dictionary<ulong, float>();
+        private readonly Dictionary<ulong, (string item, string wallet)> _viewerCharacter = new Dictionary<ulong, (string, string)>();
         private readonly Dictionary<ulong, (string name, byte[] token, byte preset, byte tier)> _viewerHello = new Dictionary<ulong, (string, byte[], byte, byte)>();
         private uint _evtSeq;
         private bool _matchDirty, _stateDirty;
@@ -314,6 +315,20 @@ namespace FallRush.Net
                     OnMatchChanged();
                 }
             }
+
+            while (CharacterCheck.Results.TryDequeue(out var cc))
+            {
+                // docs/22: Tumble, confirmed by the missions server (looks only, so a late answer may still land in a match)
+                var slot = _sim.Core.FindSlot(cc.client);
+                Debug.Log($"[gs] character client={cc.client} slot={slot}: {cc.why}");
+                if (cc.character == 0 || slot < 0)
+                    continue;
+                Director.Characters[slot] = cc.character;
+                if (Director.Roster[slot].Occupied && !Director.Roster[slot].Bot)
+                    Director.Roster[slot].Character = cc.character;
+                OnMatchChanged();
+            }
+
             if (Director.MatchId != null && Director.MatchSerial != _loggedSerial && Director.Phase >= MatchPhase.RosterLocked)
             {
                 OpenLog();
@@ -598,6 +613,8 @@ namespace FallRush.Net
                 {
                     _viewers.Add(clientId);
                     _viewerHello[clientId] = (hello.Name, hello.Token, hello.CosmeticPreset, hello.SkillTier);
+                    if (CharacterCheck.IdOf(hello.ShellAsset) != 0)
+                        _viewerCharacter[clientId] = (hello.ShellAsset, hello.ShellWallet);
                     Debug.Log($"[gs] client={clientId} watches (match in progress; no late joiners) viewers={_viewers.Count}");
                 }
             }
@@ -606,10 +623,16 @@ namespace FallRush.Net
                 if (!Seat(clientId, hello.Name, hello.Token, hello.CosmeticPreset, hello.SkillTier))
                 {
                     if (_viewers.Contains(clientId))
+                    {
+                        if (CharacterCheck.IdOf(hello.ShellAsset) != 0)
+                            _viewerCharacter[clientId] = (hello.ShellAsset, hello.ShellWallet);
                         SendFullState(clientId);
+                    }
                     return;
                 }
-                if (!string.IsNullOrEmpty(hello.ShellAsset))
+                if (CharacterCheck.IdOf(hello.ShellAsset) != 0)
+                    CharacterCheck.Begin(clientId, hello.ShellAsset, hello.ShellWallet);
+                else if (!string.IsNullOrEmpty(hello.ShellAsset))
                     ShellCheck.Begin(clientId, hello.ShellAsset, hello.ShellWallet);
             }
 
@@ -661,7 +684,11 @@ namespace FallRush.Net
                     break; // the rest keep watching (lobby full)
                 _viewerHello.Remove(id);
                 if (Seat(id, h.name, h.token, h.preset, h.tier))
+                {
+                    if (_viewerCharacter.Remove(id, out var ch))
+                        CharacterCheck.Begin(id, ch.item, ch.wallet);
                     SendFullState(id);
+                }
             }
         }
 
@@ -687,6 +714,7 @@ namespace FallRush.Net
             if (_viewers.Remove(clientId))
             {
                 _viewerHello.Remove(clientId);
+                _viewerCharacter.Remove(clientId);
                 return;
             }
 
@@ -907,6 +935,7 @@ namespace FallRush.Net
                     Slot = (byte)i, Flags = f, Tier = r.Tier, Reason = r.Reason, EliminatedRound = r.EliminatedRound,
                     Places = r.Places ?? new byte[4], LateMask = late,
                     Preset = r.Occupied ? r.Preset : s.Bot ? CosmeticPresets.ForBot(i) : d.Presets[i],
+                    Character = r.Occupied ? r.Character : s.Bot ? (byte)0 : d.Characters[i],
                     Name = r.Occupied ? r.Name : s.Bot ? MatchDirector.BotNames[i % MatchDirector.BotNames.Length] : d.Names[i] ?? $"Player {i + 1}",
                 });
             }

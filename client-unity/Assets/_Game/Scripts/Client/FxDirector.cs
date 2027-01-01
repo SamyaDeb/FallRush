@@ -11,7 +11,8 @@ namespace FallRush.Client
     public sealed class FxDirector : MonoBehaviour
     {
         private static FxDirector s_Instance;
-        private ParticleSystem _dust, _streak, _puff, _ring, _confetti, _splash, _debris, _sparkle;
+        private ParticleSystem _dust, _streak, _puff, _ring, _confetti, _splash, _debris, _sparkle, _stars;
+        private string _starsFor;
         private Material _mat;
 
         public static FxDirector Get()
@@ -141,6 +142,13 @@ namespace FallRush.Client
             Burst(_dust, at + Vector3.up * 0.05f, n, 1.2f + impact * 1.8f, 0.4f, 0.28f + impact * 0.22f, 0.45f, new Color(0.97f, 0.95f, 1f, 0.85f));
         }
 
+        /// <summary>You Claim: the landing cloud in the colour you wear (your own landings only).</summary>
+        public void Dust(Vector3 at, float impact, Color tint)
+        {
+            var n = Mathf.RoundToInt(Mathf.Lerp(6f, 16f, impact) * (Reduced ? 0.5f : 1f));
+            Burst(_dust, at + Vector3.up * 0.05f, n, 1.2f + impact * 1.8f, 0.5f, 0.3f + impact * 0.22f, 0.5f, new Color(tint.r, tint.g, tint.b, 0.95f));
+        }
+
         public void SlideDust(Vector3 at) => Burst(_dust, at + Vector3.up * 0.04f, Reduced ? 1 : 2, 0.6f, 0.3f, 0.22f, 0.35f, new Color(0.97f, 0.95f, 1f, 0.7f));
 
         public void Streaks(Vector3 at, Vector3 dir)
@@ -201,6 +209,39 @@ namespace FallRush.Client
         }
 
         private static readonly Color[] Party = { UiKit.Magenta, UiKit.SunYellow, UiKit.Mint, UiKit.Sky, UiKit.Grape, Color.white };
+
+        private static readonly Color[] Candy = { UiKit.Hex(0xFF8CCB), UiKit.Hex(0x8AD8FF), UiKit.Hex(0xFFE27A), UiKit.Hex(0x9BF0CF), UiKit.Hex(0xCBA8FF) };
+
+        /// <summary>You Claim: your own winner's confetti ("confetti.star" = stars shoot up, "confetti.candy" = round candy rains down).</summary>
+        public void Confetti(Vector3 at, int count, string worn)
+        {
+            if (worn == null)
+            {
+                Confetti(at, count);
+                return;
+            }
+
+            var star = worn == "confetti.star";
+            if (_stars != null && _starsFor != worn)
+                Destroy(_stars.gameObject);
+            if (_stars == null || _starsFor != worn)
+                _stars = Make("Worn", star ? 1 : 0, 160, star ? 0.5f : 0.35f);
+            _starsFor = worn;
+            var n = Mathf.Min(150, Reduced ? count / 4 : count);
+            var p = new ParticleSystem.EmitParams { applyShapeToPosition = false };
+            for (var i = 0; i < n; i++)
+            {
+                var a = Random.value * Mathf.PI * 2f;
+                var d = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                p.position = star ? at + Vector3.up * 0.5f : at + d * (0.3f + Random.value * 2.2f) + Vector3.up * (2.2f + Random.value * 2.4f);
+                p.velocity = star ? d * (1.5f + Random.value * 4f) + Vector3.up * (4.5f + Random.value * 4f) : d * 0.4f + Vector3.down * Random.value;
+                p.startSize = star ? 0.2f + Random.value * 0.16f : 0.13f + Random.value * 0.09f;
+                p.startLifetime = 1.7f + Random.value * 0.8f;
+                p.startColor = star ? (i % 3 == 0 ? Color.white : UiKit.Hex(i % 3 == 1 ? 0xFFD21F : 0xFFB020)) : Candy[i % Candy.Length];
+                p.rotation = Random.value * 360f;
+                _stars.Emit(p, 1);
+            }
+        }
 
         public void Confetti(Vector3 at, int count)
         {

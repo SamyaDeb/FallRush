@@ -17,6 +17,9 @@ namespace FallRush.Shared
         public byte[] Places; // 4
         public byte LateMask;
         public byte Preset;   // G2.2 cosmetic preset id (CosmeticPresets), format v2
+        /// <summary>docs/22: the look worn (Characters.Look: character id + skin in the high half, 0 = the Rushling). On the wire the
+        /// preset byte's high half is the character (presets are 0–11), so v7 stays; its low half is then the skin, not the preset.</summary>
+        public byte Character;
         public string Name;
 
         public bool Has(byte f) => (Flags & f) != 0;
@@ -84,7 +87,7 @@ namespace FallRush.Shared
                 d[o++] = s.EliminatedRound;
                 Copy(s.Places, 4, d, ref o);
                 d[o++] = s.LateMask;
-                d[o++] = s.Preset;
+                d[o++] = (byte)(s.Character == 0 ? s.Preset & 0x0F : (s.Character & 0x0F) << 4 | s.Character >> 4);
                 var name = Utf8Clamp(s.Name, MatchSlotInfo.MaxName);
                 d[o++] = (byte)name.Length;
                 name.CopyTo(d.Slice(o));
@@ -161,7 +164,9 @@ namespace FallRush.Shared
                 e.EliminatedRound = s[o++];
                 e.Places = s.Slice(o, 4).ToArray(); o += 4;
                 e.LateMask = s[o++];
-                e.Preset = s[o++];
+                e.Preset = (byte)(s[o] & 0x0F);
+                e.Character = (byte)(s[o] >> 4 == 0 ? 0 : s[o] >> 4 | (s[o] & 0x0F) << 4);
+                o++;
                 int len = s[o++];
                 if (len > MatchSlotInfo.MaxName || s.Length - o < len || e.Slot >= Protocol.MaxPlayers || e.Reason > ElimReason.Disconnect || e.Tier > BotTier.Good)
                     return false;

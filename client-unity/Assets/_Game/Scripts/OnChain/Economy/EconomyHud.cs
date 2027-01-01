@@ -456,7 +456,7 @@ namespace FallRush.OnChain
             if (m != null && m.Slots != null)
                 foreach (var x in m.Slots)
                     if (x.Slot == s)
-                        return UiKit.Hex(CosmeticPresets.Get(x.Preset).Shell);
+                        return Characters.Dot(x);
             return UiKit.Grape;
         }
 

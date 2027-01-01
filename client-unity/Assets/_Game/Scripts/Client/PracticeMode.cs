@@ -98,6 +98,7 @@ namespace FallRush.Client
             root.SetParent(transform, false);
             _vis = root.gameObject.AddComponent<RushlingVisuals>();
             _vis.Build(0, _map.playerMaterial, _map.unlitMaterial);
+            _vis.SetCharacter(Characters.Mine);
             _vis.SetVisible(true);
             _camTarget = new GameObject("CameraTarget").transform;
             _camTarget.SetParent(transform, false);

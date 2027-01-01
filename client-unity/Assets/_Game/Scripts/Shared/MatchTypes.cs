@@ -85,6 +85,7 @@ namespace FallRush.Shared
         public ElimReason Reason;
         public BotTier Tier;
         public byte Preset;           // G2.2 cosmetic preset (hello for humans, CosmeticPresets.ForBot for bots)
+        public byte Character;        // docs/22: the character worn (humans, checked by the server), 0 = the Rushling
         public string Name;
         public byte[] Places;         // per round: place 1.. in that round's ranking, 0 = not played
         public bool[] Late;           // per round: missed the load timeout and spectated it

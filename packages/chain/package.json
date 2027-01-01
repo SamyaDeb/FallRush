@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Fall Rush browser chain bundle (fallrush-chain.js): burner + session keys, emulator / rollup transports, World intake for Unity",
   "scripts": {
-    "build": "node scripts/build.mjs",
+    "build": "node scripts/build.mjs && node scripts/build-claim.mjs",
+    "build:claim": "node scripts/build-claim.mjs",
     "test": "node --test --test-force-exit --test-concurrency=1 'test/*.test.ts'"
   },
   "dependencies": {
