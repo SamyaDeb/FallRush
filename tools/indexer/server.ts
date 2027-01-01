@@ -30,7 +30,7 @@ import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@sol
 import { Missions } from "./missions.ts";
 import { Ranks } from "./ranks.ts";
 import { readInputs } from "./played.ts";
-import { serverIdle, keeperIdle, idle, lowFlags, seasonPause, PUBLIC_PHASES, LOW_DEFAULTS } from "./policy.ts";
+import { emptyPick, serverIdle, keeperIdle, idle, lowFlags, seasonPause, PUBLIC_PHASES, LOW_DEFAULTS } from "./policy.ts";
 
 const PORT = Number(process.env.PORT ?? 3112);
 const ARCHIVE = process.env.ARCHIVE ?? "/archive";
@@ -536,7 +536,7 @@ async function matchmake(tier: string) {
   // split 20 people over two servers and filled both matches with bots); tiers only pick among the open lobbies
   const near = open.filter((x: any) => x.humans > 0).sort((a: any, b: any) => Math.abs(TIERS.indexOf(a.lobbyTier) - t) - Math.abs(TIERS.indexOf(b.lobbyTier) - t) || b.humans - a.humans)[0];
   if (near) return out(near, "nearest-tier lobby");
-  const empty = open.filter((x: any) => x.humans === 0)[0];
+  const empty = emptyPick(open);
   if (empty) return out(empty, "new lobby");
   // beta audit: both arenas are mid-match: an open Classic-only server (no on-chain Final) beats watching
   const classic = st.servers.filter((x: any) => x.up && x.url && x.classic && !x.room && !x.inMatch && PUBLIC_PHASES.has(x.phase) && x.humans < x.size && conns(x) < 12).sort((a: any, b: any) => b.humans - a.humans)[0];

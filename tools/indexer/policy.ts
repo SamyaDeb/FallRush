@@ -6,6 +6,9 @@ export const serverIdle = (sv: any) => !!(sv.up && sv.url && !sv.room && !sv.inM
 /** harden #6: an arena server's keeper must be idle too (its post-match tail, or a chain match the server dropped,
  * still holds the arena while the server already shows an empty lobby). Classic-only servers have no keeper. */
 export const keeperIdle = (sv: any) => sv.arena == null || !!sv.classic || (!!sv.keeper?.alive && sv.keeper.stage === "idle");
+/** Quick match, no lobby with people in it: an empty server whose arena is free comes first. On a busy arena (a match whose
+ * only player left plays on) the new match would wait 60 s and then run without the chain. */
+export const emptyPick = (open: any[]) => { const e = open.filter((x) => (x.humans ?? 0) === 0); return e.find(keeperIdle) ?? e[0]; };
 export const idle = (sv: any) => serverIdle(sv) && keeperIdle(sv);
 
 export type Low = { authority: number; treasury: number; funder: number };
