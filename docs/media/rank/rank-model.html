@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fall Rush ranks</title>
+<meta name="claude:search" content="Interactive design model of a seven-tier rank ladder for the party game Fall Rush: capsule badges from Bronze to Unfallen, a calculator that adds points after each match, sample game screens and a sample leaderboard. Candy-coloured toy look. Also called a ranked mode, tier system or ladder mock-up.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Varela+Round&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2a1250;--grape:#7b2ff7;--pink:#ff3ea5;--sun:#ffd21f;--mint:#5be3b5;--sky:#9cd2f5;--haze:#e3f3ff;--cream:#fff6e6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:var(--haze);color:var(--ink);font:17px/1.55 'Varela Round','Arial Rounded MT Bold',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,b.d,button,th{font-family:'Lilita One','Arial Rounded MT Bold',system-ui,sans-serif;font-weight:400;letter-spacing:.01em}
+h1{font-size:clamp(34px,5.4vw,52px);line-height:1.05;margin:0 0 12px}h2{font-size:clamp(28px,3.6vw,38px);line-height:1.08;margin:0 0 10px}h3{font-size:20px;margin:0 0 6px}
+p{margin:0 0 14px;max-width:66ch}
+.band{padding:clamp(32px,5vw,64px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.hero{background:linear-gradient(#66b5f2,#9cd2f5 70%,#ddeffb);padding-bottom:0;overflow:hidden}
+.steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:end;gap:clamp(3px,.8vw,10px);margin-top:20px}
+.step{text-align:center}.step svg{width:100%;max-width:130px;display:block;margin:0 auto -6px;position:relative}
+.step div{border:3px solid var(--ink);border-bottom:0;border-radius:14px 14px 0 0;padding:10px 2px 0;font:clamp(13px,1.6vw,19px)/1.1 'Lilita One',sans-serif;color:var(--ink)}
+.step small{display:block;font:13px/1.3 'Varela Round',sans-serif;margin-top:4px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+.card{background:#fff;border:3px solid var(--ink);border-radius:24px;box-shadow:0 7px 0 var(--ink);padding:20px}
+button{min-height:46px;padding:8px 16px;border:3px solid var(--ink);border-radius:16px;background:#fff;color:var(--ink);font-size:17px;cursor:pointer;box-shadow:0 4px 0 var(--ink)}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}button:focus-visible{outline:4px solid var(--grape);outline-offset:3px}
+button[aria-pressed=true]{background:var(--sun)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.bar{height:26px;border:3px solid var(--ink);border-radius:99px;background:#fff;overflow:hidden}.bar i{display:block;height:100%;background:var(--mint);border-radius:99px;transition:width .5s}
+.now{display:flex;gap:18px;align-items:center}.now>svg{width:132px;flex:none}.now>div{flex:1}
+.big{font:clamp(26px,4vw,38px)/1.05 'Lilita One',sans-serif}
+.up{display:inline-block;background:var(--ink);color:#fff;border-radius:12px;padding:3px 12px;font-family:'Lilita One',sans-serif;font-size:20px;min-height:36px}
+.up.lose{background:#b3144f}.up.win{background:#0c7a55}
+#log{list-style:none;margin:12px 0 0;padding:0;font-size:15px;min-height:130px}#log li{display:flex;justify-content:space-between;border-top:2px solid #e6def5;padding:4px 0}
+table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:10px 8px;text-align:right;border-bottom:2px solid #e6def5}th:first-child,td:first-child{text-align:left}th{font-size:16px}
+td b{font-family:'Lilita One',sans-serif;font-weight:400}.neg{color:#b3144f}.scroll{overflow-x:auto;border:3px solid var(--ink);border-radius:20px}
+.scroll table{min-width:620px}
+.screen{border:4px solid var(--ink);border-radius:22px;background:linear-gradient(#8ecbf4,#e3f3ff);padding:16px;min-height:330px;position:relative}
+.gcard{background:#fff;border:3px solid var(--rim,var(--grape));border-radius:18px;overflow:hidden;margin-bottom:12px}.gcard>h3{background:var(--rim,var(--grape));margin:0;padding:6px 14px;color:var(--ink)}.gcard>div{padding:12px 14px}
+.row{display:grid;grid-template-columns:30px 40px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 8px;border-radius:12px;font-size:16px}.row svg{width:38px}.row.me{background:var(--sun)}.row small{display:block;font-size:13px;line-height:1.2}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.t{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:6px 14px;align-items:center;margin-bottom:12px}
+.seg{display:flex;height:34px;border:3px solid var(--ink);border-radius:12px;overflow:hidden;background:#fff}.seg i{font:13px/28px 'Varela Round',sans-serif;text-align:center;color:var(--ink);overflow:hidden;white-space:nowrap}
+.note{font-size:15px}.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:18px 0}.facts b{font:clamp(34px,5vw,54px)/1 'Lilita One',sans-serif;display:block}
+.pop{animation:pop .5s}@keyframes pop{40%{transform:scale(1.18) rotate(-4deg)}}
+@media(max-width:860px){.cols,.three{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(4,minmax(0,1fr))}.step{margin-bottom:0}.step div{min-height:64px!important}.facts{grid-template-columns:minmax(0,1fr);gap:12px}.t{grid-template-columns:minmax(0,1fr)}.now>svg{width:96px}}
+@media(prefers-reduced-motion:reduce){.pop{animation:none}.bar i{transition:none}}
+</style></head><body>
+
+<section class="band hero"><div class="in">
+<h1>Seven ranks, 400 points each</h1>
+<p>Every match moves you. Bronze and Silver never lose points, and once you reach a rank you keep it until the season ends.</p>
+<div class="steps" id="steps"></div>
+</div></section>
+
+<section class="band" style="background:#fff"><div class="in">
+<h2>Try it: play some matches</h2>
+<p>Press how a match ended and watch the points move. These are the rules the plan proposes.</p>
+<div class="cols">
+<div>
+<h3>How did the match end?</h3><div class="btns" id="res"></div>
+<h3>Extras</h3><div class="btns"><button id="day" aria-pressed="false">First match today</button><button id="human" aria-pressed="false">Beat 2 real players</button></div>
+<h3>Jump to a rank</h3><div class="btns" id="jump"></div>
+<button id="season">End the season</button>
+</div>
+<div class="card" aria-live="polite">
+<div class="now" id="now"></div>
+<div class="bar" style="margin-top:14px"><i id="fill"></i></div>
+<div class="note" id="next" style="margin:6px 0 10px"></div>
+<span class="up" id="delta">Ready</span>
+<ul id="log"></ul>
+</div>
+</div></div></section>
+
+<section class="band" style="background:#ded1f9"><div class="in">
+<h2>What one match is worth</h2>
+<p>Higher ranks ask more of you. In Bronze every result counts double, so the first rank comes quickly.</p>
+<div class="scroll"><table><thead><tr><th>Your rank</th><th>Out in round 1</th><th>Round 2</th><th>Round 3</th><th>3rd</th><th>2nd</th><th>Crown</th><th>Left early</th></tr></thead><tbody id="tab"></tbody></table></div>
+<p class="note" style="margin-top:14px">Extras, in every rank: +5 for each real player you outlast, up to +25. In Bronze, Silver and Gold, the first match of the day adds +20. Leaving early or standing still earns neither.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Where players see it</h2>
+<p class="note">Names and scores on these screens are made up.</p>
+<div class="three">
+<div><h3>Play menu</h3><div class="screen"><div class="gcard" style="--rim:#4cc2ff"><h3>Quick match</h3><div><div class="now" id="menu"></div><div class="bar" style="margin:10px 0 4px"><i style="width:65%"></i></div><span class="note">35 points to Silver II</span></div></div><div class="gcard" style="--rim:#ffd43b"><h3>Season ends in 12 days</h3><div class="note">Best rank so far: Silver III. Reach Gold for a gold landing cloud.</div></div></div></div>
+<div><h3>After a match</h3><div class="screen" style="text-align:center"><div id="after" style="width:170px;margin:auto"></div><div class="big">Gold IV</div><p style="margin:4px auto 10px">New rank. You cannot fall back to Silver this season.</p><span class="up win">+35 points</span><p class="note" style="margin:14px auto 0">Round 3 gave 35. It shows the moment you are out, so nobody has to wait for the end.</p></div></div>
+<div><h3>Leaderboard</h3><div class="screen"><div class="btns" style="margin-top:0" id="tabs"></div><div class="gcard"><div id="board" style="padding:8px"></div></div></div></div>
+</div></div></section>
+
+<section class="band" style="background:#f9edc2"><div class="in">
+<h2>How long the climb takes</h2>
+<p>Matches needed to reach each rank, from 1,500 simulated seasons per kind of player. The skill levels are my assumptions, not measured players.</p>
+<div id="climb"></div>
+<p class="note">“Evenly matched” wins as often as everyone else in the match. The model also assumes opponents get tougher in higher ranks.</p>
+</div></section>
+
+<section class="band" style="background:#2a1250;color:#fff"><div class="in">
+<h2>Fix first: most entries never really play</h2>
+<p>From 195 live matches over about 28 hours, ending 31 December 2026. They hold 114 entries by real players.</p>
+<div class="facts"><div><b style="color:#ff8cc8">60</b>left while round 1 was still running</div><div><b style="color:#ffe26b">40</b>stayed, but did not move in the first 27 seconds or so</div><div><b style="color:#5be3b5">14</b>moved, and 6 of them got past round 1</div></div>
+<p>18 of the 40 came from a single browser tab left open. Points should only go to people who play, and that tab should be sent back to the menu.</p>
+</div></section>
+<script>
+{
+const $=i=>document.getElementById(i);
+const T=[['Bronze','#e39a5f','#a8592a'],['Silver','#e4eaf6','#8e9cbf'],['Gold','#ffe26b','#f0a012'],['Platinum','#a6f3e6','#2fa9b5'],['Diamond','#a8d6ff','#3f7bff'],['Ace','#ff8cc8','#e0218a'],['Unfallen','#c9a6ff','#7b2ff7']];
+const R=[['Out in round 1',10],['Out in round 2',25],['Out in round 3',40],['3rd',60],['2nd',75],['Crown',110],['Left early',0]],COST=[0,5,15,25,35,45],DIV=['IV','III','II','I'];
+const tier=p=>Math.min(5,Math.floor(p/400)),name=p=>{const t=tier(p);return t===5?'Ace':T[t][0]+' '+DIV[Math.floor(p%400/100)]};
+const net=(t,v)=>t===0?2*v:t===1?Math.max(0,v-5):v-COST[t];
+let uid=0;
+function badge(t,d=-1){const[,a,b]=T[t],k='#2a1250',id='b'+uid++;
+const wing=(s)=>`<g transform="translate(60 74) scale(${s} 1)"><path d="M24 2C40-16 56-16 58-30 62-8 56 8 46 14 50 15 51 17 50 20 42 28 32 26 24 22Z" fill="${t===6?'#ffd21f':'#fff'}" stroke="${k}" stroke-width="4" stroke-linejoin="round"/><path d="M34 4 48-8M35 14 46 8" stroke="${k}" stroke-width="2.5" stroke-linecap="round"/></g>`;
+const face={0:'<path d="M48 54h6M66 54h6"/>',1:'<path d="M48 56q3-5 6 0M66 56q3-5 6 0"/>',2:'<path d="M47 56q4-7 8 0M65 56q4-7 8 0M56 61q4 4 8 0"/>',3:'<path d="M47 56q4-7 8 0M65 56q4-7 8 0M55 60q5 6 10 0"/>',4:'<path d="M51 50v8M69 50v8M55 61q5 5 10 0"/>',5:'<path d="M45 49H75V53q-1 6-7 6t-7-6h-2q-1 6-7 6t-7-6Z" fill="#ffd21f" stroke="none"/><path d="M55 63q6 3 11-2"/>',6:'<path d="M51 48l2 4 4 1-4 2-2 4-2-4-4-2 4-1zM69 48l2 4 4 1-4 2-2 4-2-4-4-2 4-1z" fill="#ffd21f" stroke="none"/><path d="M56 62q4 3 8 0"/>'}[t];
+return `<svg viewBox="0 0 120 140" role="img" aria-label="${T[t][0]}"><defs><clipPath id="${id}"><rect x="32" y="26" width="56" height="92" rx="28"/></clipPath></defs>
+${t>=3?wing(1)+wing(-1):''}${t===5?`<path d="M60 4 68 20 86 16 82 34H38L34 16 52 20Z" fill="#ffd21f" stroke="${k}" stroke-width="4" stroke-linejoin="round"/>`:''}
+<g clip-path="url(#${id})"><rect x="32" y="26" width="56" height="48" fill="${t<1?'#fff1e2':'#fff'}"/><rect x="32" y="74" width="56" height="44" fill="${a}"/><path d="M70 26h18v92H66Q80 96 70 26Z" fill="${b}" opacity=".45"/>${t===4?'<path d="M32 88 46 74 60 90 74 74 88 88 74 104 60 90 46 104Z" fill="#fff" opacity=".55"/>':''}<rect x="38" y="32" width="8" height="26" rx="4" fill="#fff" opacity=".9"/></g>
+<rect x="42" y="43" width="36" height="25" rx="10" fill="${k}"/><g fill="none" stroke="#7ff5dc" stroke-width="3.4" stroke-linecap="round">${face}</g>
+<path d="M32 74H88" stroke="${k}" stroke-width="5"/><rect x="32" y="26" width="56" height="92" rx="28" fill="none" stroke="${k}" stroke-width="5"/>
+${t>=2&&t<5?`<path d="M60 80l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="#fff" stroke="${k}" stroke-width="3" stroke-linejoin="round"/>`:''}${t===5?`<path d="M64 78 50 97h9l-4 15 15-20h-9z" fill="#ffd21f" stroke="${k}" stroke-width="3" stroke-linejoin="round"/>`:''}
+${t===6?`<path d="M36 28 32 4 48 15 60 0 72 15 88 4 84 28Z" fill="#ffd21f" stroke="${k}" stroke-width="5" stroke-linejoin="round"/><circle cx="60" cy="18" r="4" fill="#ff3ea5"/><path d="M60 80l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="#ffd21f" stroke="${k}" stroke-width="3" stroke-linejoin="round"/>`:''}
+${d>=0?[0,1,2,3].map(i=>`<circle cx="${36+i*16}" cy="130" r="6" fill="${i<=d?'#ffd21f':'#fff'}" stroke="${k}" stroke-width="3"/>`).join(''):''}</svg>`}
+const badgeOf=p=>badge(tier(p),tier(p)<5?Math.floor(p%400/100):-1);
+$('steps').innerHTML=T.map((x,i)=>`<div class="step">${badge(i)}<div style="background:${x[1]};min-height:${70+i*24}px">${x[0]}<small>${i<6?(i*400).toLocaleString('en'):'top 10'}</small></div></div>`).join('');
+let p=0,log=[];
+function show(msg,cls){const t=tier(p),d=p%100;$('now').innerHTML=badgeOf(p)+`<div><div class="big">${name(p)}</div><div>${p.toLocaleString('en')} points</div></div>`;
+$('fill').style.width=(t===5?100:d)+'%';$('fill').style.background=T[t][2];
+$('next').textContent=t<5?`${100-d} points to ${name(p+100-d)}`:p>=2400?'You can hold an Unfallen seat if you are in the top 10.':`${2400-p} more points to fight for an Unfallen seat`;
+$('delta').textContent=msg||'Ready';$('delta').className='up '+(cls||'');
+$('log').innerHTML=log.slice(0,4).map(l=>`<li><span>${l[0]}</span><b class="d ${l[1]<0?'neg':''}">${l[1]>0?'+':''}${l[1]}</b></li>`).join('')}
+function play(i){const t=tier(p);let g=net(t,R[i][1]);if(i<6){if($('day').getAttribute('aria-pressed')==='true'&&t<3)g+=20;if($('human').getAttribute('aria-pressed')==='true')g+=10}
+const old=p,q=Math.max(t*400,p+g),g2=q-old;p=q;$('day').setAttribute('aria-pressed','false');log.unshift([R[i][0],g2]);
+const up=name(p)!==name(old)&&p>old;show((g2>0?'+':'')+g2+(up?' · '+name(p)+'!':g2===0&&g<0?' · your rank is safe':''),g2>0?'win':g2<0?'lose':'');if(up){const s=$('now').querySelector('svg');s.classList.add('pop')}}
+$('res').innerHTML=R.map((r,i)=>`<button id="r${i}">${r[0]}</button>`).join('');R.forEach((_,i)=>$('r'+i).onclick=()=>play(i));
+$('jump').innerHTML=T.slice(0,6).map((x,i)=>`<button id="j${i}">${x[0]}</button>`).join('');T.slice(0,6).forEach((x,i)=>$('j'+i).onclick=()=>{p=i*400;log=[];show('Now in '+x[0])});
+for(const b of['day','human'])$(b).onclick=e=>e.currentTarget.setAttribute('aria-pressed',e.currentTarget.getAttribute('aria-pressed')!=='true');
+$('season').onclick=()=>{const o=p;p=Math.floor(p/2);log=[];show(`New season: ${o.toLocaleString('en')} → ${p.toLocaleString('en')}`)};
+for(const i of[2,0,3])play(i);
+$('tab').innerHTML=COST.map((_,t)=>`<tr><td><b>${T[t][0]}</b></td>${R.map(r=>{const v=net(t,r[1]);return`<td class="${v<0?'neg':''}">${v>0?'+':''}${v}</td>`}).join('')}</tr>`).join('');
+$('menu').innerHTML=badge(1,1)+'<div><div class="big" style="font-size:25px">Silver III</div>565 points</div>';$('menu').firstChild.style.width='76px';$('after').innerHTML=badge(2,0);
+const B={Season:[[1,'Pogo',2710,6,'9 Crowns'],[2,'Mimi',2485,6,'7 Crowns'],[3,'Tofu',2130,5,'5 Crowns'],[4,'Bean',1790,4,'3 Crowns'],[41,'You',565,1,'2 places up today']],'This week':[[1,'Bean',610,4,'18 matches'],[2,'You',345,1,'11 matches'],[3,'Pogo',330,6,'9 matches'],[4,'Kiwi',290,2,'12 matches'],[5,'Mimi',240,6,'6 matches']],'Near you':[[39,'Olive',590,1,'25 points ahead'],[40,'Dumpling',575,1,'10 points ahead'],[41,'You',565,1,''],[42,'Nori',540,1,'25 points behind'],[43,'Peanut',520,1,'45 points behind']]};
+function board(k){for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.textContent===k);$('board').innerHTML=B[k].map(r=>`<div class="row ${r[1]==='You'?'me':''}"><b class="d">${r[0]}</b>${badge(r[3])}<span>${r[1]}<small>${r[4]}</small></span><b class="d">${k==='This week'?'+':''}${r[2].toLocaleString('en')}</b></div>`).join('')}
+$('tabs').innerHTML=Object.keys(B).map((k,i)=>`<button id="t${i}">${k}</button>`).join('');[...$('tabs').children].forEach(b=>b.onclick=()=>board(b.textContent));board('Season');
+const C=[['Always out in round 1',[15,49]],['New player',[11,34,90]],['Learning',[8,24,52]],['Evenly matched',[6,15,31,78]],['Good',[4,11,22,44]],['Top player',[3,8,16,29,56]]],M=90;
+$('climb').innerHTML=C.map(([n,h])=>{let s=0,o='';h.concat(M).forEach((e,i)=>{const w=(e-s)/M*100;o+=`<i style="width:${w}%;background:${T[i][1]}">${w>15?T[i][0]:''}</i>`;s=e});return`<div class="t"><b class="d">${n}</b><div class="seg">${o}</div><span></span><span class="note">${h.map((e,i)=>`${T[i+1][0]} after ${e}`).join(' · ')}</span></div>`}).join('');
+}
+</script></body></html>

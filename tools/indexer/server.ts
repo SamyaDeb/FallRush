@@ -12,6 +12,8 @@
 //   GET  /api/missions?wallet=    You Claim (docs/22): missions, week card, Tumble's spikes, the chest, what is owned
 //   POST /api/missions {action, id, wallet, t, sig}  claim | open, signed by the guest wallet (no transaction)
 //   GET  /api/missions/owns?wallet=&item=  the game servers ask this before they show a character to the others
+//   GET  /api/rank?wallet=        ranks (docs/23): points, rank, what results pay, the last matches line by line
+//   GET  /api/ranks?board=season|week|near&wallet=   the leaderboard (top 100, and the asker's own row)
 //   POST /api/room {botMix}       P7-UX: a private room: reserves an idle server (an arena while another arena stays
 //                                 public, else a Classic-only server) and writes ROOMS/<gs>.json for it → {code, url}
 //   GET  /api/room/:code          P7-UX: the room's server URL + state (invite links)
@@ -26,6 +28,8 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import { Missions } from "./missions.ts";
+import { Ranks } from "./ranks.ts";
+import { readInputs } from "./played.ts";
 import { serverIdle, keeperIdle, idle, lowFlags, seasonPause, PUBLIC_PHASES, LOW_DEFAULTS } from "./policy.ts";
 
 const PORT = Number(process.env.PORT ?? 3112);
@@ -40,6 +44,9 @@ const ROOMS_ON = process.env.ROOMS_ON !== "0" && !!ROOMS;
 const MM_ON = process.env.MM_ON !== "0";
 // You Claim (docs/22): missions + the reward chest; MISSIONS_ON=0 hides them in the game
 const MISSIONS_ON = process.env.MISSIONS_ON !== "0";
+// Ranks (docs/23): RANKS_ON=0 hides them everywhere. Season 1 starts on a Monday; until then it is the pre-season.
+const RANKS_ON = process.env.RANKS_ON !== "0";
+const SEASON1 = Date.parse(`${process.env.RANKS_SEASON1 ?? "2027-01-11"}T00:00:00Z`);
 // submission: judge mode (POST /api/judge): a private room on an on-chain arena (full mode: all 4 rounds on-chain; hybrid fallback: rounds 1–3 fast-forwarded)
 const JUDGE_ON = process.env.JUDGE_ON !== "0" && ROOMS_ON;
 const JUDGE_PER_IP_HOUR = Number(process.env.JUDGE_PER_IP_HOUR ?? 4);
@@ -309,6 +316,29 @@ if (missions) { setTimeout(countMissions, 1000); setInterval(countMissions, 10_0
 const missionIp: Record<string, number[]> = {};
 setInterval(() => { for (const k of Object.keys(missionIp)) if (!recent(missionIp[k], 60_000).length) delete missionIp[k]; }, 600_000);
 
+// ------------------------------------------------------------------ ranks (ranks.ts)
+const ranks = RANKS_ON ? new Ranks(join(ARCHIVE, "ranks.json"), SEASON1) : null;
+let ranksBusy = false;
+/** Oldest first, one at a time: each match's recording (~40 MB) is streamed once, and only when a real player was in it. */
+async function countRanks() {
+  if (!ranks || ranksBusy) return;
+  ranksBusy = true;
+  try {
+    for (const { id } of matchDirs().slice().reverse()) {
+      if (ranks.seen(id)) continue;
+      const s = summaryOf(id);
+      if (!s?.doneAt || s.receipt?.status !== 5) continue;
+      const dir = join(ARCHIVE, id), f = join(dir, "world2.bin"), human = !!s.receipt.humanMask;
+      const inputs = human && existsSync(f) ? await readInputs(f).catch(() => null) : null;
+      const n = ranks.ingest(id, s, inputs, human ? firstLine(join(dir, "classic.jsonl")) : null);
+      if (n) console.log(`[ranks] ${id.slice(0, 8)}: ${n} player(s)`);
+    }
+  } catch (e: any) { console.warn("[ranks] count", e?.message ?? e); }
+  finally { ranksBusy = false; }
+}
+function firstLine(f: string) { try { const s = readFileSync(f, "utf8"); return JSON.parse(s.slice(0, s.indexOf("\n"))); } catch { return null; } }
+if (ranks) { setTimeout(countRanks, 1500); setInterval(countRanks, 5_000); }
+
 // ------------------------------------------------------------------ gas + faucet gate
 const ipOf0 = (req: IncomingMessage) => String(req.headers["x-real-ip"] ?? req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?").split(",")[0].trim();
 // beta audit: an IPv6 client can rotate addresses inside its /64: limits are keyed by the /64
@@ -395,6 +425,7 @@ async function sweepRooms() {
   for (const r of [...rooms.values()]) {
     const sv: any = st.servers.find((x: any) => x.id === r.gs);
     const live = sv?.up && (sv.humans > 0 || sv.inMatch);
+    if (sv?.inMatch && sv.matchHex) ranks?.noteRoom(sv.matchHex); // a private room's match gives no rank points
     if (live) { r.seen = true; r.expiresAt = Date.now() + ROOM_LIVE_MS; writeRoom(r, r.gs); }
     else if (!r.seen && Date.now() - r.createdAt > ROOM_UNJOINED_MS) r.expiresAt = 0;
     if (Date.now() > r.expiresAt || (sv && !sv.up && Date.now() - r.createdAt > 60_000)) { rooms.delete(r.code); writeRoom(null, r.gs); console.log(`[rooms] ${r.code} on ${r.gs} ended`); }
@@ -571,7 +602,7 @@ createServer(async (req, res) => {
       // beta audit: a file pruned mid-stream used to throw an uncaught error and crash the indexer (rooms lost)
       return void createReadStream(f).on("error", () => res.destroy()).pipe(res);
     }
-    if (p === "/features") return send(res, 200, { ok: true, rooms: ROOMS_ON, mm: MM_ON, judge: JUDGE_ON, missions: MISSIONS_ON });
+    if (p === "/features") return send(res, 200, { ok: true, rooms: ROOMS_ON, mm: MM_ON, judge: JUDGE_ON, missions: MISSIONS_ON, ranks: RANKS_ON });
     if (p === "/missions" || p === "/missions/owns") {
       if (!missions) return send(res, 503, { ok: false, error: "missions are off right now" });
       countMissions();
@@ -587,6 +618,14 @@ createServer(async (req, res) => {
       if (!SAFE.test(w)) return send(res, 400, { ok: false, error: "bad wallet" });
       if (p === "/missions/owns") return send(res, 200, { ok: true, owns: missions.owns(w, u.searchParams.get("item") ?? "") });
       return send(res, 200, { ok: true, ...missions.view(w) });
+    }
+    if (p === "/rank" || p === "/ranks") {
+      if (!ranks) return send(res, 503, { ok: false, error: "ranks are off right now" });
+      const w = u.searchParams.get("wallet") ?? "", k = u.searchParams.get("board") ?? "season";
+      if (w && !SAFE.test(w)) return send(res, 400, { ok: false, error: "bad wallet" });
+      if (p === "/rank") return send(res, 200, { ok: true, ...ranks.view(w) });
+      if (k !== "season" && k !== "week" && k !== "near") return send(res, 400, { ok: false, error: "bad board" });
+      return send(res, 200, { ok: true, ...ranks.board(k, w) });
     }
     if (p === "/judge" && req.method === "POST") { const r = await createJudge(ipOf(req)); return send(res, r.code, r.body); }
     if (p === "/room" && req.method === "POST") { const b = await bodyOf(req); const r = await createRoom(ipOf(req), Number(b.botMix ?? 1)); return send(res, r.code, r.body); }
