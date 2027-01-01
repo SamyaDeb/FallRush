@@ -125,6 +125,11 @@ GAMESERVER_PUBLIC_WS_URL=
 
 ## 4. Devnet release steps
 
+**Program upgrades since 2027-01-01: devnet takes only SBPF v3 files** (details in docs/26 §6). Build with
+`cargo build-sbf --arch v3 --tools-version v1.57`, upload with `tools/keeper/program-upgrade.ts`. The older scripts
+(`fc-devnet-upgrade.sh`, `anchor deploy`) and the older `.so` rollback files are v0 and are refused. The steps below are
+the original first release.
+
 1. `anchor build`, then `anchor deploy --provider.cluster devnet`. Record the program ID in `Anchor.toml`, `.env` and `packages/shared`.
 2. `pnpm --filter server run init-config`. This calls `initialize_config` with the game authority and the hashes.
 3. Create the Crown collection: `pnpm --filter server run create-collection`.

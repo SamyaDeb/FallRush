@@ -36,7 +36,7 @@ Rollup transactions open in Solana Explorer through a custom cluster (`https://d
 
 Not produced by this match: Sealed reveal, Chaos Drop, Season record.
 
-**Replay it yourself:** `node tools/p7/replay-check.mjs Hxf8ae7ymYhyNcjEhKuah8y1FHfV4fkVYkk4VqnqAYDn` (Node 24, no install) re-simulates the whole match (all 4 rounds, across every map load) with the same `rush-core` the program runs and compares every tick byte for byte.
+**Replay it yourself:** `node tools/p7/replay-check.mjs Hxf8ae7ymYhyNcjEhKuah8y1FHfV4fkVYkk4VqnqAYDn --sealed` (Node 24, no install; `--sealed` reads the maps the match used from Solana) re-simulates the whole match (all 4 rounds, across every map load) with the same `rush-core` the program runs and compares every tick byte for byte.
 
 The cash-out rows come from the P5 run (`docs/proof/p5/`). Per-phase runs, numbers and what is still unverified: [`docs/proof/`](docs/proof/).
 

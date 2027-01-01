@@ -1,6 +1,6 @@
 # 26 · An easier first round
 
-**Status: parts A and B are BUILT and tested locally (2027-01-01, §6). Nothing is deployed.** Part C is still a plan. §1 to §5 are the plan as written from the live match recordings.
+**Status: parts A and B are LIVE since 2027-01-01 20:31 UTC (game build `347d9a0ca887`, §6).** Part C is still a plan. §1 to §5 are the plan as written from the live match recordings.
 **Asked by the user, after the plan:** "i want little easy map with easy bots".
 **Asked by the user:** new players lose to the bots in round 1 (Capsule Run), so make it easier.
 
@@ -98,7 +98,7 @@ What is known: of 13 motionless players checked, 4 had a working connection and 
 2. Upgrade the devnet program and restart the keepers between matches. Keep the previous program file for rollback.
 3. Measure. Then B and C in one web release.
 
-## 6. As built (2027-01-01, local only)
+## 6. As built (2027-01-01)
 
 ### Easy bots
 
@@ -156,17 +156,29 @@ The new map alone does not slow the bots, so it helps only by getting people acr
   - v3 needs a stack frame of at most 4,096 B, and the v3 compiler gave `skill_tick` (Star Fountain) 4,352 B. It is now split into smaller functions: 40 full matches and 480 single races give the same result as before. The warnings left are about `drops_case` (a test helper) and `crypto_common` serializers, which the program never calls.
   - LiteSVM 0.9.1 cannot load v3. The program tests (17 of 17) and the compute benchmark were run on the v3 file with LiteSVM 0.18.6 in a scratch copy. v3 costs the same compute as v0 (round 1 p95 957,548 against 958,153 CU).
 
-**Not tested yet:** a full match through the real keeper, game server and browser; the replay check on the new map; the new map played by a person.
+**Full matches on dev arena 7 (2027-01-01), upgraded program, new map, this branch's keeper, server and game:**
+
+- **Browser player, new profile (Rookie lobby):** match `48VbuhBMWAZ6CYzMtPWd2BrCZbrD1DqUGXNG1XMbierF`. All 4 rounds on-chain at 1.000x speed, receipt written, replay equal to the chain. The bot levels were exactly the Rookie deal for its seed: 6 easy, 3 normal, 2 good. Round 1 ran its full 150 s, with 5 of the 8 places taken 14 s before the end.
+- Found while checking, both harmless: the game server logs "abort" when the only player leaves before the Final ends (most live matches do that, the chain finishes the match), and the keeper's plain mode retries a mint that is a moment too early (live uses the other mode).
+- **Bots only (normal mix):** match `EBHBb6kc9VxpWBaSURYm6QMyrXWvgsn3R6ac9KbtQMn3`. All 4 rounds at 1.000x, no failed transactions, replay equal to the chain, bot levels exactly the normal deal.
+- **Live matches on the upgraded program, still with the old map and bots:** normal receipts at 1.0001x speed.
+
+**Played by a person:** the user played it locally on 2027-01-01 (`scripts/er-play-local.sh`, http://localhost:5197) and said "feels good". A second match started there while arena 7 still ran the first one was played by the server itself (Classic fallback): one arena runs one match at a time.
 
 Pictures: `docs/proof/easier-r1/`.
 
-### To put it live (needs the user's yes)
+### How it goes live
 
-The web build, the game servers and the on-chain map must switch together, because each of them holds a copy of the map.
+The web build, the game servers and the on-chain map must switch together, because each of them holds a copy of the map. `scripts/er-vps-deploy.sh` does that, and only while nobody plays:
 
-1. Upgrade the devnet program (the previous file is kept for rollback).
-2. Build web and game server, upload the new map file to chain.
-3. Between matches: switch each arena to the new map (`set_arena`), then its game server and keeper, with `BOT_MIX=1`, then the web files.
-4. Play one full match on the dev arena first, with the replay check.
+1. `tools/keeper/program-upgrade.ts` upgrades the devnet program. Done 2027-01-01 19:16 UTC: `065172d6`.
+2. `scripts/er-match-test.sh` plays full matches on dev arena 7 first.
+3. `er-vps-deploy.sh stage` uploads and makes the backups, `switch` (done 20:31 UTC, log in `docs/proof/easier-r1/deploy.log`) changes map accounts, game files, game servers and keepers (`BOT_MIX=1`) in one go.
 
-**Undo:** `BOT_MIX=0` switches the easy bots off. The old map account stays on chain, so `set_arena` plus the previous web and server builds brings the old map back.
+**Undo:**
+
+- Only the bots: `bash scripts/er-vps-deploy.sh mix-off`.
+- Map, game, servers and keepers: `bash scripts/er-vps-deploy.sh rollback`. The old map account `86hLenUHLLULngacRGesYdVUaLhTVQtMSgx2UsF9ZKuv` stays on chain. The upgraded program also runs the old map and bots, so it can stay.
+- The program itself, if ever needed: `program-upgrade.ts` with the undo file named above.
+
+**After the switch:** a tab with the old game still open is told to reload the page. Receipts of older matches keep verifying, because they read their maps from Solana; `replay-check.mjs` needs `--sealed` for them.
