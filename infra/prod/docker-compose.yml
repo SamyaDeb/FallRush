@@ -5,7 +5,7 @@ name: fallrush
 x-logs: &logs
   logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 x-node: &node
-  image: fallrush-node:fc
+  image: fallrush-node:easier  # docs/26 (the keepers; the indexer has its own below)
   restart: unless-stopped
   env_file: .env
   <<: *logs
@@ -22,7 +22,7 @@ services:
     healthcheck: { test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"], interval: 30s, timeout: 3s, retries: 3 }
     <<: *logs
   fallrush-gs1:
-    image: fallrush-gameserver:lobby
+    image: fallrush-gameserver:easier
     container_name: fallrush-gs1
     restart: unless-stopped
     ports: ["127.0.0.1:7777:7777"]
@@ -45,7 +45,7 @@ services:
     mem_limit: 1g
     <<: *logs
   fallrush-gs2:
-    image: fallrush-gameserver:lobby
+    image: fallrush-gameserver:easier
     container_name: fallrush-gs2
     restart: unless-stopped
     profiles: ["gs2"]
@@ -71,7 +71,7 @@ services:
   # P7-UX (OC-46): the Classic-only room server (no arena, no keeper: its Final runs on the Classic server). It hosts a
   # private room when both arenas are busy or one must stay public. Reached as wss://<GS1_HOST>/gs3 (host nginx).
   fallrush-gs3:
-    image: fallrush-gameserver:lobby
+    image: fallrush-gameserver:easier
     container_name: fallrush-gs3
     restart: unless-stopped
     profiles: ["gs3"]
@@ -111,7 +111,7 @@ services:
     healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3111/health').then(r=>r.json()).then(j=>process.exit(j.ok?0:1)).catch(()=>process.exit(1))"], interval: 30s, timeout: 5s, retries: 3 }
   fallrush-indexer:
     <<: *node
-    image: fallrush-node:ranks  # docs/22 You Claim + docs/23 ranks (the keepers stay on :fc)
+    image: fallrush-node:ranks  # docs/22 You Claim + docs/23 ranks (the keepers: :easier)
     container_name: fallrush-indexer
     command: ["node", "--experimental-strip-types", "--no-warnings", "tools/indexer/server.ts"]
     # Kill switches: RANKS_ON=0 (ranks), MISSIONS_ON=0 (You Claim) in /opt/fallrush/.env, then `docker compose up -d --no-deps fallrush-indexer`

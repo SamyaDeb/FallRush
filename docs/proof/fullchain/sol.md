@@ -59,3 +59,7 @@ Balance: 6.14349292 SOL
 
 Buffer Address                               | Authority                                    | Balance
 
+| 2027-01-01T18:31:51Z | before upgrade: .so 1205880 B (ebade782fd326893), program data 1209176 B | 2.942658362 SOL | 4.659436649 SOL |
+| 2027-01-01T18:31:54Z | moved 282928113 lamports game authority → upgrade authority for the buffer | 3.225586475 SOL | 4.376503536 SOL |
+| 2027-01-01T18:55:22Z | before upgrade: .so 1065520 B (065172d63b2ef282), program data 1209176 B | 3.219252507 SOL | 4.244837336 SOL |
+| 2027-01-01T18:55:56Z | before upgrade: .so 1065520 B (065172d63b2ef282), program data 1209176 B | 3.219252507 SOL | 4.244837336 SOL |

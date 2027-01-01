@@ -1,0 +1,18 @@
+arena 2 parts 1 slotMs 10 lead ? match 
+   BlockPartyDash 86hLenUHLLULngacRGesYdVUaLhTVQtMSgx2UsF9ZKuv 71e871b16547 53816
+   GooTower 47v2Vx8Fbfnuxxu8Y62tPL3U3wbFmf3yMnsPYPFjarbT 5966a1cacd37 43640
+   StarScramble GYeqhxkkjzvXAS1Mv2FLM3EqALH5TjZfqJKiQqu6E8LG 9ca114e137e1 17880
+   CrumbleShelf 2zzJi24AJTKVopXd9UMz2j1poAzway5ZMSvuw9jNBCgC 8ecf31f663c6 18468
+   Lobby DxuXdFPfomJW6SXNiCkNgDauW3p2xkiEoPfoPjuYVsCD 943cbda4597a 7068
+arena 3 parts 1 slotMs 10 lead ? match 
+   BlockPartyDash 86hLenUHLLULngacRGesYdVUaLhTVQtMSgx2UsF9ZKuv 
+   GooTower 47v2Vx8Fbfnuxxu8Y62tPL3U3wbFmf3yMnsPYPFjarbT 
+   StarScramble GYeqhxkkjzvXAS1Mv2FLM3EqALH5TjZfqJKiQqu6E8LG 
+   CrumbleShelf 2zzJi24AJTKVopXd9UMz2j1poAzway5ZMSvuw9jNBCgC 
+   Lobby DxuXdFPfomJW6SXNiCkNgDauW3p2xkiEoPfoPjuYVsCD 
+arena 7 parts 4 slotMs 10 lead ? match 
+   BlockPartyDash 86hLenUHLLULngacRGesYdVUaLhTVQtMSgx2UsF9ZKuv 71e871b16547 53816
+   GooTower 47v2Vx8Fbfnuxxu8Y62tPL3U3wbFmf3yMnsPYPFjarbT 5966a1cacd37 43640
+   StarScramble GYeqhxkkjzvXAS1Mv2FLM3EqALH5TjZfqJKiQqu6E8LG 9ca114e137e1 17880
+   CrumbleShelf 2zzJi24AJTKVopXd9UMz2j1poAzway5ZMSvuw9jNBCgC 8ecf31f663c6 18468
+   Lobby DxuXdFPfomJW6SXNiCkNgDauW3p2xkiEoPfoPjuYVsCD 943cbda4597a 7068

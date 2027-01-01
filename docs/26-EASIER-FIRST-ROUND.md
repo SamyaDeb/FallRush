@@ -149,7 +149,12 @@ The new map alone does not slow the bots, so it helps only by getting people acr
 - `rush-core`: 76 passed, 2 ignored. Keeper decisions: 32 passed. Program on LiteSVM: 14 passed, one of them new (`start_sim_mix_sets_the_bot_tiers`). Deal parity: 5 passed.
 - 100 bot races on the new map: all valid and deterministic, 8 of 12 pass every time, no soft-locks, median 93 s (92 before). Work per tick is the same as before.
 - Bots fall a little more: 3.2 times per race with 12 Normal bots, 2.4 before.
-- Build the program with `anchor build --ignore-keys` (tools v1.51, as the live program). Its stack warning names `drops_case`, a test helper no instruction calls; the same source built with tools v1.57 gives no warning. The program tests pass on both builds.
+- **Devnet takes only SBPF v3 programs now** (SIMD-0500, found at the first upgrade try on 2027-01-01: "Detected sbpf_version required by the executable which are not enabled"). Programs that already run keep running, but every new upgrade must be v3. So:
+  - Build: `cd programs && cargo build-sbf --arch v3 --tools-version v1.57 --manifest-path fall_rush/Cargo.toml`. `anchor build` still makes v0 (fine for the IDL).
+  - Upgrade: `node --experimental-strip-types tools/keeper/program-upgrade.ts <file.so>`. The solana CLI 3.0.0 cannot read v3 files.
+  - The old rollback files in `~/.config/fall-rush/rollback/` are v0 and can no longer be deployed. The undo file is `fall_rush-v3-of-75d7597b-a30f7237.so`: the program from before this change, rebuilt as v3.
+  - v3 needs a stack frame of at most 4,096 B, and the v3 compiler gave `skill_tick` (Star Fountain) 4,352 B. It is now split into smaller functions: 40 full matches and 480 single races give the same result as before. The warnings left are about `drops_case` (a test helper) and `crypto_common` serializers, which the program never calls.
+  - LiteSVM 0.9.1 cannot load v3. The program tests (17 of 17) and the compute benchmark were run on the v3 file with LiteSVM 0.18.6 in a scratch copy. v3 costs the same compute as v0 (round 1 p95 957,548 against 958,153 CU).
 
 **Not tested yet:** a full match through the real keeper, game server and browser; the replay check on the new map; the new map played by a person.
 

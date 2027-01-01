@@ -316,18 +316,15 @@ fn star_candidates(f: &crate::hazards::defs::StarFieldDef, seed: u64, t: i64, ou
 /// Most timeline stars `skill_tick` precomputes per tick (more: the per-player `live_stars` path).
 const STAR_CANDS: usize = 64;
 
-#[inline(never)] // own sBPF frame (the star field def is 1.1 KB)
-fn skill_tick(w: &mut World, map: &MapView, sc: Option<&crate::collide::Scene>, tick: u32, ev: &mut StepEvents) {
-    let hz = match sc {
-        Some(sc) => sc.hz(w),
-        None => w.hazards(map),
-    };
-    if hz.count(HazardType::StarPickup) == 0 {
-        return;
-    }
-    let f = hz.star_field(0);
-    let cfg_r = 310; // C#: QuantizeMm(Cfg.Radius); every config has r 310 / h 1000
-    let cfg_h = 1000;
+/// The star field (its own frame: the 1.1 KB def is read through a buffer of the same size).
+#[inline(never)]
+fn field0(hz: &hazards::Hazards) -> crate::hazards::defs::StarFieldDef {
+    hz.star_field(0)
+}
+
+/// Skill step 1 (its own frame: `skill_tick` must stay under the 4,096 B stack frame of an sBPF v3 build).
+#[inline(never)]
+fn drop_on_hit(w: &mut World, tick: u32, ev: &mut StepEvents) {
     // 1) knockbacks drop one carried star where you were
     for i in 0..MAX_PLAYERS {
         if !in_play(w, i) || !w.players[i].active() {
@@ -352,6 +349,39 @@ fn skill_tick(w: &mut World, map: &MapView, sc: Option<&crate::collide::Scene>, 
         let sc = w.players[i].r.score;
         emit(w, ev, super::evt::DROPPED, tick, i as u8, sc);
     }
+}
+
+/// Skill step 2 for one player when more stars are alive than `skill_tick` precomputes (its own frame, as above).
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn collect_live(w: &mut World, f: &crate::hazards::defs::StarFieldDef, hz: &hazards::Hazards, i: usize, pos: IVec3, cfg: (i32, i32), tick: u32, t: i64, t60: i64, ev: &mut StepEvents) {
+    let mut live = [0i32; 96];
+    let n = live_stars(w, f, w.hazard_seed, t, &mut live);
+    for &id in &live[..n] {
+        let sl = match hazards::star_slot(f, w.hazard_seed, id) {
+            Some(x) => x,
+            None => continue,
+        };
+        let p = hazards::star_anchor(f, hz, sl.anchor, t60);
+        if hazards::star_touch(p, pos, cfg.0, cfg.1, f.pickup_radius) {
+            collect(w, i, id, sl.value, tick, ev);
+        }
+    }
+}
+
+#[inline(never)] // own sBPF frame (the star field def is 1.1 KB)
+fn skill_tick(w: &mut World, map: &MapView, sc: Option<&crate::collide::Scene>, tick: u32, ev: &mut StepEvents) {
+    let hz = match sc {
+        Some(sc) => sc.hz(w),
+        None => w.hazards(map),
+    };
+    if hz.count(HazardType::StarPickup) == 0 {
+        return;
+    }
+    let f = field0(&hz);
+    let cfg_r = 310; // C#: QuantizeMm(Cfg.Radius); every config has r 310 / h 1000
+    let cfg_h = 1000;
+    drop_on_hit(w, tick, ev);
     // 2) pickups in slot order
     let t60 = w.t60(tick);
     let t = hazards::t30(t60);
@@ -377,17 +407,7 @@ fn skill_tick(w: &mut World, map: &MapView, sc: Option<&crate::collide::Scene>, 
         }
         if nc > cand.len() {
             // more than 96 timeline stars alive: the original path
-            let n = live_stars(w, &f, w.hazard_seed, t, &mut live);
-            for &id in &live[..n] {
-                let sl = match hazards::star_slot(&f, w.hazard_seed, id) {
-                    Some(x) => x,
-                    None => continue,
-                };
-                let p = hazards::star_anchor(&f, &hz, sl.anchor, t60);
-                if hazards::star_touch(p, s.pos, cfg_r, cfg_h, f.pickup_radius) {
-                    collect(w, i, id, sl.value, tick, ev);
-                }
-            }
+            collect_live(w, &f, &hz, i, s.pos, (cfg_r, cfg_h), tick, t, t60, ev);
         } else {
             // the live list as `live_stars` would build it now (not taken, first 96), then the pickups in order
             let mut n = 0;
