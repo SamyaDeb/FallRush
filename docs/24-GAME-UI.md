@@ -259,7 +259,7 @@ After a prize, **Share on X** makes a picture (1200 × 675) from the 3D scene wi
 
 ### 7.3 Built: the rank-up and its poster
 
-Live since 2027-01-01 22:28 UTC (page files only). Undo: `bash scripts/lb-vps-deploy.sh page-undo`, as long as no newer `page` release went out.
+Live since 2027-01-01 22:28 UTC (page files only). The booth's Fall pose (head first) was fixed in a second page release right after, so `lb-vps-deploy.sh page-undo` now takes back only that one; to take back the rank-up, revert e6dbb80, then `build` and `page`.
 
 A new rank does not come out of the chest. After a match the result shows the old rank with its bar full, and about 2.5 seconds later the rank-up starts by itself (NEW RANK starts it at once). The old emblem shakes and breaks, the lobby shoots up into the new rank's colours, and the real 3D emblem puts itself together. Every rank does that in its own way:
 
