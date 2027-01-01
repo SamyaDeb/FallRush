@@ -44,6 +44,13 @@ http.createServer((req, res) => {
     createReadStream(p).pipe(res);
     return;
   }
+  // the page itself from web/app/dist (cd web/app && LOBBY=1 npm run build), if it was built
+  const own = join(root, 'web/app/dist', normalize(url.pathname === '/' || url.pathname === '/play' ? '/index.html' : url.pathname));
+  if (!url.pathname.startsWith('/api/') && existsSync(own) && statSync(own).isFile()) {
+    res.writeHead(200, { 'Content-Type': { ...types, '.html': 'text/html', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' }[own.slice(own.lastIndexOf('.'))] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
+    createReadStream(own).pipe(res);
+    return;
+  }
   if (url.pathname === '/api/mm') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify({ ok: true, url: GS, gs: 'local', reason: 'new lobby', humans: 0, size: 12, phase: 'lobby' }));
