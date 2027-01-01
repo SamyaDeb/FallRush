@@ -20,7 +20,7 @@ export default defineConfig({
   // the other pages' Google fonts must not hold back the lobby (it has its own): load them without blocking
   plugins: LOBBY ? [{ name: 'lobby-fonts', transformIndexHtml: (h: string) => h
     // on the lobby's addresses the other pages' header must not show for a moment while the script loads
-    .replace('</head>', `  <script>if (/^\\/(lobby\\/?)?$/.test(location.pathname) || (/^\\/play\\/?$/.test(location.pathname) && !location.search)) document.head.insertAdjacentHTML('beforeend', '<style id="first">html,body{background:#5522dd}#top,#foot{display:none}</style>')</script>\n</head>`).replace(/(<link href="https:\/\/fonts[^>]*rel="stylesheet")/, '$1 media="print" onload="this.media=\'all\'"') }] : [],
+    .replace('</head>', `  <script>if (/^\\/((lobby|me|live|season)(\\/.*)?)?$/.test(location.pathname) || (/^\\/play\\/?$/.test(location.pathname) && !location.search)) document.head.insertAdjacentHTML('beforeend', '<style id="first">html,body{background:#5522dd}#top,#foot{display:none}</style>')</script>\n</head>`).replace(/(<link href="https:\/\/fonts[^>]*rel="stylesheet")/, '$1 media="print" onload="this.media=\'all\'"') }] : [],
   build: { target: 'es2020', outDir: 'dist', assetsInlineLimit: 0, chunkSizeWarningLimit: 600 },
   define: { __CHAIN_V__: JSON.stringify(chainVersion()), __LOBBY__: JSON.stringify(LOBBY) },
   // the lobby draws the landing's Rushling model (web/site); its React wrappers are not used, so React is a stub

@@ -1,25 +1,25 @@
 import './style.css';
 import { home } from './pages/home';
 import { play } from './pages/play';
-import { live } from './pages/live';
 import { replay } from './pages/replay';
 import { receipt } from './pages/receipt';
-import { me } from './pages/me';
-import { season } from './pages/season';
 
 export type Page = (root: HTMLElement, params: string[]) => (() => void) | void;
+/** A page with its own full-screen look: loaded when it is opened. index.html hides the old header on its address until it is there. */
+const later = (get: () => Promise<Page>): Page => (root, params) => {
+  let gone = false, off: (() => void) | void;
+  const shown = () => document.getElementById('first')?.remove();
+  get().then((page) => { if (gone) return; off = page(root, params); shown(); }, () => { if (gone) return; shown(); root.innerHTML = `<div class="card enter"><h2>The page did not load</h2><p>Check your connection, then <a href="${location.pathname}">try again</a>.</p></div>`; });
+  return () => { gone = true; shown(); off?.(); };
+};
 const routes: [RegExp, Page][] = [
   // `/arenas` = the old home (arenas + recent matches + the season strip); `/` is the landing (web/site)
-  [/^\/arenas\/?$/, home], [/^\/play\/?$/, play], [/^\/live\/?(\d+)?\/?$/, live],
-  [/^\/replay\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/, replay], [/^\/receipt\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/, receipt], [/^\/me\/?$/, me], [/^\/season\/?(\d+)?\/?$/, season],
+  [/^\/arenas\/?$/, home], [/^\/play\/?$/, play], [/^\/live\/?(\d+)?\/?$/, later(() => import('./pages/live').then((m) => m.live))],
+  [/^\/replay\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/, replay], [/^\/receipt\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/, receipt],
 ];
 // docs/24: the lobby is the front page. Only a build or dev server started with LOBBY=1 has it.
-if (__LOBBY__) routes.push([/^\/(lobby\/?)?$/, (root) => {
-  let gone = false, off: (() => void) | void;
-  const shown = () => document.getElementById('first')?.remove(); // index.html hides the header on this address until the lobby is there
-  import('./pages/lobby').then((m) => { if (gone) return; off = m.lobby(root); shown(); }, () => { if (gone) return; shown(); root.innerHTML = '<div class="card enter"><h2>The lobby did not load</h2><p>Check your connection, then <a href="/">try again</a>.</p></div>'; });
-  return () => { gone = true; shown(); off?.(); };
-}]);
+if (__LOBBY__) routes.push([/^\/(lobby\/?)?$/, later(() => import('./pages/lobby').then((m) => m.lobby))]);
+
 let cleanup: (() => void) | void;
 export function go(path: string) { history.pushState({}, '', path); render(); }
 function render() {
@@ -28,6 +28,9 @@ function render() {
   const root = document.createElement('div');
   document.getElementById('app')!.replaceChildren(root);
   if (__LOBBY__ && /^\/play\/?$/.test(location.pathname) && !location.search) history.replaceState({}, '', '/'); // the lobby starts the game now; links with options (?judge=1, ?room=) keep their page
+  // the old /me is the player's profile in the lobby, and the old /season its leaderboard. The game and old links still use these addresses.
+  const was = location.pathname.match(/^\/(me|season)(\/|$)/)?.[1];
+  if (__LOBBY__ && was) history.replaceState({}, '', `/?open=${was === 'season' ? 'board' : new URLSearchParams(location.search).get('backup') === '1' ? 'key' : 'profile'}`);
   const p = location.pathname;
   // P7: the active header link
   document.querySelectorAll<HTMLAnchorElement>('#nav a').forEach((a) => a.classList.toggle('on', a.pathname !== '/play' && p.startsWith(a.pathname)));

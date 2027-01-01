@@ -3,7 +3,11 @@
 import { api, explorer, PROGRAM, RUSH_MINT, VALIDATOR, short, rush } from '../lib/net';
 import { seasonName } from '../lib/decode';
 import { icon } from '../lib/icons';
-import { pausedChip, pausedNote } from './season';
+
+// followups: /api/season says `paused` (the keepers stopped recording at the MagicBlock commit cap, or SEASONS=0)
+const esc = (x: unknown) => String(x ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const pausedChip = (r: any) => (r?.paused ? `<span class="chip pink" title="${esc(r.pausedReason ?? 'paused')}">paused</span>` : '');
+const pausedNote = (r: any) => (r?.paused ? `<div class="muted" style="margin-top:6px">season recording paused${r.pausedReason ? ` (${esc(r.pausedReason)})` : ''}: matches still play and settle on-chain; the board resumes when recording does</div>` : '');
 
 export function home(root: HTMLElement) {
   root.innerHTML = `
@@ -11,7 +15,7 @@ export function home(root: HTMLElement) {
   <p class="lede"><b>12 Rushlings. 4 rounds. 1 crown.</b> A 3D knockout party game whose 4 rounds all run inside a MagicBlock Ephemeral Rollup: the program steps the physics, settles the bets and mints the Crown. No wallet, no popups.</p>
   <div class="row"><a class="btn" href="/play" data-link>${icon('play')} Play now</a><a class="btn mint" href="/live" data-link>${icon('eye')} Watch live</a></div>
   <div class="card hue-soda"><div class="ribbon">${icon('tiles')} LIVE ARENAS</div><div id="arenas" class="grid" style="min-height:150px"><span class="muted">loading…</span></div></div>
-  <div class="card hue-lemon"><div class="ribbon">${icon('trophy')} THIS WEEK'S SEASON <span class="spacer"></span><a class="btn small ghost" href="/season" data-link>full board</a></div><div id="season" class="muted" style="min-height:90px">loading…</div></div>
+  <div class="card hue-lemon"><div class="ribbon">${icon('trophy')} THIS WEEK'S SEASON</div><div id="season" class="muted" style="min-height:90px">loading…</div></div>
   <div class="card hue-tang"><div class="ribbon">${icon('check')} RECENT MATCHES <span class="sub">every one has a receipt</span></div><div id="matches" class="scroll" style="min-height:120px"><span class="muted">loading…</span></div></div>
   <div class="card hue-grape"><div class="ribbon">${icon('bolt')} HOW IT RUNS ON MAGICBLOCK</div><div class="grid">
     <div class="tile hue-soda"><h3>Ephemeral Rollup</h3><span class="muted">The Final (Lid Flip) is simulated by the <code>fall_rush</code> program at 30 Hz on <code>devnet-as</code>; a timed task calls <code>tick()</code>.</span><div class="row" style="margin-top:6px"><a href="${explorer('address', PROGRAM)}" target="_blank">program</a><a href="${explorer('address', VALIDATOR)}" target="_blank">validator</a></div></div>
