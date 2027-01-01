@@ -1,6 +1,6 @@
 // Copies the shared chain bundle, its configs, rush_core.wasm and the map blobs into public/ (same files the Unity
 // build ships in StreamingAssets), so the web pages decode and sign exactly like the game.
-import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const app = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -10,6 +10,7 @@ mkdirSync(join(app, 'public/chain'), { recursive: true });
 cpSync(join(sa, 'fallrush-chain.js'), join(app, 'public/chain/fallrush-chain.js'));
 // fullchain: RUSH_CORE_WASM=<path> overrides the Unity copy (e.g. crates/target/wasm32-unknown-unknown/release/rush_core_wasm.wasm)
 cpSync(process.env.RUSH_CORE_WASM || join(sa, 'rush_core.wasm'), join(app, 'public/chain/rush_core.wasm'));
+const claim = join(app, 'public/chain/fallrush-claim.js'); if (process.env.LOBBY === '1') cpSync(join(sa, 'fallrush-claim.js'), claim); else rmSync(claim, { force: true }); // the lobby signs mission claims (docs/24)
 cpSync(join(sa, 'fallrush-tee.js'), join(app, 'public/chain/fallrush-tee.js')); // P6: TEE attestation (on demand)
 for (const f of readdirSync(join(sa, 'chain')).filter((f) => f.endsWith('.json'))) cpSync(join(sa, 'chain', f), join(app, 'public/chain', f));
 mkdirSync(join(app, 'public/maps'), { recursive: true });

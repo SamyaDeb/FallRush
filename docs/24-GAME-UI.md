@@ -1,0 +1,258 @@
+# 24 · New in-game UI, lobby scene and no landing page
+
+**Status:** built on this branch, 2027-01-01, and **not live**. All web screens (§6.1) and the match screens in Unity (§9) run on localhost. The live site is untouched.
+**Asked by the user:** bring the whole in-game UI and walkthrough to PUBG Mobile's level: START in the left corner, a real match selector, rank icons, a rank page that shows what every result pays, and buttons and cards that look professional and well sized.
+**Update, same day:** the user approved the UI and asked for two more things: a crazy lobby background, and no landing page, so visitors see the lobby at once (§5 and §6).
+**Try it:** [media/ui/index.html](media/ui/index.html) (14 screens, the live 3D lobby in three colours, the emblems and button sizes). Ranks and points come from [doc 23](23-RANKS-AND-LEADERBOARD.md).
+
+## 1. What we take from PUBG Mobile
+
+We take the layout and the order of things. We do not take its art, icons, logo or fonts.
+
+| PUBG Mobile | What it does well | Ours |
+|---|---|---|
+| Lobby | Your character stands in a real scene. The UI stays at the edges | Your Rushling, live in 3D, on a stage in a candy tunnel (§5) |
+| START, bottom left | One huge yellow button. The mode sits right above it | The same place, size and order |
+| Menu, bottom right | A flat row of words | Rank, Leaderboard, Rushlings, Missions, Watch |
+| Events, top right | Small picture cards | Tumble mission and Season |
+| Rank emblems | One metal medal that gains parts as you climb | Our capsule gains a star, mallets, burst, wings, ribbon and crown |
+| Result | Emblem in a ring that fills, with the score change below | The same, plus a list of why you got the points |
+| Leaderboard | Leader's character left, table centre, filters right, your row fixed at the bottom | The same |
+
+Sources: [lobby shots](https://www.sportskeeda.com/esports/pubg-mobile-new-era-1-0-character-improvements-upgraded-graphics-new-lobby-ui) (version 1.0, 2020), [rank, result and leaderboard shots](https://www.esports.net/wiki/guides/pubg-mobile-ranks/) (2026). The live PUBG Mobile app was not opened, so its newest lobby may differ. Its 4.3 update changed the lobby to a bright white look and [players asked for the old one back](https://vpesports.com/games/pubg/pubg-mobile-4-3-update-analysis), so we use dark panels.
+
+## 2. What is wrong today
+
+- **No clear first step.** PLAY is bottom right, while the mode cards are top left. Five coloured cards compete with it.
+- **Everything shouts.** Every card has its own bright colour, thick border and shine, so nothing stands out.
+- **The player is small.** The Rushling is a small figure on an empty sky.
+- **Tables are loose.** The round table uses small grey text on lilac. "Next: round 2" overlaps its own title (`docs/proof/p7/ux2/after/aft-S-095331-Intermission1.jpg`).
+- **Rank is one line of text** on a card.
+
+## 3. The look
+
+| Part | Rule |
+|---|---|
+| Panels | Dark plum `#150A2B` at 85 %. One corner cut at 14 px. No border, no shine |
+| Yellow `#FFD21F` | The next step, and "you". One big yellow button on each screen |
+| Purple `#4B2C8C` | The selected tab or row |
+| Mint `#5BE3B5` | Good news: got through, points won |
+| Pink | Alerts and points lost |
+| Titles and buttons | Barlow Condensed Bold. Italic only on big action words |
+| Long text | Barlow. Both fonts are free to use in games (OFL) |
+| Logo | Lilita One stays in the logo only |
+| Background | The lobby has its own live 3D scene. Other screens show a real arena. Never an empty sky |
+
+**Sizes on the 1280 × 720 canvas** (the one `UiKit` already uses):
+
+| Part | Size |
+|---|---|
+| START | 308 × 88, text 56 |
+| Main button on other screens | 220–240 wide, 60–64 high, text 32–38 |
+| Second button | 52 high, text 22 |
+| Smallest button | 44 high (40 for the top chips) |
+| Screen edge | 24 |
+| Text | Title 44, heading 22–30, normal 18–20, smallest 16 |
+
+**Motion:** panels slide up in 0.25 s, emblems pop in 0.5 s, a pressed button moves 3 px down. All of it is off in reduced motion.
+
+## 4. Screens
+
+| Screen | What changes |
+|---|---|
+| Arriving | The website opens here. The lobby is there at once and the game loads behind it (§6) |
+| Lobby | Player card with rank top left, friends and practice below it, mode and START bottom left, menu bottom right |
+| Match select | Modes left, the four arenas in order with "12 → 8 players", and what each result pays at your rank |
+| Finding a match | Stays in the lobby. START turns into a player count with Cancel, so there is no extra page |
+| Round intro | Full-screen arena, one goal line, the keys, a 3-2-1 count |
+| In the match | Only what you need: how many are through, time, your place. Who fell shows top right |
+| Result | Place, emblem ring, points line by line, missions. PLAY AGAIN is the main button |
+| Rank up | Full-screen emblem and the new rank. Can be skipped |
+| Rank | Emblem, points, what each result pays, last matches, all seven ranks |
+| Leaderboard | Season, This week, Near you. Your row is always visible |
+| Rushlings | Big preview, grid, tabs for titles, landing puffs and confetti |
+| Missions | List with one CLAIM button, big picture of the prize |
+| Spectate | Previous and next player, bet panel bottom right |
+| First time | See §7 |
+
+**Kept, restyled, not in the prototype:** settings, room lobby with its code, round table, Chaos Drops, champion podium, on-chain receipt, profile link, wallet button (dev only). "You Claim" is called Missions, and its prizes come out of the chest (§7.1).
+
+## 5. The lobby scene: The Big Drop, live in 3D
+
+The first version was a busy still picture with six colours and about 120 objects. The user found it static and asked for 3D animation that is minimal, clear and crisp.
+
+**What other games do**
+
+| Game | What we saw | What we take |
+|---|---|---|
+| [Brawl Stars](https://ixd.prattsi.org/2025/02/design-critique-brawl-stars/) | All blue. Empty floor, one light shape behind the character, a pattern you barely see | One colour family. The character is the only strong thing |
+| [Stumble Guys, menu redesign of June 2026](https://communityhub.stumbleguys.com/news/upcoming-changes-coming-to-ability-progression-and-main-menu) | Large character, one landmark behind it, plain floor. They call it cleaner and more modern | A large character and one big shape |
+| [Stumble Guys waiting area](https://www.theclick.gg/stumble-guys-matchmaking-area/) | The still loading picture became a 3D place to play in while you wait | Waiting for players must be alive too |
+| PUBG Mobile (§1) | The UI stays at the edges | The same |
+
+Pictures were seen for Brawl Stars and Stumble Guys. Fall Guys' lobby pictures could not be opened, so it is not used here.
+
+**The scene**
+
+| Part | Design |
+|---|---|
+| Tunnel | A slow two-tone swirl of one colour. Its soft light sits right behind the head, like a halo |
+| Rings | Four thin rings come towards you. They give the depth and the feeling of falling |
+| Others | At most three Rushlings fall past, beside yours, and shrink into the light |
+| Stage | One plain round stage with a yellow rim and a hatch in the middle |
+| Colours | Violet, Ocean or Sunset. A new season changes the colour, not the scene |
+
+**What moves, and why**
+
+| Moment | Animation |
+|---|---|
+| You arrive | Your Rushling drops in and lands with a squash. The stage dips |
+| Waiting | It breathes, blinks, looks around, hops now and then, and follows the cursor |
+| You click it | It hops with star eyes |
+| START | It warms up on the spot and the tunnel speeds up |
+| The match is full | The hatch opens and it falls into the round |
+| WEAR on another Rushling | The new one drops in |
+
+**Rules:** no glow haze, no more than three others, nothing bright behind the character except the light, and nothing crosses START.
+
+**Speed:** one frame takes about 3 ms at 2560 × 1440 on a MacBook Air M2 (60 frames a second allows 16). The whole scene is one 160 KB compressed file. Slow machines get fewer pixels, other screens stop it, reduced motion shows it still, and without WebGL a picture takes its place. Phones were not measured.
+
+Source: `web/app/src/lobby/scene.ts`, one copy for the real page (§6.1) and the prototype. Rebuild the prototype's file with `SITE=<web/site folder> node tools/ui/lobby/build.mjs`.
+
+## 6. No landing page: open straight in the lobby
+
+**The problem to solve:** the game is a 21.0 MB download (live build `6cf5d01ed662`). If `/` simply opened the game, the first thing people see would be a loading bar.
+
+**The answer: a lobby made of normal web page parts, shown at once.**
+
+1. `/` shows the lobby scene, the Rushling, the rank card and START. Target: visible within 2 seconds on a normal connection.
+2. The game downloads behind it. A thin green line on START shows progress.
+3. START works from the first second. Press it early and you are put in the queue; the match opens when the game is ready.
+4. **The fall through the hatch is the hand-over.** When the match is ready, the Rushling falls out of the web lobby and the game shows the round. No loading screen in between.
+5. **Build the lobby once, as a web page, and not again in Unity.** It already runs there. It passes your choice to the game through the links that exist today (`?quickplay=1`, `?room=`). Test first that both fit in memory on a small laptop: the lobby frees its 3D view when the round starts and comes back after the match.
+
+**What must change with it**
+
+| Today | New |
+|---|---|
+| `/` is the landing (`web/site`) | `/` is the lobby. `/play` keeps working, with its room, judge and quick-play links |
+| `/play` sets up a guest wallet, gas and chips for every visitor | Only after START. Otherwise every visitor and every crawler uses up devnet SOL and the daily limit per network |
+| `/join` and the waitlist | `/join` goes to `/`. **The saved emails stay where they are** |
+| `waitlist.fallrush.fun` (a copy of the landing on Cloudflare) | Goes to `fallrush.fun` |
+| `/guide`, `/privacy` | Stay. They use files from the landing project, so that project is not deleted |
+| `/live`, `/replay`, `/receipt`, `/me`, `/season`, `/arenas` | Stay as they are |
+| The landing's explanation of the on-chain part | One "How it works" link in Settings, to `/arenas` and a receipt. Judges and investors still need it |
+| Page title, text and picture for shared links | Rewritten, no more "Join the waitlist". The new picture is the lobby scene |
+
+**Phones.** The game has no touch controls, so a phone visitor could not play. On a phone the lobby shows, but the yellow button becomes **WATCH LIVE**, with "Copy link for my computer" next to it, and the 21 MB download does not start. Touch controls are a separate job.
+
+**If the download fails or the browser has no WebGL 2:** the lobby stays, START says what is wrong, and WATCH LIVE still works.
+
+### 6.1 Built: the lobby as a test page
+
+`/lobby` in `web/app`, in Violet, Ocean and Sunset (three dots at the top right, remembered). **It only exists when the app is started or built with `LOBBY=1`.** A normal build comes out byte for byte the same as before, so a site deploy cannot bring it live by accident.
+
+- **Run it:** `cd web/app && npm install && npm run lobby`, then open `http://localhost:5180/lobby`. START joins a real match on the live servers.
+- **Run it without the live servers:** start the Mac dev server on port 7777, run `node tools/ui/lobby/local.mjs`, then `API=http://127.0.0.1:3112 UNITY=http://127.0.0.1:3112 npm run lobby`.
+- **All in one:** `npm run lobby:all` starts the lobby, real players' ranks and this branch's own game build (when `client-unity/Builds/WebGL` holds one).
+- **Check it:** `node tools/ui/lobby/check.mjs <out folder>`, and `match`, `reload`, `lost` with a local game server.
+- **Every screen of §4 is in it:** rank, leaderboard, Rushlings, missions, play with friends, practice, settings, match result, rank up and the walkthrough.
+- **See it with real players' ranks:** `LIVE=1 node --experimental-strip-types tools/ui/lobby/local.mjs`. Everything comes from the live site, except the ranks: they are counted on your computer, by the server's own code, from the public recordings.
+- **With the live game build the lobby still works,** but the match itself has the old look and Practice is hidden. A new game build brings both.
+- **Hand-over:** the hatch opens when the game has heard from its server, so the Rushling falls into the waiting room and not onto Unity's splash picture.
+- **Way back:** LEAVE (press twice) while the cursor is free, or the game's own Back to Menu. Both load a fresh lobby, which gives the game's memory back.
+- **Measured on an 8 GB MacBook Air M2, local server:** START to waiting room 6 to 7 seconds once the files are there, about 3 of them Unity's splash. The browser tab holds about 280 MB with the lobby and the downloaded game, and about 610 to 630 MB when the match opens.
+- **Before it becomes `/`:** make `pages/play.ts` use `lobby/unity.ts` so the download code exists once; the in-game room link still points to `/play?room=`; Tumble, if worn, shows in the match but not in the lobby; measure a real phone; count visits and STARTs.
+
+**Safe switch:** keep the landing files on the server. Going back is one line in `infra/prod/nginx-web.conf` (`location = /`). Before the switch, count visits, START presses and matches begun for a few days, then compare.
+
+## 7. First-time walkthrough
+
+Today's new player gets a title, a character picker and a menu, and 60 of 114 live entries left during round 1 (doc 23 §2). The new one is done, not read:
+
+1. **Move.** You walk to a gate. The keys light up when pressed.
+2. **Jump.** Over one gap.
+3. **Dive.** Over a wider gap.
+4. **Watch out.** One ball knocks you over, so the first hit is not a surprise.
+5. **Lobby.** Two pointers only: START, then your rank.
+
+About 30 seconds, with Skip on every step. It uses the practice arena code that exists (`PracticeMode.cs`). In the game the steps are real movement; the prototype shows them as pictures. It is shown once, and can be played again from How to play.
+
+**The guide stays in the lobby (built, asked by the user).** A "How to play" row is always there, and says "New? Start here" until you have played. It opens one screen: the keys, the four rounds, how ranks work, a button to play the walkthrough again, and a link to the full guide with pictures at `/guide`.
+
+### 7.1 Built: the chest
+
+Everything special comes out of one chest: Tumble, titles, landing clouds, confetti, the week card's surprise and a new rank. Stamps, points and normal progress do not, so the chest stays special.
+
+| Moment | What you see |
+|---|---|
+| Something waits | The lobby card says "Your chest is ready". After a match the yellow button is OPEN CHEST |
+| It arrives | The chest falls onto the stage in place of your Rushling. It has a small screen face, blinks and hops |
+| Press 1 and 2 | It squashes, the lid lifts a little, light comes out |
+| Press 3 | It shakes and the camera moves in |
+| Open | The lid flies back, confetti, and the prize jumps out. Tumble rolls twice, lands dizzy, then winks and waves |
+| After | The name lands on screen. PUT IT ON, Share on X, or the next chest |
+
+- **Honest:** the third press asks the server, and only its answer shows a prize. If it fails, the chest shakes its head and can be pressed again. Leaving early loses nothing.
+- **Controls:** the button, the chest itself, Enter or Space. Skip is always there. Sound is made in the page (no files) and has an off button.
+- **Tumble is now real 3D** in the lobby too: the game's own model and paint, 245 KB zipped, loaded only when he is shown.
+- With reduced motion it opens without movement. Without 3D it uses pictures.
+- Try it without playing, on localhost only: `/lobby?chest=demo` shows one of each prize. Nothing becomes yours.
+- Files: `web/app/src/lobby/chest.ts`, `tumble.ts`, `sound.ts`, and the chest part of `scene.ts`.
+
+### 7.2 Built: share on X
+
+After a prize, **Share on X** makes a picture (1200 × 675) from the 3D scene with the prize, your name and fallrush.fun. X cannot take a picture from a web page, so on a computer the page copies it, opens X with the words ready, and says to paste. On a phone the picture goes along through the phone's own share window. Nothing is posted without the player. File: `web/app/src/lobby/share.ts`. The poster contest (doc 25) uses the same parts.
+
+## 8. Rank emblems
+
+3D metal medals, rendered from our own parts. They replace the flat badges in the first rank mock-up.
+
+| Rank | Shape | Colour |
+|---|---|---|
+| Bronze | Round medal | Copper |
+| Silver | Shield and star | Steel blue |
+| Gold | Smaller shield, crossed mallets | Gold |
+| Platinum | Eight-point burst and laurel | Teal |
+| Diamond | Crystal and wings | Blue-violet |
+| Ace | Red burst, wings, ribbon | Red and gold |
+| Unfallen | Crown, wings, laurel, ribbon | Purple and gold |
+
+- The mallets are our toy mallets, not weapons.
+- The step (IV to I) is written next to the name, not drawn on the medal.
+- They still read at 32 px beside a name.
+- Source: `tools/ui/art/emblems.ts`. `SITE=<web/site folder with node_modules> node tools/ui/art/render.mjs <out folder> emblems` makes new PNGs.
+
+## 9. How it goes into Unity
+
+- **One kit.** Cards and buttons are all made in `UiKit.cs`, used by 10 files. Changing `MakeCard`, `Button` and the fonts there restyles most of the game at once. Layouts are then changed screen by screen.
+- **New kit parts:** cut-corner panel, main and second button, tab row, table row, rank chip, emblem ring.
+- **Assets:** 7 emblems at 512 px, 4 arena pictures, 2 fonts. The lobby scene stays on the web page (§6).
+- **Built (2027-01-01):** `UiKit.Sharp.cs` holds the new kit behind the same calls, so cards, buttons and text changed everywhere at once. `RoundScreens.cs` holds the new pieces: round intro, countdown, your live place, and the feed of who fell or got through. `RankBar.cs` shows your rank in the waiting room and the points when you are out (doc 23 §8). `MatchHud.cs` puts one plate at the top centre (how many are through, and the time) and the watch bar at the bottom.
+- **Linear light:** Unity blends transparency in linear light, so 86 % plum needs an alpha of 0.965, and white veils go through `UiKit.Veil`. Copying a web alpha gives grey, see-through panels.
+- **The game's own menu keeps the candy look** (`UiKit.Classic`). The web lobby replaces it.
+- **What the lobby hands over in the address:** server, room, name, Rushling, and `wear=` (title, cloud, confetti, Tumble). The game server checks a character again.
+- **What the game tells the page:** a `fallrush` event with `menu` or `practice` (`PageEvents.cs`).
+- **Practice is open to everybody.** It is offline and counts for nothing. The tuning panel stays on local pages.
+- **Switch:** `?ui=old` keeps today's UI for one release, so we can go back quickly.
+- **Check in a real browser build**, not only in the Editor. Editor pictures have hidden browser-only faults before.
+
+## 10. Steps
+
+1. **Put the live You Claim code in `main`.** It changes `MenuScreen.cs` and `MatchHud.cs`, the same files this work needs, and is live but not committed.
+2. **Web lobby. Built as a test page, see §6.1.** The lobby, match select and finding a match as a web page at a test address, with the game loading behind it, the guest wallet only after START, the hatch hand-over and the phone version. **Ask the user before it replaces `/` on the live site.**
+3. **Kit. Built.** New `UiKit` in Unity, for everything inside a match.
+4. **Match screens. Built.** Round intro, in-match, result, round table, spectate.
+5. **Walkthrough. Built.** In the web lobby, on the first START.
+6. **Rank screens. Built.** Rank, leaderboard, rank up. They show only where the server has ranks (doc 23); the live server does not yet.
+7. **The rest. Built.** Rushlings, missions, settings, receipt.
+8. **Check.** All screens at 1280 × 720, 1920 × 1080 and a small laptop window, frame rate before and after, then one real match from START to PLAY AGAIN.
+
+Steps 2 to 5 do not wait for the rank system.
+
+**How we know it worked:** more new players reach the end of round 1, and more press PLAY AGAIN. Record both for a week before the switch.
+
+## 11. Open
+
+- Lobby colour for Season 1 (Violet suggested).
+- Dark panels are a clear change from the candy cards. If they feel too serious in the real game, make the panels a lighter plum and keep the layout.

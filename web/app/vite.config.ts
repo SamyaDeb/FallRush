@@ -15,8 +15,19 @@ function chainVersion(): string {
 }
 
 // Static multi-route app: nginx serves index.html for every route (try_files), /api → the indexer.
+const LOBBY = process.env.LOBBY === '1'; // the lobby test page (docs/24)
 export default defineConfig({
+  // the other pages' Google fonts must not hold back the lobby (it has its own): load them without blocking
+  plugins: LOBBY ? [{ name: 'lobby-fonts', transformIndexHtml: (h: string) => h.replace(/(<link href="https:\/\/fonts[^>]*rel="stylesheet")/, '$1 media="print" onload="this.media=\'all\'"') }] : [],
   build: { target: 'es2020', outDir: 'dist', assetsInlineLimit: 0, chunkSizeWarningLimit: 600 },
-  define: { __CHAIN_V__: JSON.stringify(chainVersion()) },
-  server: { proxy: { '/api': process.env.API ?? 'http://127.0.0.1:3112' } },
+  define: { __CHAIN_V__: JSON.stringify(chainVersion()), __LOBBY__: JSON.stringify(LOBBY) },
+  // the lobby draws the landing's Rushling model (web/site); its React wrappers are not used, so React is a stub
+  resolve: { dedupe: ['three'], alias: [
+    { find: '@site', replacement: join(__dirname, '../site/src') },
+    { find: /^(react|react\/jsx-runtime|react\/jsx-dev-runtime|@react-three\/fiber)$/, replacement: join(__dirname, 'src/lobby/react-stub.js') },
+  ] },
+  server: { fs: { allow: [join(__dirname, '..')] }, proxy: {
+    '/api': { target: process.env.API ?? 'http://127.0.0.1:3112', changeOrigin: true },
+    ...(process.env.UNITY ? { '/unity': { target: process.env.UNITY, changeOrigin: true } } : {}),
+  } },
 });

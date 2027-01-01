@@ -13,6 +13,12 @@ const routes: [RegExp, Page][] = [
   [/^\/arenas\/?$/, home], [/^\/play\/?$/, play], [/^\/live\/?(\d+)?\/?$/, live],
   [/^\/replay\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/, replay], [/^\/receipt\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/, receipt], [/^\/me\/?$/, me], [/^\/season\/?(\d+)?\/?$/, season],
 ];
+// docs/24: the new lobby, a test page. Only a build or dev server started with LOBBY=1 has it; the live site does not.
+if (__LOBBY__) routes.push([/^\/lobby\/?$/, (root) => {
+  let gone = false, off: (() => void) | void;
+  void import('./pages/lobby').then((m) => { if (!gone) off = m.lobby(root); });
+  return () => { gone = true; off?.(); };
+}]);
 let cleanup: (() => void) | void;
 export function go(path: string) { history.pushState({}, '', path); render(); }
 function render() {

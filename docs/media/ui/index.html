@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fall Rush game UI</title>
+<meta name="claude:search" content="A clickable prototype of the new Fall Rush in-game interface: arriving straight in the lobby, a live 3D lobby in three colours, where the character drops in, follows the cursor and falls through a hatch when a match starts, match select, matchmaking, round intro, in-match HUD, results, rank up, ranks, leaderboard, Rushlings, missions and the first-time walkthrough. Dark panels and yellow buttons, like a battle royale lobby. Also shows the seven 3D metal rank emblems and the button sizes.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:BC;font-weight:500;src:url(fonts/BarlowCondensed-500-normal.woff2)}
+@font-face{font-family:BC;font-weight:600;src:url(fonts/BarlowCondensed-600-normal.woff2)}
+@font-face{font-family:BC;font-weight:700;src:url(fonts/BarlowCondensed-700-normal.woff2)}
+@font-face{font-family:BC;font-weight:700;font-style:italic;src:url(fonts/BarlowCondensed-700-italic.woff2)}
+@font-face{font-family:BW;font-weight:500;src:url(fonts/Barlow-500-normal.woff2)}
+@font-face{font-family:BW;font-weight:600;src:url(fonts/Barlow-600-normal.woff2)}
+:root{--ink:#150A2B;--ink2:#241343;--line:#ffffff24;--sun:#FFD21F;--mint:#5BE3B5;--pink:#FF4D9D;--mute:#BDB2D6;--pan:#150A2BD9}
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:dark}
+body{margin:0;background:#1B0E36;color:#fff;font:500 16px/1.5 BW,Arial,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,h3,p{margin:0}
+.wrap{max-width:1320px;margin:auto;padding:0 20px}
+.top{display:flex;gap:8px 24px;align-items:baseline;flex-wrap:wrap;padding-top:22px}
+h1{font:700 34px/1.05 BC,Impact,sans-serif}
+.top p{color:var(--mute)}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding:14px 0 12px}
+.tabs button{flex:none;font:600 18px/1 BC,sans-serif;padding:0 14px;height:44px;background:var(--ink2);color:var(--mute)}
+.tabs button[aria-current=true]{background:var(--sun);color:var(--ink)}
+.view{overflow-x:auto;background:#0B0518}
+.fit{position:relative;overflow:hidden;min-width:660px}
+#stage{position:relative;width:1280px;height:720px;transform-origin:0 0;overflow:hidden;font:600 18px/1.2 BC,sans-serif;background:#0B0518;user-select:none}
+/* stage kit */
+#stage>*{position:absolute}
+#stage .bg{inset:0;background-size:cover;background-position:center}
+.shade{inset:0;pointer-events:none}
+.p{background:var(--pan)}
+.cut{clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%)}
+.cut2{clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,0 100%)}
+.h{font:700 44px/1 BC,sans-serif}.h2{font:700 30px/1 BC,sans-serif}.h3{font:700 22px/1.1 BC,sans-serif}
+.s{font:500 16px/1.25 BC,sans-serif;color:var(--mute)}
+.y{color:var(--sun)}.g{color:var(--mint)}.r{color:#FF8FBE}
+.row{display:flex;align-items:center;gap:12px}.col{display:flex;flex-direction:column}.sp{flex:1}
+.b1{display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(#FFE15A,#FFC400);color:var(--ink);font:italic 700 56px/1 BC,sans-serif;box-shadow:inset 0 -6px #D98E00,inset 0 2px #FFF3B0;transition:filter .12s,transform .12s}
+.b1:hover{filter:brightness(1.07)}.b1:active{transform:translateY(3px)}
+.b2{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;padding:0 24px;background:var(--pan);border:2px solid #ffffff8c;font:700 22px/1 BC,sans-serif;transition:background .12s}
+.b2:hover{background:#3A2268;border-color:#fff}
+.b2.sm{height:44px;font-size:19px;padding:0 16px}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.bar{height:8px;background:#ffffff26;overflow:hidden}.bar i{display:block;height:100%;background:var(--sun)}.bar.m i{background:var(--mint)}
+.pill{background:var(--pink);font:700 14px/20px BC,sans-serif;min-width:20px;text-align:center;border-radius:10px;padding:0 6px}
+.foot{left:0;right:0;bottom:0;height:72px;background:linear-gradient(#150A2B00,#150A2BE6)}
+.nav{right:20px;bottom:14px;display:flex;gap:2px}
+.nav button{position:relative;width:114px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:700 19px/1 BC,sans-serif;background:var(--pan)}
+.nav button:hover{background:var(--sun);color:var(--ink)}
+.nav .pill{position:absolute;top:5px;right:16px}
+.tt{left:0;right:0;top:0;height:64px;padding:0 24px;display:flex;align-items:center;gap:16px;background:linear-gradient(#150A2BF2,#150A2B66)}
+.back{width:44px;height:44px;display:grid;place-items:center;background:#ffffff1f}.back:hover{background:var(--sun);color:var(--ink)}
+.chip{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;background:var(--pan);font:700 20px/1 BC,sans-serif}
+.coin{width:18px;height:20px;background:var(--sun);clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
+.sel{box-shadow:inset 0 0 0 3px var(--sun)}
+.em{display:block;object-fit:contain;filter:drop-shadow(0 6px 10px #0007)}
+/* lobby */
+.me{left:24px;top:20px;width:308px;padding:12px;display:flex;gap:12px;align-items:center}
+.av{width:64px;height:64px;background:#8B5BE8 center 30%/150% no-repeat;border:2px solid #fff;flex:none}
+.hero{left:50%;transform:translateX(-50%);filter:drop-shadow(0 16px 12px #1B0E3666)}
+.hero::after{content:'';position:absolute;z-index:-1;left:14%;right:14%;bottom:-10px;height:34px;border-radius:50%;background:radial-gradient(closest-side,#2A125099,#0000)}
+.mode{left:24px;bottom:122px;width:308px;display:block}
+.mode .pic{height:84px;background:center/cover;display:flex;align-items:flex-end;padding:8px 12px;box-shadow:inset 0 -60px 40px -20px #150A2BE0}
+.start{left:24px;bottom:22px;width:308px;height:88px}
+/* lobby scene: lobby.js draws it live in 3D; the picture shows until it is ready, or when there is no WebGL */
+.gl{inset:0;background:#6a3df5 url(img/lobby-poster.webp) center/cover}.gl canvas{position:absolute;inset:0;width:100%;height:100%;display:block;animation:show .25s}.gl .hero{position:absolute}.gl:has(canvas) .hero,.gl.wait .hero{display:none}
+@keyframes show{from{opacity:0}}@media(prefers-reduced-motion:reduce){.gl canvas{animation:none}}
+.load{position:absolute;left:0;bottom:0;height:6px;background:var(--mint)}
+.pickbg{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:0 0 12px}.pickbg span{color:var(--mute)}
+.pickbg button{height:44px;padding:0 16px;font:600 18px/1 BC,sans-serif;background:var(--ink2);color:var(--mute)}.pickbg button[aria-pressed=true]{background:#4B2C8C;color:#fff;box-shadow:inset 0 -4px var(--sun)}
+/* tables */
+.tb{display:grid;grid-template-columns:84px 58px 1fr 120px 110px;align-items:center;height:56px;border-top:1px solid var(--line);font-size:20px}
+.tb>*{padding:0 8px}.tb .n{text-align:right}
+.tier{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 12px;position:relative;background:var(--pan)}
+.tier img{height:86px;width:118px}.tier.on{background:#4B2C8CF0;box-shadow:inset 0 4px var(--sun)}.tier.off img{opacity:.45;filter:grayscale(.6)}
+.key{display:grid;place-items:center;width:58px;height:58px;background:#fff;color:var(--ink);border-radius:8px;box-shadow:0 5px #A99BC9;font:700 26px/1 BC,sans-serif}.key.w{width:190px}.key.on{background:var(--sun);box-shadow:0 1px #D98E00;translate:0 4px}
+.key:is(.sm){width:34px;height:34px;font-size:17px;box-shadow:0 3px #A99BC9;border-radius:6px}.key.sm.w{width:auto;padding:0 10px}
+.hole{box-shadow:0 0 0 2000px #0B0518C7,inset 0 0 0 3px var(--sun);pointer-events:none}
+.card{background:var(--pan);overflow:hidden}
+.card .pic{background:center/cover}
+@keyframes up{from{translate:0 14px;opacity:0}}@keyframes pop{0%{scale:.6;opacity:0}70%{scale:1.06}}@keyframes br{50%{translate:0 -5px}}@keyframes sp{to{rotate:360deg}}
+.up{animation:up .28s ease-out backwards}.pop{animation:pop .5s ease-out backwards}.br{animation:br 2.6s ease-in-out infinite}
+.rays{width:1100px;height:1100px;left:90px;top:-230px;background:repeating-conic-gradient(#ffffff1c 0 9deg,#0000 9deg 18deg);border-radius:50%;animation:sp 60s linear infinite;-webkit-mask:radial-gradient(#000 20%,#0000 66%);mask:radial-gradient(#000 20%,#0000 66%)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.note{color:var(--mute);padding:12px 0 0;max-width:80ch}
+section{padding-top:52px}section h2{font:700 30px/1.1 BC,sans-serif;margin-bottom:6px}section>p{color:var(--mute);max-width:70ch}
+.ems{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px;margin-top:18px}
+.ems div{background:var(--ink2);padding:18px 10px 14px;text-align:center}.ems img{height:120px;max-width:100%;object-fit:contain}.ems b{display:block;font:700 22px/1.2 BC,sans-serif;margin-top:8px}.ems span{color:var(--mute);font-size:14px;line-height:1.35;display:block}.ems .mini{height:32px;margin-top:8px}
+.kit{display:flex;flex-wrap:wrap;gap:20px 28px;align-items:flex-end;margin-top:18px}.kit figure{margin:0}.kit figcaption{color:var(--mute);font-size:14px;margin-top:8px}
+footer{height:70px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><h1>Fall Rush game UI</h1><p>This is what a visitor sees first. Press START, or pick a screen.</p></div>
+  <nav class="tabs" id="tabs" aria-label="Screens"></nav>
+</div>
+<div class="wrap"><div class="pickbg" id="pickbg"><span>Lobby colour</span></div><div class="view"><div class="fit" id="fit"><div id="stage"></div></div></div>
+<p class="note">Player names, points and balances are samples. The Rushlings and arenas are our own game art; the emblems are new 3D models.</p>
+
+<section><h2>Seven rank emblems</h2><p>Each rank adds a part you can see from far away: a star, then mallets, a burst, wings, a ribbon and the crown. The small one shows how it looks beside a name.</p><div class="ems" id="ems"></div></section>
+
+<section><h2>Buttons and sizes</h2><p>Sizes are on the game's 1280 × 720 canvas. Each screen has one big yellow button, and it is always the next step. The only other yellow block is your own row on the leaderboard.</p>
+<div class="kit">
+<figure><button class="b1 cut" style="width:308px;height:88px;max-width:100%">START</button><figcaption>Main action, 308 × 88</figcaption></figure>
+<figure><button class="b1 cut" style="width:220px;height:60px;font-size:32px">PLAY AGAIN</button><figcaption>Main action in a result, 220 × 60</figcaption></figure>
+<figure><button class="b2">Watch the match</button><figcaption>Second action, 52 high</figcaption></figure>
+<figure><button class="b2 sm">Copy code</button><figcaption>Small, 44 high (the smallest allowed)</figcaption></figure>
+</div></section>
+<footer></footer></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),I='img/',R=[['bronze','Bronze',0,'Round medal'],['silver','Silver',400,'Shield and star'],['gold','Gold',800,'Crossed mallets'],['platinum','Platinum',1200,'Burst and laurel'],['diamond','Diamond',1600,'Crystal and wings'],['ace','Ace',2000,'Red burst and ribbon'],['unfallen','Unfallen','Top 10','Crown, for the top 10 only']];
+const em=(k,h,c='')=>`<img class="em ${c}" src="${I}rank-${k}.webp" alt="${k} emblem" style="height:${h}px">`;
+const P={back:'M15 5l-7 7 7 7',rank:'M12 3l3 5 6 1-4 4 1 6-6-3-6 3 1-6-4-4 6-1z',board:'M5 20V11M12 20V4M19 20v-6',suit:'M8 21h8a3 3 0 003-3V10a7 7 0 00-14 0v8a3 3 0 003 3zM5 13h14',mission:'M5 4h14v17H5zM9 9h6M9 14h6',watch:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6',gear:'M12 8a4 4 0 100 8 4 4 0 000-8M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2',swap:'M4 8h14l-4-4M20 16H6l4 4',lock:'M6 11h12v9H6zM8 11V8a4 4 0 018 0v3',check:'M4 12l6 6L20 6',users:'M9 11a4 4 0 100-8 4 4 0 000 8M2 21a7 7 0 0114 0M17 11a3 3 0 100-6M22 20a6 6 0 00-5-6',shield:'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',next:'M9 5l7 7-7 7',clock:'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3'};
+const ic=(n,s=24)=>`<svg class="ic" viewBox="0 0 24 24" style="width:${s}px;height:${s}px" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+const bg=(n,pos='center')=>`<div class="bg" style="background-image:url(${I}bg-${n}.webp);background-position:${pos}"></div>`;
+const coins='<div class="chip cut"><span class="coin"></span>1,000</div>';
+const title=(t,extra='')=>`<div class="tt"><button class="back" data-go="lobby" aria-label="Back to lobby">${ic('back')}</button><div class="h2">${t}</div><div class="sp"></div>${extra}${coins}</div>`;
+const dark='<div class="shade" style="background:#150A2B8C"></div>';
+const nav=[['rank','RANK','rank'],['board','LEADERBOARD','board'],['suit','RUSHLINGS','rushlings'],['mission','MISSIONS','missions'],['watch','WATCH','watch']];
+
+// The live lobby (lobby.js, source in tools/ui/lobby). live3d() is null until it has loaded, or for good without WebGL.
+const BG=[['violet','Violet'],['ocean','Ocean'],['sunset','Sunset']],live3d=()=>window.Lobby;
+let scene='violet',worn=0;
+const lobby=(o={})=>`<div class="gl ${window.Lobby===undefined?'wait':''}" id="gl"><div class="hero" style="top:176px"><img class="br" src="${I}r-${CH[worn][0]}.webp" alt="" style="height:385px;display:block"></div></div>
+<button class="me p cut" data-go="rank"><div class="av" style="background-image:url(${I}r-${CH[worn][0]}.webp)"></div><div class="col" style="gap:5px;flex:1"><div class="h3">Player 27</div><div class="row" style="gap:6px;font-size:18px"><span class="y">${o.fresh?'Bronze IV':'Gold II'}</span><span class="s">${o.fresh?0:'1,040'} points</span></div><div class="bar"><i style="width:${o.fresh?0:40}%"></i></div></div>${em(o.fresh?'bronze':'gold',62)}</button>
+<div class="col" style="left:24px;top:124px;width:308px;gap:4px"><button class="row p" style="height:52px;padding:0 14px" data-go="match">${ic('users')}<span class="h3">Play with friends</span><span class="sp"></span>${ic('next',18)}</button><button class="row p" style="height:52px;padding:0 14px" data-go="learn">${ic('shield')}<span class="h3">Practice</span><span class="sp"></span>${ic('next',18)}</button></div>
+<div class="row" style="right:24px;top:20px;gap:6px">${coins}<button class="chip" aria-label="Settings" title="Settings: today's panel, restyled">${ic('gear')}</button></div>
+<button class="card cut" style="right:24px;top:76px;width:272px" data-go="missions"><div class="row" style="padding:12px 14px;gap:12px"><img src="${I}r-tumble.webp" alt="Tumble" style="height:92px"><div class="col" style="gap:6px"><div class="h3">Win a Crown, get Tumble</div><div class="s">Mission 0 / 1</div></div></div></button>
+<button class="card cut" style="right:24px;top:200px;width:272px" data-go="board"><div class="pic" style="height:74px;background-image:url(${I}bg-star.webp)"></div><div class="row" style="padding:10px 14px"><div class="h3">Season 1</div><div class="sp"></div><div class="row s" style="gap:5px">${ic('clock',16)}12 days left</div></div></button>
+<div class="foot"></div>
+<button class="mode card cut" data-go="match"><div class="pic" style="background-image:url(${I}bg-cap.webp)"><div class="h3">QUICK MATCH</div></div><div class="row" style="height:44px;padding:0 12px"><span class="s">Ranked, 4 rounds, 12 players</span><span class="sp"></span>${ic('swap',20)}</div></button>
+${o.start??`<button class="b1 cut start" data-go="find">START</button>`}
+<div class="nav">${nav.map(n=>`<button data-go="${n[2]}">${ic(n[0])}${n[1]}${n[2]==='missions'?'<span class="pill">1</span>':''}</button>`).join('')}</div>`;
+
+const arena=(n,t,m,c,i)=>`<div class="card up" style="flex:1;animation-delay:${i*50}ms"><div class="pic" style="height:150px;background-image:url(${I}bg-${n}.webp)"></div><div class="col" style="padding:12px 14px 14px;gap:5px"><div class="s">Round ${i+1}</div><div class="h3" style="font-size:25px">${t}</div><div style="color:var(--mute)">${m}</div><div class="h3 y" style="margin-top:8px">${c}</div></div></div>`;
+const LB=[['ace','ZippyZed',2214,6],['ace','mochi.fall',2087,5],['diamond','Kettle',1935,5],['diamond','noodlearms',1790,3],['platinum','Brrt',1492,2],['platinum','Fizzwick',1310,2]];
+const C=['#FFC94A','#D7E0EE','#E0A178'];
+const sum=(a,b,c='')=>`<div class="row" style="height:36px;border-top:1px solid var(--line);font-size:20px"><span>${a}</span><span class="sp"></span><b class="${c}">${b}</b></div>`;
+const KO=(a,b)=>`<div class="p" style="padding:6px 12px;font-size:18px">${a} <span class="s">${b}</span></div>`;
+
+const arrive=()=>lobby({start:`<button class="b1 cut start" data-start style="flex-direction:column;gap:0;position:absolute"><span id="st">START</span><span class="load" id="ld" style="width:0"></span></button>`})+`<div class="p cut row up" id="hi" style="left:350px;bottom:22px;height:44px;padding:0 16px;gap:10px;font-size:19px"><span id="ms">Loading the game: 0 of 21 MB</span></div>`;
+const S={
+arrive:['Arriving',()=>arrive()],
+lobby:['Lobby',()=>lobby()],
+match:['Match select',()=>`${bg('cap','50% 40%')}${dark}${title('Choose a match')}
+<div class="col" style="left:24px;top:88px;width:308px;gap:6px"><button class="p cut sel" style="padding:16px"><div class="h3" style="font-size:26px">Quick match</div><div class="s">Ranked. Bots fill empty seats.</div></button><button class="p cut" style="padding:16px"><div class="h3" style="font-size:26px">Private room</div><div class="s">Invite friends with a code. No rank points.</div></button><button class="p cut" style="padding:16px" data-go="learn"><div class="h3" style="font-size:26px">Practice</div><div class="s">Any arena, alone, no timer.</div></button>
+<div class="p" style="padding:14px 16px;margin-top:10px"><div class="h3" style="margin-bottom:10px">Have a code?</div><div class="row" style="gap:6px"><div style="flex:1;height:44px;background:#fff;color:#7d6f9c;display:grid;place-items:center;font:700 24px BC">CODE</div><button class="b2 sm">Join</button></div></div></div>
+<div class="row" style="left:356px;top:88px;right:24px;gap:6px;align-items:stretch">${arena('cap','Capsule Run','Race to the finish','12 → 8 players',0)}${arena('goo','Goo Tower','Climb above the goo','8 → 5 players',1)}${arena('star','Star Fountain','Collect the most stars','5 → 3 players',2)}${arena('lid','Lid Flip Final','Be the last one standing','1 Crown',3)}</div>
+<div class="p row cut" style="left:356px;right:24px;top:414px;padding:18px 20px;gap:20px">${em('gold',104)}<div class="col" style="gap:6px"><div class="h2">What you can win at Gold II</div><div class="s" style="font-size:19px">Points for how far you get. You never drop below Gold this season.</div></div><div class="sp"></div>${[['Out R1','−5','r'],['Out R2','+10','g'],['Out R3','+25','g'],['Crown','+95','y']].map(x=>`<div style="text-align:center;width:84px"><div class="h2 ${x[2]}">${x[1]}</div><div class="s">${x[0]}</div></div>`).join('')}</div>
+<button class="b1 cut start" data-go="find">START</button>`],
+find:['Finding',()=>lobby({start:`<div class="p cut row" style="left:24px;bottom:22px;width:308px;height:88px;padding:0 8px 0 16px;gap:10px;box-shadow:inset 0 4px var(--sun)"><div class="col" style="gap:6px;flex:1"><div class="h3">Finding players</div><div class="row s" style="font-size:19px"><b class="y" id="cnt" style="font-size:24px">3 / 12</b><span id="tm">0:02</span></div></div><button class="b2 sm" data-go="lobby">Cancel</button></div>`})],
+intro:['Round intro',()=>`${bg('cap','50% 45%')}<div class="shade" style="background:linear-gradient(0deg,#150A2BF2 8%,#150A2B40 52%,#150A2B66)"></div>
+<div class="row" style="left:48px;top:36px;gap:6px">${[1,2,3,4].map(i=>`<div style="width:86px"><div style="height:6px;background:${i==1?'var(--sun)':'#ffffff59'}"></div><div class="s" style="margin-top:6px;color:#fff">Round ${i}</div></div>`).join('')}</div>
+<div class="col up" style="left:48px;bottom:56px;gap:12px"><div class="h3 y" style="font-size:26px">Race</div><div style="font:italic 700 104px/.9 BC">CAPSULE RUN</div><div class="h2">First 8 to the finish stay in</div><div class="row" style="margin-top:12px;gap:8px"><span class="key sm">W</span><span class="key sm">A</span><span class="key sm">S</span><span class="key sm">D</span><span style="margin-right:16px">Move</span><span class="key sm w">Space</span><span style="margin-right:16px">Jump</span><span class="key sm w">Shift</span><span>Dive further</span></div></div>
+<button class="pop" data-go="play" style="right:56px;bottom:56px;text-align:center"><div style="font:italic 700 190px/.85 BC" class="y">3</div><div class="h3">Get ready</div></button>`],
+play:['In the match',()=>`${bg('play-6')}<div class="shade" style="background:linear-gradient(#150A2B80,#0000 22%,#0000 84%,#150A2B59)"></div>
+<div style="left:24px;top:20px" class="p cut row"><div style="padding:10px 18px 10px 14px"><div class="h3" style="font-size:24px">Capsule Run</div><div class="s">Round 1 of 4</div></div></div>
+<div class="row p" style="left:50%;transform:translateX(-50%);top:20px;height:58px;padding:0 20px;gap:14px"><div class="h" style="font-size:38px"><span class="g">3</span> / 8</div><div class="s" style="font-size:18px;color:#fff">through</div><div style="width:2px;height:32px;background:var(--line)"></div><div class="h" style="font-size:38px">1:24</div></div>
+<div class="col" style="right:24px;top:20px;gap:4px;align-items:flex-end">${KO('Zippy','got bonked')}${KO('<span class="g">Nova</span>','got through')}</div>
+<div class="col" style="left:24px;bottom:22px"><div style="font:italic 700 92px/.85 BC;text-shadow:0 4px 14px #150A2BCC">5<span style="font-size:40px">th</span></div><div class="h3 g" style="text-shadow:0 2px 6px #150A2B">You are in the top 8</div></div>
+<div class="row" style="right:24px;bottom:22px;gap:8px"><div class="p row" style="height:48px;padding:0 14px"><span class="key sm w">Shift</span>Dive</div></div>
+<button class="b2 sm" data-go="result" style="left:50%;transform:translateX(-50%);bottom:22px">See the result screen</button>`],
+result:['Result',()=>`${bg('star')}<div class="shade" style="background:#150A2BE0"></div>
+<div class="row up" style="left:40px;top:34px;gap:18px;align-items:flex-end"><div style="font:italic 700 110px/.8 BC" class="y">5<span style="font-size:48px">th</span></div><div class="col" style="gap:6px"><div class="h2">You made it to round 3</div><div class="s" style="font-size:19px">Quick match, 12 players. Out in Star Fountain.</div></div></div>
+<svg style="left:450px;top:110px;width:380px;height:380px" viewBox="0 0 380 380" aria-hidden="true"><circle cx="190" cy="190" r="176" fill="#150A2BB3" stroke="#ffffff26" stroke-width="12"/><circle cx="190" cy="190" r="176" fill="none" stroke="#FFD21F" stroke-width="12" stroke-dasharray="939.9 1105.8" transform="rotate(-90 190 190)"/></svg>
+<div class="pop" style="left:520px;top:150px;width:240px;height:270px;display:grid;place-items:center">${em('gold',256)}</div>
+<div class="col" style="left:450px;width:380px;top:512px;align-items:center;gap:8px"><div class="h">Gold II</div><div class="row" style="font-size:26px"><span>1,085</span><b class="g">+45</b></div><div class="s" style="font-size:19px">15 points to Gold I</div></div>
+<div class="p cut up" style="left:40px;top:190px;width:360px;padding:18px 20px"><div class="h3" style="margin-bottom:10px;font-size:25px">Rank points</div>${sum('Out in round 3','+40')}${sum('Gold match cost','−15','r')}${sum('First match today','+20')}${sum('Total','+45','g')}</div>
+<div class="p cut up" style="right:40px;top:190px;width:360px;padding:18px 20px;animation-delay:80ms"><div class="h3" style="margin-bottom:10px;font-size:25px">Missions</div><div style="font-size:20px">Survive 5 rounds in total</div><div class="row" style="margin:8px 0 16px"><div class="bar m sp"><i style="width:80%"></i></div><b>4 / 5</b></div><div style="font-size:20px">Play 2 matches today</div><div class="row" style="margin-top:8px"><div class="bar m sp"><i style="width:50%"></i></div><b>1 / 2</b></div></div>
+<button class="b2" style="left:40px;bottom:34px" data-go="lobby">Lobby</button>
+<div class="row" style="right:40px;bottom:34px;gap:10px"><button class="b2" data-go="watch">Watch the Final</button><button class="b1 cut" style="width:240px;height:60px;font-size:36px" data-go="find">PLAY AGAIN</button></div>`],
+rankup:['Rank up',()=>`${bg('lid','50% 40%')}<div class="shade" style="background:radial-gradient(#3B1E7AD9,#150A2BF5 70%)"></div><div class="rays"></div>
+<div class="pop" style="left:0;right:0;top:56px;display:grid;place-items:center">${em('platinum',350)}</div>
+<div class="col up" style="left:0;right:0;top:420px;align-items:center;gap:10px;animation-delay:.2s"><div style="font:italic 700 92px/.9 BC">PLATINUM IV</div><div class="h3" style="font-size:25px">You can't drop below Platinum this season</div></div>
+<div class="row" style="left:50%;transform:translateX(-50%);bottom:36px;gap:10px"><button class="b2">Share</button><button class="b1 cut" style="width:240px;height:60px;font-size:36px" data-go="rank">CONTINUE</button></div>`],
+rank:['Rank',()=>`${bg('star-low','50% 70%')}${dark}${title('Rank',`<div class="row s" style="font-size:19px;color:#fff;gap:6px">${ic('clock',18)}Season 1, 12 days left</div>`)}
+<div class="p cut2 col" style="left:24px;top:84px;width:400px;height:408px;align-items:center;padding:22px;gap:10px">${em('gold',216)}<div class="h" style="font-size:52px">Gold II</div><div class="row" style="width:100%;font-size:20px"><b>1,040</b><div class="bar sp" style="height:12px"><i style="width:40%"></i></div><b>1,100</b></div><div class="s" style="font-size:19px">60 points to Gold I, 160 to Platinum</div></div>
+<div class="p cut" style="left:436px;top:84px;width:396px;height:408px;padding:20px 22px"><div class="h3" style="font-size:25px;margin-bottom:12px">How points work at Gold</div>${[['Out in round 1','−5','r'],['Out in round 2','+10','g'],['Out in round 3','+25','g'],['3rd place','+45','g'],['2nd place','+60','g'],['Crown','+95','y'],['Left early or did not play','−15','r']].map(x=>sum(...x)).join('')}<div class="row" style="margin-top:14px;gap:8px">${ic('shield',20)}<span class="s" style="font-size:18px">You never lose a whole rank.</span></div></div>
+<div class="p cut" style="left:844px;right:24px;top:84px;height:408px;padding:20px 22px"><div class="h3" style="font-size:25px;margin-bottom:12px">Last matches</div>${[['3rd','Lid Flip Final','+45','g'],['2nd','Lid Flip Final','+60','g'],['11th','Capsule Run','−5','r'],['7th','Goo Tower','+10','g']].map(x=>`<div class="row" style="height:54px;border-top:1px solid var(--line)"><b style="width:54px;font-size:24px">${x[0]}</b><span style="font-size:19px">${x[1]}</span><span class="sp"></span><b class="${x[3]}" style="font-size:22px">${x[2]}</b></div>`).join('')}<div class="h3" style="margin:18px 0 10px">Platinum reward</div><div class="row">${em('platinum',56)}<span class="s" style="font-size:18px">Platinum name frame</span></div></div>
+<div class="row" style="left:24px;right:24px;bottom:20px;gap:4px;align-items:stretch">${R.map((r,i)=>`<div class="tier ${i==2?'on':i>2?'off':''}"><img src="${I}rank-${r[0]}.webp" class="em" alt=""><div class="h3">${r[1]}</div><div class="s" style="${i==2?'color:#fff':''}">${i<2?'Reached':typeof r[2]=='number'?r[2].toLocaleString('en-US')+' points':r[2]}</div></div>`).join('')}</div>`],
+board:['Leaderboard',()=>`${bg('star-low','50% 70%')}<div class="shade" style="background:linear-gradient(90deg,#150A2B1A,#150A2B8C 34%)"></div>${title('Leaderboard')}
+<div class="hero" style="left:190px;top:236px"><img class="br" src="${I}r-grape.webp" alt="Grape, worn by the leader" style="height:340px;display:block"></div>
+<div class="p cut" style="left:50px;top:618px;width:260px;padding:12px;text-align:center"><div class="h3">ZippyZed</div><div class="s">1st this season</div></div>
+<div class="col" style="left:372px;top:84px;width:656px"><div class="tb p" style="border:0;height:40px;color:var(--mute);font-size:17px"><span>Place</span><span></span><span>Player</span><span class="n">Crowns</span><span class="n">Points</span></div>
+${LB.map((r,i)=>`<div class="tb up" style="background:${i?'#150A2BD9':'#4B2C8CEB'};animation-delay:${i*35}ms"><span style="font:italic 700 34px/1 BC;color:${C[i]||'#fff'}">${i+1}</span>${em(r[0],46)}<b style="font-size:23px">${r[1]}</b><span class="n">${r[3]}</span><b class="n" style="font-size:23px">${r[2].toLocaleString('en-US')}</b></div>`).join('')}</div>
+<div class="tb cut" style="left:372px;top:636px;width:656px;height:62px;background:var(--sun);color:var(--ink);border:0"><span style="font:italic 700 34px/1 BC">38</span>${em('gold',50)}<b style="font-size:23px">Player 27 (you)</b><span class="n">0</span><b class="n" style="font-size:23px">1,040</b></div>
+<div class="col" style="right:24px;top:84px;width:216px;gap:4px">${['Season','This week','Near you'].map((t,i)=>`<button class="h3 ${i?'p':''}" data-tab style="height:58px;padding:0 18px;${i?'':'background:#4B2C8C;box-shadow:inset 4px 0 var(--sun)'}">${t}</button>`).join('')}<div class="p" style="padding:16px 18px;margin-top:10px"><div class="h3">Unfallen</div><div class="s" style="margin-top:6px;font-size:18px">The top 10 with 2,400 points or more. Updated every day.</div><div style="margin-top:10px">${em('unfallen',96)}</div></div></div>`],
+rushlings:['Rushlings',()=>`${bg('cap-gate','50% 60%')}<div class="shade" style="background:linear-gradient(90deg,#150A2B00 30%,#150A2B99 60%)"></div>${title('Rushlings')}
+<div class="hero" style="left:300px;top:226px"><img id="big" class="br" src="${I}r-bolt.webp" alt="" style="height:410px;display:block"></div>
+<div class="p cut" style="left:24px;top:84px;width:520px;padding:16px 18px"><div class="h" id="nm">Bolt</div><div class="s" id="tx" style="font-size:19px;margin-top:8px">Goggles down, first off the line.</div></div>
+<div class="col" style="right:24px;top:84px;width:660px;gap:10px"><div class="row" style="gap:4px">${['Rushlings','Titles','Landing puffs','Confetti'].map((t,i)=>`<button class="h3" style="height:46px;padding:0 20px;background:${i?'var(--pan)':'#4B2C8C;box-shadow:inset 0 -4px var(--sun)'}">${t}</button>`).join('')}</div>
+<div id="grid" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px"></div></div>
+<button class="b1 cut" id="wear" style="right:24px;bottom:24px;width:308px;height:72px;font-size:42px" data-go="lobby">WEAR</button>`],
+missions:['Missions',()=>`${bg('goo','50% 40%')}${dark}${title('Missions')}
+<div class="col" style="left:24px;top:84px;width:800px;gap:5px">${[['Survive a round','1 / 1',100,'Mint Cloud',1],['Survive 5 rounds in total','4 / 5',80,'Star Burst'],['Reach a Final','0 / 1',0,'Finalist title'],['Win 1 Crown','0 / 1',0,'Tumble'],['Today: play 2 matches','1 / 2',50,'1 stamp'],['Today: play with another person','0 / 1',0,'1 stamp']].map((m,i)=>`<div class="p row up" style="height:88px;padding:0 20px;gap:22px;animation-delay:${i*35}ms;${m[4]?'background:#4B2C8CF0;box-shadow:inset 4px 0 var(--sun)':''}"><div style="flex:1"><div class="row"><span class="h3" style="font-size:24px">${m[0]}</span><span class="sp"></span><b>${m[1]}</b></div><div class="bar m" style="margin-top:10px"><i style="width:${m[2]}%"></i></div></div><div style="width:130px"><div class="s">Reward</div><div class="h3">${m[3]}</div></div>${m[4]?'<button class="b1 cut" data-claim style="width:110px;height:50px;font-size:26px">CLAIM</button>':'<div style="width:110px"></div>'}</div>`).join('')}</div>
+<div class="p cut2 col" style="right:24px;top:84px;width:420px;height:553px;align-items:center;padding:28px;gap:12px"><img class="br" src="${I}r-tumble.webp" alt="Tumble, a small green dino" style="height:330px"><div class="h">Tumble</div><div class="s" style="font-size:21px;text-align:center">A new character. Win 1 Crown to unlock.</div><div class="row" style="width:100%"><div class="bar sp"><i style="width:0"></i></div><b>0 / 1</b></div></div>`],
+watch:['Spectate',()=>`${bg('lid')}<div class="shade" style="background:linear-gradient(#150A2B80,#0000 22%,#0000 70%,#150A2BD9)"></div>
+<div style="left:24px;top:20px" class="p cut"><div style="padding:10px 18px 10px 14px"><div class="h3" style="font-size:24px">Lid Flip Final</div><div class="s">Round 4 of 4</div></div></div>
+<div class="row p" style="left:50%;transform:translateX(-50%);top:20px;height:58px;padding:0 20px;gap:10px"><div class="h" style="font-size:38px">3</div><div style="font-size:18px">left</div></div>
+<div class="row" style="right:24px;top:20px">${coins}</div>
+<div class="row" style="left:50%;transform:translateX(-50%);bottom:24px;gap:6px"><button class="b2" aria-label="Previous player" style="width:60px;padding:0">${ic('back')}</button><div class="p row" style="height:60px;width:330px;justify-content:center;gap:12px">${em('diamond',48)}<div><div class="s">Watching</div><div class="h3" style="font-size:25px">Kettle</div></div></div><button class="b2" aria-label="Next player" style="width:60px;padding:0">${ic('next')}</button></div>
+<button class="b2" style="left:24px;bottom:26px" data-go="lobby">Leave</button>
+<div class="p cut" style="right:24px;bottom:24px;width:300px;padding:16px"><div class="h3">Who wins the Crown?</div><div class="s" style="margin:4px 0 12px">Bet play chips while you watch</div><div class="row" style="gap:6px">${['Kettle','Nova','Brrt'].map(n=>`<button class="b2 sm" data-bet style="flex:1;padding:0">${n}</button>`).join('')}</div></div>`],
+learn:['First time',()=>learn()]
+};
+
+const L=[
+ ['Move','Walk to the gate.',`<div class="col" style="align-items:center;gap:10px"><span class="key" data-k="w">W</span><div class="row" style="gap:10px"><span class="key" data-k="a">A</span><span class="key" data-k="s">S</span><span class="key" data-k="d">D</span></div></div>`,'r-bolt-run'],
+ ['Jump','Hop over the gap.','<span class="key w" data-k=" ">Space</span>','r-bolt-cheer'],
+ ['Dive','Jump, then dive to reach further.','<span class="key w" data-k="shift">Shift</span>','r-bolt-run'],
+ ['Watch out','Mallets and balls knock you over.<br>You get back up.','','r-bolt-hit']];
+let st=0;
+const learn=()=>{
+ if(st<4){const l=L[st];return `${bg(st==3?'play-6':'cap-gate','50% 60%')}<div class="shade" style="background:linear-gradient(90deg,#150A2BF2 ${st==3?34:10}%,#150A2B00 ${st==3?74:62}%)"></div>
+ <div class="row" style="left:56px;top:48px;gap:6px">${[0,1,2,3].map(i=>`<div style="width:76px;height:6px;background:${i<=st?'var(--sun)':'#ffffff4d'}"></div>`).join('')}</div>
+ <div class="col up" style="left:56px;top:150px;width:480px;gap:16px"><div style="font:italic 700 100px/.9 BC">${l[0].toUpperCase()}</div><div class="h2" style="font-weight:600;line-height:1.15">${l[1]}</div><div style="margin-top:22px;align-self:flex-start">${l[2]}</div></div>
+ <div class="hero" style="left:850px;top:${st==3?330:190}px"><img src="${I}${l[3]}.webp" alt="" class="${st==3?'':'br'}" style="height:${st==3?250:400}px;display:block"></div>
+ <button class="b2" style="left:56px;bottom:44px" data-go="lobby">Skip</button><button class="b1 cut" style="right:56px;bottom:44px;width:240px;height:64px;font-size:38px" data-next>${st==3?'GOT IT':'NEXT'}</button>`}
+ const c=[['left:18px;bottom:16px;width:320px;height:100px','left:356px;bottom:40px','Press START to play','12 players. Every round, some go out.'],['left:18px;top:14px;width:320px;height:100px','left:356px;top:26px','This is your rank','Get further, earn points, climb to Silver at 400.']][st-4];
+ return lobby({fresh:1})+`<div class="hole" style="${c[0]}"></div><div class="p cut up" style="${c[1]};width:390px;padding:20px 22px;background:#fff;color:var(--ink)"><div class="h2">${c[2]}</div><div style="font-size:21px;margin:8px 0 16px">${c[3]}</div><button class="b1 cut" data-next style="width:150px;height:48px;font-size:26px">${st==4?'NEXT':'PLAY'}</button></div>`};
+
+const CH=[['bolt','Bolt','Goggles down, first off the line.'],['splash','Splash','Spins up the propeller and dives into the chaos.'],['sunny','Sunny','Chef hat on, sunny screen, zero fear of mallets.'],['minty','Minty','Headphones on. Hears the hazard before it hits.'],['grape','Grape','Moon emblem, night-shift goggles, sneaky fast.'],['tumble','Tumble','Win 1 Crown to unlock.']];
+let pick=0,cur,T;
+const grid=()=>{$('#grid').innerHTML=CH.map((c,i)=>`<button class="p ${i==pick?'sel':''}" data-c="${i}" style="height:216px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:10px;gap:8px;position:relative"><img src="${I}r-${c[0]}.webp" alt="" style="height:150px;max-width:130px;object-fit:contain;${i==5?'filter:brightness(.45)':''}">${i==5?`<span style="position:absolute;top:78px">${ic('lock',34)}</span>`:''}<span class="h3">${c[1]}</span></button>`).join('');
+ $('#big').src=I+'r-'+CH[pick][0]+'.webp';$('#nm').textContent=CH[pick][1];$('#tx').textContent=CH[pick][2];const w=$('#wear'),lk=pick==5;w.textContent=lk?'SEE MISSION':'WEAR';w.dataset.go=lk?'missions':'lobby';lk?delete w.dataset.wear:w.dataset.wear=pick};
+// Put the one 3D canvas into the lobby screen, or stop it on every other screen.
+const live=()=>{const l=live3d(),e=$('#gl');if(!l)return e&&l===null&&e.classList.remove('wait');if(e){l.wear(worn);l.mount(e,cur=='find'?'warm':'idle')}else l.unmount()};
+// The match is full: the hatch opens and your Rushling falls into the round.
+const drop=async()=>{clearInterval(T);await live3d()?.launch();if(cur=='find')go('intro')};
+
+const go=(k,keep)=>{clearInterval(T);if(!S[k])k='lobby';if(k=='learn'&&!keep)st=0;cur=k;$('#stage').innerHTML=S[k][1]();live();
+ document.querySelectorAll('#tabs button').forEach(b=>{const on=b.dataset.go==k;b.setAttribute('aria-current',on);if(on&&!keep){const t=$('#tabs');t.scrollLeft=b.offsetLeft-t.offsetLeft-t.clientWidth/2+b.offsetWidth/2}});
+ if(k=='rushlings')grid();$('#pickbg').style.display=/arrive|lobby|find|learn/.test(k)?'':'none';
+ if(k=='arrive'){let m=0,q=0;T=setInterval(()=>{m=Math.min(21,m+.7);$('#ld').style.width=m/21*100+'%';$('#ms').textContent=m<21?`${q?'You are in the queue. ':''}Loading the game: ${Math.round(m)} of 21 MB`:'Ready';if(m>=21){if(q)go('find');else{clearInterval(T);setTimeout(()=>cur=='arrive'&&$('#hi').remove(),900)}}},160);$('[data-start]').onclick=()=>{if(m>=21)go('find');else{q=1;$('#st').textContent='STARTING';$('#st').style.fontSize='44px'}}}
+ if(k=='find'){let n=3,t=2;T=setInterval(()=>{n=Math.min(12,n+2);t++;$('#cnt').textContent=n+' / 12';$('#tm').textContent='0:0'+t;if(n==12&&t>7)drop()},700)}
+ try{history.replaceState(null,'','#'+k)}catch{}};
+const bgs=()=>{$('#pickbg').innerHTML='<span>Lobby colour</span>'+BG.map(b=>`<button data-bg="${b[0]}" aria-pressed="${b[0]==scene}">${b[1]}</button>`).join('')};bgs();
+$('#tabs').innerHTML=Object.entries(S).map(([k,v])=>`<button data-go="${k}">${v[0]}</button>`).join('');
+$('#ems').innerHTML=R.map(r=>`<div><img src="${I}rank-${r[0]}.webp" alt=""><b>${r[1]}</b><span>${typeof r[2]=='number'?r[2].toLocaleString('en-US')+' points':'Top 10, 2,400 or more'}</span><span>${r[3]}</span><img class="mini" src="${I}rank-${r[0]}.webp" alt=""></div>`).join('');
+addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;
+ if(d.wear)worn=+d.wear;
+ if(d.bg){scene=d.bg;bgs();live3d()?.paint(scene)}
+ else if('next' in d){st++;if(st>5)go('find');else go('learn',1)}
+ else if(d.c){pick=+d.c;grid()}
+ else if('claim' in d){t.outerHTML='<div class="h3 g" style="width:110px;text-align:center">Claimed</div>'}
+ else if('bet' in d){document.querySelectorAll('[data-bet]').forEach(b=>{b.style.background='';b.style.color=''});t.style.background='var(--sun)';t.style.color='var(--ink)'}
+ else if('tab' in d){document.querySelectorAll('[data-tab]').forEach(b=>{const on=b==t;b.style.background=on?'#4B2C8C':'var(--pan)';b.style.boxShadow=on?'inset 4px 0 var(--sun)':''})}
+ else if(d.go)go(d.go)});
+addEventListener('keydown',e=>{if(cur!='learn'||st>3)return;const k=document.querySelector(`[data-k="${e.key.toLowerCase()}"]`);if(k){if(e.key==' ')e.preventDefault();k.classList.add('on')}});
+addEventListener('hashchange',()=>{const k=location.hash.slice(1);if(k&&k!=cur)go(k)});
+const size=()=>{const w=$('#fit').clientWidth,k=w/1280;$('#stage').style.transform=`scale(${k})`;$('#fit').style.height=720*k+'px';live3d()?.size()};
+addEventListener('lobby-ready',()=>{live3d()?.paint(scene);live()});
+const ro=new ResizeObserver(size);ro.observe($('#fit'));size();go(location.hash.slice(1)||'arrive');
+}
+</script>
+<script src="lobby.js" defer></script>
+</body>
+</html>
