@@ -17,6 +17,16 @@ namespace FallRush.Tests
             Assert.Less(VirtualPad.Stick(new Vector2(14f, 0f), 100f, 0.12f).x, 0.05f, "a soft start, no jump to 14 %");
         }
 
+        [Test]
+        public void TheStickIsHeldFromItsCornerOnly()
+        {
+            Assert.IsTrue(TouchControls.OnStick(Vector2.zero));
+            Assert.IsTrue(TouchControls.OnStick(new Vector2(-190f, -170f)), "the corner of the screen");
+            Assert.IsTrue(TouchControls.OnStick(new Vector2(150f, 100f)), "a little beside it");
+            Assert.IsFalse(TouchControls.OnStick(new Vector2(230f, 0f)), "the middle of the screen turns the camera");
+            Assert.IsFalse(TouchControls.OnStick(new Vector2(0f, 250f)), "high above it: the camera too");
+        }
+
         [TestCase(1280, 720, 720f)]   // 16:9
         [TestCase(844, 390, 591.5f)]  // iPhone: larger HUD
         [TestCase(1000, 330, 560f)]   // browser bars open: capped, the panels still fit

@@ -372,6 +372,16 @@ namespace FallRush.Client
             _lobby = _lobbyCard.Root;
             _lobby.anchorMin = _lobby.anchorMax = _lobby.pivot = new Vector2(1f, 0.5f);
             _lobby.anchoredPosition = new Vector2(-18f, 0f);
+            if (TouchDevice.On) // the card is as high as a phone: its colour goes on to the edge, under the notch too, so no strip of the scene shows
+            {
+                var edge = UiKit.Shape(_lobbyCard.Fill.transform, "Edge", _lobbyCard.Fill.color, UiKit.Flat).rectTransform;
+                edge.anchorMin = new Vector2(1f, 0f);
+                edge.anchorMax = Vector2.one;
+                edge.pivot = new Vector2(0f, 0.5f);
+                edge.sizeDelta = new Vector2(300f, 0f);
+                edge.anchoredPosition = Vector2.zero;
+            }
+
             var body = _lobbyCard.Body;
             body.GetComponent<VerticalLayoutGroup>().spacing = 1;
             // P7-UX (OC-46): a private room's header: the big code + copy / share the invite link

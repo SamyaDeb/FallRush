@@ -12,29 +12,27 @@ using TouchPhase = UnityEngine.InputSystem.TouchPhase;
 namespace FallRush.Client
 {
     /// <summary>
-    /// The thumbs on a phone or tablet (from the Android app, AppFallRush TouchControls): the left half is a stick that appears
-    /// under the thumb, a drag on the right half turns the camera, JUMP and DIVE sit at the bottom right. Settings at the top
+    /// The thumbs on a phone or tablet (from the Android app, AppFallRush TouchControls): a stick that stays in its place at
+    /// the bottom left, a drag anywhere else turns the camera, JUMP and DIVE sit at the bottom right. Settings at the top
     /// right and, when the match allows them, four emotes. A touch that starts on a button or panel of the game belongs to it.
     /// Out of the round the stick and buttons go away and a drag anywhere turns the camera.
     /// </summary>
     public sealed class TouchControls : MonoBehaviour
     {
         // canvas units (TouchDevice.Design: 1280 wide)
-        private const float StickRadius = 96f, KnobSize = 84f, DeadZone = 0.12f, JumpSize = 148f, DiveSize = 112f, HitGrow = 1.2f;
-        private static readonly Vector2 StickHome = new Vector2(200f, 176f), JumpAt = new Vector2(-124f, 122f), DiveAt = new Vector2(-278f, 86f);
+        private const float StickRadius = 112f, StickTravel = 70f, StickReach = 190f, KnobSize = 112f, DeadZone = 0.14f, JumpSize = 148f, DiveSize = 112f, HitGrow = 1.2f;
+        private static readonly Vector2 StickHome = new Vector2(196f, 172f), JumpAt = new Vector2(-124f, 122f), DiveAt = new Vector2(-278f, 86f);
 
         /// <summary>Finger travel in canvas units → mouse units (FollowCamera multiplies by the sensitivity setting).</summary>
         private const float LookScale = 2.1f;
 
-        private static readonly Color Plum = new Color(0.08f, 0.04f, 0.17f, 0.42f);
         private static TouchControls s_One;
 
-        private RectTransform _root, _stick, _knob, _jump, _dive, _emotes, _gear;
+        private RectTransform _root, _stick, _knob, _arc, _jump, _dive, _emotes, _gear;
         private CanvasGroup _stickGroup;
         private Image _jumpFill, _diveFill;
         private GameObject _tips;
         private int _stickId = -1, _lookId = -1, _jumpId = -1, _diveId = -1;
-        private Vector2 _stickFrom;
         private float _nextCheck, _tipsUntil;
         private bool _play, _inMatch, _adopt;
         private readonly List<RaycastResult> _hits = new List<RaycastResult>(8);
@@ -62,19 +60,24 @@ namespace FallRush.Client
             _root = UiKit.CreateCanvas("TouchCanvas", 20);
             _root.SetParent(transform, false);
 
-            _stick = Disc("Stick", StickRadius * 2f, Plum, out _);
+            _stick = Art(_root, "Stick", StickArt.Base, Color.white);
+            _stick.sizeDelta = Vector2.one * (StickRadius * 2f);
             _stick.anchorMin = _stick.anchorMax = Vector2.zero;
+            _stick.anchoredPosition = StickHome; // it stays here: the thumb finds it without looking
             _stickGroup = _stick.gameObject.AddComponent<CanvasGroup>();
             _stickGroup.blocksRaycasts = false;
-            Rim(_stick, new Color(1f, 1f, 1f, 0.75f));
-            _knob = Disc("Knob", KnobSize, new Color(1f, 1f, 1f, 0.92f), out _);
-            _knob.SetParent(_stick, false);
+            _arc = Art(_stick, "Arc", StickArt.Arc, UiKit.SunYellow);
+            UiKit.Stretch(_arc);
+            _knob = Art(_stick, "Knob", StickArt.Cap, Color.white);
+            _knob.sizeDelta = Vector2.one * KnobSize;
 
             _jump = Disc("Jump", JumpSize, UiKit.SunYellow, out _jumpFill);
             Corner(_jump, JumpAt);
+            UiKit.Stretch(Art(_jump, "Shine", StickArt.Shine, Color.white));
             Word(_jump, "JUMP", 32, UiKit.Ink);
             _dive = Disc("Dive", DiveSize, UiKit.Sky, out _diveFill);
             Corner(_dive, DiveAt);
+            UiKit.Stretch(Art(_dive, "Shine", StickArt.Shine, Color.white));
             Word(_dive, "DIVE", 26, Color.white);
 
             var gear = UiKit.RoundButton(_root, UiIcon.None, string.Empty, UiKit.SkyLight, 52f, () => VirtualPad.Settings = true);
@@ -126,11 +129,11 @@ namespace FallRush.Client
             return img.rectTransform;
         }
 
-        private static void Rim(RectTransform on, Color c)
+        private static RectTransform Art(Transform on, string name, Sprite picture, Color c)
         {
-            var r = UiKit.Shape(on, "Rim", c, UiIcons.Get(UiIcon.Ring));
-            r.type = Image.Type.Simple;
-            UiKit.Stretch(r.rectTransform);
+            var img = UiKit.Shape(on, name, c, picture);
+            img.type = Image.Type.Simple;
+            return img.rectTransform;
         }
 
         private static void Corner(RectTransform rt, Vector2 fromBottomRight)
@@ -168,9 +171,10 @@ namespace FallRush.Client
 
         private void Rest()
         {
-            _stick.anchoredPosition = StickHome;
             _knob.anchoredPosition = Vector2.zero;
-            _stickGroup.alpha = 0.6f;
+            _knob.localScale = Vector3.one;
+            _arc.gameObject.SetActive(false);
+            _stickGroup.alpha = 0.75f;
         }
 
         private void Show(bool play, bool inMatch)
@@ -225,13 +229,13 @@ namespace FallRush.Client
                 switch (t.phase)
                 {
                     case TouchPhase.Began:
-                        Down(id, p, p, scale);
+                        Down(id, p, scale);
                         break;
                     case TouchPhase.Moved:
                     case TouchPhase.Stationary:
                         if (_adopt && id != _stickId && id != _lookId && id != _jumpId && id != _diveId)
                         {
-                            Down(id, p, t.startScreenPosition, scale); // pushed forward before GO: run at GO
+                            Down(id, p, scale); // pushed forward before GO: run at GO
                             VirtualPad.JumpEdge = VirtualPad.DiveEdge = false;
                         }
                         if (id == _stickId)
@@ -257,7 +261,7 @@ namespace FallRush.Client
         /// <summary>Pure: the phases in which the Rushling can be steered (the waiting room and a round).</summary>
         public static bool CanRun(MatchPhase p) => p <= MatchPhase.Countdown || p == MatchPhase.RoundIntro || p == MatchPhase.RoundActive;
 
-        private void Down(int id, Vector2 p, Vector2 from, float scale)
+        private void Down(int id, Vector2 p, float scale)
         {
             if (OnButton(p))
                 return;
@@ -271,29 +275,30 @@ namespace FallRush.Client
                 _diveId = id;
                 VirtualPad.DiveEdge = true;
             }
-            else if (_play && _stickId < 0 && p.x < Screen.width * 0.45f)
+            else if (_play && _stickId < 0 && OnStick((p - (Vector2)_stick.position) / scale))
             {
                 _stickId = id;
-                _stickFrom = from.x < Screen.width * 0.45f ? from : p;
-                _stick.position = _stickFrom;
+                _knob.localScale = Vector3.one * 1.06f;
                 _stickGroup.alpha = 1f;
+                Steer(p, scale);
             }
-            else if (_lookId < 0 && (p.x >= Screen.width * 0.45f || !_play && CursorPolicy.Spectating)) // a thumb waiting for GO does not tilt the camera
+            else if (_lookId < 0 && (_play || p.x >= Screen.width * 0.45f || CursorPolicy.Spectating)) // a thumb waiting for GO does not tilt the camera
                 _lookId = id;
         }
 
+        /// <summary>Pure: does a thumb that lands here, seen from the stick's centre, hold the stick? All of the corner counts, and some space around.</summary>
+        public static bool OnStick(Vector2 fromCentre) => fromCentre.x <= StickReach && fromCentre.y <= StickReach;
+
         private void Steer(Vector2 p, float scale)
         {
-            var r = StickRadius * scale;
-            var d = p - _stickFrom;
-            if (d.magnitude > r) // the stick follows a thumb that slides past the rim, so turning back answers at once
-            {
-                _stickFrom = p - d.normalized * r;
-                _stick.position = _stickFrom;
-                d = p - _stickFrom;
-            }
-            _knob.anchoredPosition = d / scale;
-            VirtualPad.Move = VirtualPad.Stick(d, r, DeadZone);
+            var d = (p - (Vector2)_stick.position) / scale;
+            _knob.anchoredPosition = Vector2.ClampMagnitude(d, StickTravel); // the cap stops at the rim, the thumb may go on
+            VirtualPad.Move = VirtualPad.Stick(d, StickTravel, DeadZone);
+            var runs = VirtualPad.Move != Vector2.zero;
+            if (_arc.gameObject.activeSelf != runs)
+                _arc.gameObject.SetActive(runs);
+            if (runs)
+                _arc.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg);
         }
 
         private void Up(int id)

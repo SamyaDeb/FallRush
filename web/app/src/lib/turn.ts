@@ -5,12 +5,18 @@
 export type Side = 0 | 90 | -90;
 let side: Side = 0;
 export const turned = () => side;
+const app = /iPhone|iPod/.test(navigator.userAgent) && (navigator as any).standalone === true;
+/** The browser's page. Opened from the Home Screen, an iPhone takes its status bar off the page's size although the page runs under it
+ *  (59 points, a dark strip at the bottom): there the phone's own size counts, which it always gives for an upright phone. */
+export function page(iw = innerWidth, ih = innerHeight, home = app, sw = screen.width, sh = screen.height): { w: number; h: number } {
+  if (!home) return { w: iw, h: ih }; const a = Math.min(sw, sh), b = Math.max(sw, sh); return ih > iw ? { w: a, h: b } : { w: b, h: a };
+}
 export const upright = () => innerHeight > innerWidth;
 /** The size of the box the page is laid out in, as the player sees it. */
-export const size = () => (side ? { w: innerHeight, h: innerWidth } : { w: innerWidth, h: innerHeight });
+export const size = () => { const p = page(); return side ? { w: p.h, h: p.w } : p; };
 
 /** A place on the browser's page → the same place in the turned box. */
-export const place = (x: number, y: number, s: Side = side, w = innerWidth, h = innerHeight): [number, number] => (s === 90 ? [y, w - x] : s === -90 ? [h - y, x] : [x, y]);
+export const place = (x: number, y: number, s: Side = side, w = page().w, h = page().h): [number, number] => (s === 90 ? [y, w - x] : s === -90 ? [h - y, x] : [x, y]);
 /** Where in `el` the pointer is, 0 to 1. In a turned page `el` has to fill the box, as the 3D canvases do. */
 export function inside(e: { clientX: number; clientY: number }, el: HTMLElement): [number, number] {
   if (side) { const [x, y] = place(e.clientX, e.clientY), b = size(); return [x / b.w, y / b.h]; }
@@ -26,9 +32,10 @@ export function held(beta: number, gamma: number): Side | null {
 
 /** Lays `host` on its side, or puts it back. True when something changed. */
 export function lay(host: HTMLElement, s: Side): boolean {
-  const css = s ? { left: '0', top: '0', right: 'auto', bottom: 'auto', width: innerHeight + 'px', height: innerWidth + 'px', transformOrigin: '0 0', transform: s === 90 ? `translate(${innerWidth}px,0) rotate(90deg)` : `translate(0,${innerHeight}px) rotate(-90deg)` }
+  const p = page(), css = s ? { left: '0', top: '0', right: 'auto', bottom: 'auto', width: p.h + 'px', height: p.w + 'px', transformOrigin: '0 0', transform: s === 90 ? `translate(${p.w}px,0) rotate(90deg)` : `translate(0,${p.h}px) rotate(-90deg)` }
+    : app ? { left: '0', top: '0', right: 'auto', bottom: 'auto', width: p.w + 'px', height: p.h + 'px', transformOrigin: '', transform: '' }
     : { left: '', top: '', right: '', bottom: '', width: '', height: '', transformOrigin: '', transform: '' };
-  const was = host.style.transform; Object.assign(host.style, css); const now = side !== s || was !== host.style.transform; side = s; return now;
+  const now0 = () => [host.style.transform, host.style.width, host.style.height].join(), was = now0(); Object.assign(host.style, css); const now = side !== s || was !== now0(); side = s; return now;
 }
 
 /**

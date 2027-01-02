@@ -1,0 +1,22 @@
+// Every kind of phone page at once: does the picture cover all of it, and is every button on it and off the notch?
+//   node tools/ui/lobby/phonesizes.mjs <folder for pictures>   (URL = the lobby, default http://localhost:5194/)
+import { createRequire } from 'node:module'; import { homedir } from 'node:os'; import { join } from 'node:path'; import { mkdirSync } from 'node:fs';
+const { chromium } = createRequire(join(homedir(), '.claude/skills/cap-director/package.json'))('playwright-core'), out = process.argv[2] ?? '/tmp/phonesizes', U = process.env.URL ?? 'http://localhost:5194/'; mkdirSync(out, { recursive: true });
+const I = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', A = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36';
+// name, agent, page width, height, notch left/right/top/bottom; home = [phone's short, long side, what the page is told]
+const P = [
+  ['iphone-safari', I, 852, 340, 59, 59, 0, 21], ['iphone-se-safari', I, 667, 325, 0, 0, 0, 0], ['iphone-max-chrome', I, 932, 372, 59, 59, 0, 21], ['iphone-x-app-upright', I, 393, 690, 0, 0, 0, 0], ['iphone-safari-upright', I, 393, 660, 0, 0, 0, 0],
+  ['iphone-home', I, 852, 393, 59, 59, 0, 21, [393, 852, 793, 334]], ['iphone-home-upright', I, 393, 852, 0, 0, 59, 34, [393, 852, 393, 793]], ['iphone-se-home', I, 667, 375, 0, 0, 0, 0, [375, 667, 667, 375]],
+  ['android-chrome', A, 840, 330, 0, 0, 0, 0], ['android-full', A, 915, 412, 40, 0, 0, 0], ['android-small', A, 640, 300, 0, 0, 0, 0], ['android-long', A, 1000, 400, 0, 0, 0, 0], ['android-telegram-upright', A, 360, 640, 0, 0, 0, 0], ['tablet', A, 1180, 760, 0, 0, 0, 0]];
+const b = await chromium.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }); let bad = 0;
+const one = async ([n, ua, w, h, l, r, t, d, home]) => {
+  const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: ua });
+  await c.addInitScript((home) => { delete Element.prototype.requestFullscreen; delete Element.prototype.webkitRequestFullscreen; if (!home) return; const [a, b, iw, ih] = home; Object.defineProperty(navigator, 'standalone', { value: true }); for (const [o, k, v] of [[window, 'innerWidth', iw], [window, 'innerHeight', ih], [screen, 'width', a], [screen, 'height', b]]) Object.defineProperty(o, k, { get: () => v }); }, home);
+  const p = await c.newPage(), cdp = await c.newCDPSession(p), say = []; p.on('pageerror', (e) => say.push('page error ' + e.message)); await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: l, right: r, top: t, bottom: d } });
+  await p.goto(U); await p.waitForFunction(() => window.__fr?.scene, null, { timeout: 40000 }); if (h > w) await p.tap('.ph-go'); await p.waitForTimeout(1600); await p.screenshot({ path: `${out}/${n}.png` });
+  const q = await p.evaluate(() => { const R = (e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round); }; return { box: R(document.querySelector('.lb')), pics: [...document.querySelectorAll('.lb canvas')].filter((e) => e.offsetWidth).map(R), keys: [...document.querySelectorAll('#lb button')].filter((e) => e.offsetWidth && getComputedStyle(e).visibility !== 'hidden').map((e) => [e.textContent.trim().slice(0, 18), R(e)]) }; });
+  const all = (b) => b[0] <= 0 && b[1] <= 0 && b[2] >= w && b[3] >= h; if (!all(q.box)) say.push('a bar beside the box ' + q.box); if (!q.pics.some(all)) say.push('a bar beside the picture ' + JSON.stringify(q.pics));
+  for (const [k, e] of q.keys) if (e[0] < -1 || e[1] < -1 || e[2] > w + 1 || e[3] > h + 1) say.push(`"${k}" is cut off ${e}`); else if (!home && w > h && (e[0] < (l && ua === I ? 19 : l) - 1)) say.push(`"${k}" is under the notch ${e}`);
+  if (say.length) bad++; console.log(say.length ? 'FAIL' : 'ok  ', n, w + 'x' + h, say.join('; ')); await c.close();
+};
+const todo = [...P]; await Promise.all([0, 1, 2].map(async () => { for (let x; (x = todo.shift()); ) await one(x).catch((e) => { bad++; console.log('FAIL', x[0], e.message.slice(0, 200)); }); })); await b.close(); console.log(bad ? bad + ' wrong' : 'all good'); process.exit(bad ? 1 : 0);

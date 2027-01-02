@@ -182,26 +182,28 @@ export function lobby(root: HTMLElement) {
     } catch (e) { console.warn('[lobby] no walkthrough:', e); end(); }
   };
 
-  /** The quick guide on a phone: the stick appears under the left thumb, JUMP and DIVE are buttons, a drag on the right looks around. */
+  /** The quick guide on a phone: the stick is at the bottom left, JUMP and DIVE are buttons, a drag on the right looks around. */
   const thumbs = (box: HTMLElement, w: HTMLElement, k: Walk) => {
     const lean = () => { if (!box.isConnected) return; if (tilting()) { const [x] = takeTilt(); k.look = Math.max(-0.9, Math.min(0.9, k.look + x * 0.026)); k.looking = true; } requestAnimationFrame(lean); }; lean(); // try it here
     const layer = document.createElement('div'); layer.className = 'l-pads'; layer.style.cssText = w.style.cssText; layer.innerHTML = S.pad; w.after(layer);
     const same = () => { layer.style.cssText = w.style.cssText; }; new MutationObserver(same).observe(w, { attributes: true, attributeFilter: ['style'] });
-    const stick = layer.querySelector<HTMLElement>('.l-stick')!, knob = stick.firstElementChild as HTMLElement, who = new Map<number, string>(); let from = [0, 0], last = 0;
+    const stick = layer.querySelector<HTMLElement>('.l-stick')!, knob = stick.querySelector('u') as HTMLElement, who = new Map<number, string>(); let last = 0;
     const at = (e: PointerEvent) => { const u = view().h / (w.clientHeight || 1), [x, y] = place(e.clientX, e.clientY); return [x / u, y / u]; }; // in the guide's own units
     const key = (c: string, on: boolean) => layer.querySelector(`[data-key="${c}"]`)!.classList.toggle('l-down', on);
-    const rest = () => { k.stick = [0, 0]; knob.style.transform = stick.style.left = stick.style.top = ''; stick.classList.remove('l-held'); };
+    const rest = () => { k.stick = [0, 0]; knob.style.transform = ''; stick.classList.remove('l-held', 'l-runs'); };
+    // it stays in its place, as in the game (TouchControls.cs: 112 wide, the cap goes 70, a thumb up to 190 beside it holds it)
+    const steer = (x: number, y: number) => { const dx = x - stick.offsetLeft - 112, dy = y - stick.offsetTop - 112, n = Math.hypot(dx, dy), m = Math.min(1, 70 / (n || 1)), f = n < 10 ? 0 : m / 70; k.stick = [dx * f, dy * f]; knob.style.transform = `translate(${dx * m}px,${dy * m}px) scale(1.06)`; stick.classList.toggle('l-runs', !!f); stick.querySelector('.l-way')!.setAttribute('transform', `rotate(${(Math.atan2(dx, -dy) * 180) / Math.PI})`); };
     box.style.touchAction = 'none';
     box.onpointerdown = (e) => {
       const t = e.target as HTMLElement; if (t.closest('[data-skip],[data-tilt]')) return; const c = t.closest<HTMLElement>('[data-key]')?.dataset.key, [x, y] = at(e), used = [...who.values()];
       if (c) { who.set(e.pointerId, c); key(c, true); k.press(c); }
-      else if (x < w.clientWidth * 0.45 && !used.includes('stick')) { who.set(e.pointerId, 'stick'); from = [x, y]; stick.style.left = x + 'px'; stick.style.top = y + 'px'; stick.classList.add('l-held'); }
-      else if (x >= w.clientWidth * 0.45 && !used.includes('look')) { who.set(e.pointerId, 'look'); last = x; k.looking = true; }
+      else if (x <= stick.offsetLeft + 302 && y >= stick.offsetTop - 78 && !used.includes('stick')) { who.set(e.pointerId, 'stick'); stick.classList.add('l-held'); steer(x, y); }
+      else if (!used.includes('look')) { who.set(e.pointerId, 'look'); last = x; k.looking = true; }
       try { box.setPointerCapture(e.pointerId); } catch { /* already gone */ }
     };
     box.onpointermove = (e) => {
       const h = who.get(e.pointerId); if (!h) return; const [x, y] = at(e);
-      if (h === 'stick') { const dx = x - from[0], dy = y - from[1], n = Math.hypot(dx, dy), m = Math.min(1, 96 / (n || 1)), f = n < 12 ? 0 : m / 96; k.stick = [dx * f, dy * f]; knob.style.transform = `translate(${dx * m}px,${dy * m}px)`; }
+      if (h === 'stick') steer(x, y);
       else if (h === 'look') { k.look = Math.max(-0.9, Math.min(0.9, k.look + (x - last) * 0.004)); last = x; }
     };
     box.onpointerup = box.onpointercancel = (e) => { const h = who.get(e.pointerId); if (!h) return; who.delete(e.pointerId); if (h === 'stick') rest(); else if (h === 'look') k.looking = false; else key(h, false); };

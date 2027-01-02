@@ -79,7 +79,10 @@ export function phoneScreen(host: HTMLElement, o: { playing: () => boolean; tapp
   if (!phone) return { update() {}, side: async () => {}, free() {} };
   (window as any).__frTouch = true; (window as any).__frPhone = power(); // FallRushTouch.jslib
   if (!document.querySelector('link[rel=manifest]')) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = manifest; document.head.append(l); }
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', '#150a2b'); el.style.background = '#150a2b'; // the browser's bars are dark, not blue stripes beside the game
+  // an edge the browser keeps for itself gets the colour of what is beside it: the lobby's purple, dark in a match
+  const paint = (c: string) => { if (el.dataset.ph === c) return; el.dataset.ph = c; document.querySelector('meta[name=theme-color]')?.setAttribute('content', c); el.style.background = document.body.style.background = c; };
+  // never smaller than the screen (an iPhone may shrink a page after a turn), never zoomed in by two thumbs
+  const meta = document.querySelector('meta[name=viewport]'), zoom = meta?.getAttribute('content') ?? ''; meta?.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
   const turn = document.createElement('div'), key = document.createElement('button'), how = document.createElement('div');
   let later = false, awake: any = null, asked = false, hold: Side | null = null, tilted = false, since = 0, next: Side | null = null, gone = false;
   turn.className = 'ph-turn'; turn.setAttribute('role', 'dialog'); turn.setAttribute('aria-label', 'Turn your phone');
@@ -92,7 +95,7 @@ export function phoneScreen(host: HTMLElement, o: { playing: () => boolean; tapp
   host.append(turn, how);
   const canvas = host.querySelector<HTMLCanvasElement>('#unity-canvas'), loose = canvas ? steer(canvas) : () => {};
   const update = () => {
-    if (gone) return; const play = o.playing();
+    if (gone) return; const play = o.playing(); paint(play ? '#150a2b' : '#5522dd');
     // turned by the page only while the browser stays upright; which way: as the phone is held, else with its top to the left
     const moved = lay(host, tall() && (asked || tilted || play) ? (hold || turned() || 90) : 0); edges();
     turn.hidden = !upright() || later;
@@ -121,7 +124,11 @@ export function phoneScreen(host: HTMLElement, o: { playing: () => boolean; tapp
     const was = tilted, old = hold; tilted = !!s; if (s) hold = s; if (was !== tilted || old !== hold) update();
   };
   for (const x of [turn, key, how]) x.addEventListener('click', click);
-  const on = ['resize', 'orientationchange', 'fullscreenchange', 'webkitfullscreenchange'] as const; for (const n of on) { addEventListener(n, update); }
+  // an iPhone may give the old size right after a turn and say nothing when it has the new one
+  const late: number[] = []; let seen = ''; const look = () => { const b = size(), k = `${b.w} ${b.h} ${innerWidth} ${innerHeight}`; if (k !== seen) { seen = k; dispatchEvent(new Event('resize')); } };
+  const again = () => { const b = size(); seen = `${b.w} ${b.h} ${innerWidth} ${innerHeight}`; while (late.length) clearTimeout(late.pop()); for (const ms of [120, 400, 1000]) late.push(window.setTimeout(look, ms)); };
+  addEventListener('orientationchange', again); addEventListener('pageshow', again); again();
+  const on = ['resize', 'orientationchange', 'fullscreenchange', 'webkitfullscreenchange'] as const; for (const n of on) { addEventListener(n, update); } visualViewport?.addEventListener('resize', look);
   addEventListener('deviceorientation', tilt); document.addEventListener('visibilitychange', update); update();
-  return { update, side, free() { gone = true; loose(); for (const n of on) removeEventListener(n, update); removeEventListener('deviceorientation', tilt); document.removeEventListener('visibilitychange', update); awake?.release?.(); for (const x of [turn, key, how]) x.remove(); lay(host, 0); el.style.background = ''; if (full()) leaveFull(); } };
+  return { update, side, free() { gone = true; loose(); while (late.length) clearTimeout(late.pop()); removeEventListener('orientationchange', again); removeEventListener('pageshow', again); for (const n of on) removeEventListener(n, update); visualViewport?.removeEventListener('resize', look); removeEventListener('deviceorientation', tilt); document.removeEventListener('visibilitychange', update); awake?.release?.(); for (const x of [turn, key, how]) x.remove(); lay(host, 0); host.style.cssText = ''; el.style.background = document.body.style.background = ''; delete el.dataset.ph; if (zoom) meta?.setAttribute('content', zoom); if (full()) leaveFull(); } };
 }
