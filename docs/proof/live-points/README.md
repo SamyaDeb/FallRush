@@ -39,3 +39,7 @@ The card waits because the program only accepts a finished match. Writing it ear
 - Live match `ACWjSeunRL8i7YQUefpoK89qGE5DGXUiLkeQtZehLpNZ`, read by the new server code from this Mac: +70 known right after the knock-out in round 2, recorded on Solana 167 s later with the same numbers, counted once. A second visitor who never moved got 0, as the chain says.
 - Result page with a running match, then with the same match recorded: `result-live-then-saved.jpg` (the answer of `/api/rank` was simulated, the page is the real build).
 - New game build `01c29faa4a6e` in a live match, only in the test browser: the out screen climbs 0 → 40 (`out-screen-after.jpg`); in round 3 the counter of the watched player goes 0 → 2 → 5 (`star-counter-after.jpg`). The player's own counter reads the same list; a game test covers it.
+
+## Live (2027-01-02 17:29 UTC)
+
+Server `fallrush-node:live`, game `4e68d027e0d6` and its page are live on fallrush.fun, on top of the phone release. Checked with one guest match on the live site: +40 shown by `/api/rank` with `live: true` at the knock-out in round 1, all inputs applied. Still to see: a player's own star counter in a live round 3.
