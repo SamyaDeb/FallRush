@@ -56,7 +56,7 @@ What this means for ranks:
 
 Points you get for one match, by the rank you are in:
 
-| Your rank | Out in R1 | Out in R2 | Out in R3 | 3rd | 2nd | Crown | Left early or idle |
+| Your rank | Out in R1 | Out in R2 | Out in R3 | 3rd | 2nd | Crown | Left at the start or idle |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Bronze (double) | +20 | +50 | +80 | +120 | +150 | +220 | 0 |
 | Silver | +5 | +20 | +35 | +55 | +70 | +105 | 0 |
@@ -85,7 +85,7 @@ Points you get for one match, by the rank you are in:
 **Safety rules**
 - You never drop out of a rank you reached this season.
 - You get your points **the moment you are out**. Nobody has to watch to the end.
-- **You may leave at any time.** After you are out, leaving changes nothing. Still in: you keep the rounds you reached, and the round you leave in counts as the one you went out in. Leaving in round 1, or never moving, is "left early or idle" in the table.
+- **You may leave at any time.** After you are out, leaving changes nothing. Still in: you keep the rounds you reached, and the round you leave in counts as the one you went out in. So passing round 1 and then leaving gives the same as "Out in R2". "Left at the start or idle" means less than about 15 seconds of moving in round 1 (10 % of the round).
 - No loss when the match itself fails: stopped, stalled or a server fault.
 
 **Betting, drops and RUSH never give rank points.** Those already have the Predictors and Drop MVPs boards.
