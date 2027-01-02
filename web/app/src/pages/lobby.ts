@@ -225,7 +225,16 @@ export function lobby(root: HTMLElement) {
     airT = window.setTimeout(air, 20_000);
   };
   const loadBoard = async () => { const t = tab; if (boards[t] === undefined) paint(); const b = await getBoard(t, me); if (gone) return; boards[t] = b; if (screen === 'board' && tab === t) paint(); };
-  /** After a quick match: the points come when the match is over, which can be minutes after you were out. */
+  /** The result came while the match still ran: when it is on the player's card on Solana, the link to it appears. */
+  const saved = async (m: string) => {
+    for (let i = 0; i < 150 && !gone; i++) {
+      await wait(6000); if (gone || state !== 'idle') return;
+      const r = await getRank(me); if (!r || gone) continue; rank = r; draw();
+      const l = r.log.find((x) => x.m === m); if (l?.live) continue;
+      if (l && line?.m === m) { line = l; if (screen === 'result' && !up) { counted = true; paint(); } } return; // no line: the match was stopped, nothing was counted
+    }
+  };
+  /** After a quick match: the server reads the result from the running match, so it comes seconds after you are out. */
   const watchResult = async () => {
     const p = (() => { try { return JSON.parse(load(KEY.played) ?? 'null'); } catch { return null; } })() as { t: number; m: string } | null;
     if (!p || !ranks() || !me) return;
@@ -236,10 +245,10 @@ export function lobby(root: HTMLElement) {
         while ((screen === 'chest' || screen === 'rankup') && !gone) await wait(500); // never over an open chest
         if (state !== 'idle' || gone) return; clear(); line = l; up = Math.min(5, rank!.tier) > Math.min(5, Math.floor(l.from / 400)) || (rank!.tier === 6 && load(KEY.seat) !== '1'); if (rank!.tier === 6) save(KEY.seat, '1'); /* a seat in the top 10 is shown once, not after every match */ note(''); mis = (await getMissions(me)) ?? mis; if (gone || (state as State) !== 'idle') return; counted = false;
         if (up) ranked({ from: Math.min(5, Math.floor(l.from / 400)), tier: rank!.tier, name: S.full(rank!), pts: rank!.pts, season: rank!.season.name, out: l.out, by: B.rude(name) ? '' : name });
-        open('result'); if (up) { await wait(calm ? 1200 : 2600); if (!gone && up && screen === 'result' && (state as State) === 'idle') void ascend('result'); } return;
+        if (l.live) void saved(l.m); open('result'); if (up) { await wait(calm ? 1200 : 2600); if (!gone && up && screen === 'result' && (state as State) === 'idle') void ascend('result'); } return;
       }
       if (Date.now() - p.t > 15 * 60_000) { clear(); note(''); return; }
-      if (state === 'idle' && screen === 'lobby' && !$('#l-note').classList.contains('l-bad')) note('You can play again. Your points come when that match ends');
+      if (state === 'idle' && screen === 'lobby' && !$('#l-note').classList.contains('l-bad')) note('You can play again. Your points are on their way');
       await wait(4000); if (gone || state !== 'idle') return;
       rank = (await getRank(me)) ?? rank; draw();
     }

@@ -683,7 +683,12 @@ namespace FallRush.Net
                 Prediction?.Predict(in cmd);
         }
 
+        /// <summary>Your newest command, whoever samples it: this class, or the on-chain session (<see cref="NoteCommand"/>).</summary>
         public InputCmd LastSentCmd { get; private set; }
+
+        /// <summary>The on-chain session drives the player, so nothing is sampled here. It must report each command: the out
+        /// screen asks whether you moved (2027-01-02: it did not, and every on-chain match ended with "You did not play, 0").</summary>
+        public void NoteCommand(in InputCmd cmd) => LastSentCmd = cmd;
 
         /// <summary>Our race byte from the newest snapshot (<see cref="PlayerState.Race"/>).</summary>
         public byte OwnRace { get; private set; }

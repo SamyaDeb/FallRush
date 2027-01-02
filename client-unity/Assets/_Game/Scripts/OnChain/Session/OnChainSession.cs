@@ -943,6 +943,7 @@ namespace FallRush.OnChain
                         var fill = new InputCmd();
                         cs?.InputSource?.Sample(ref fill);
                         fill.CamYaw &= 0xFF00;
+                        cs?.NoteCommand(in fill);
                         _pred.StepTo(first - 1);
                         for (var t = first; t <= whole; t++)
                         {
@@ -969,6 +970,7 @@ namespace FallRush.OnChain
                 if (playing)
                     cs?.InputSource?.Sample(ref cmd);
                 cmd.CamYaw &= 0xFF00; // the program stores cam yaw >> 8 (P2 §10): predict exactly what the arena applies
+                cs?.NoteCommand(in cmd); // standing still while out of the round
                 _pred.SetInput(tick, in cmd);
                 _pred.StepTo(tick);
                 if (playing)

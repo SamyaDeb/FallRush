@@ -3,7 +3,7 @@
 import { api } from '../lib/net';
 
 export type PayRow = { k: string; label: string; pts: number };
-export type Line = { m: string; at: number; out: string; map: number; from: number; to: number; parts: [string, number][]; humans: number; sig?: string };
+export type Line = { m: string; at: number; out: string; map: number; from: number; to: number; parts: [string, number][]; humans: number; sig?: string; live?: boolean /* the match still runs: shown now, saved on the card when it ends */ };
 export type Season = { n: number; name: string; endsAt: number };
 export type Rank = {
   wallet: string; name: string; season: Season; pts: number; tier: number; rank: string; step: string; best: number; crowns: number; matches: number;

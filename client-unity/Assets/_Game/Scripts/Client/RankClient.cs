@@ -180,12 +180,13 @@ namespace FallRush.Client
         }
 
         /// <summary>The bar moved: keep this number until the server has counted the match.</summary>
-        public static void Moved(string matchHex, int pts)
+        public static void Moved(string matchHex, int pts, bool played = true)
         {
             Now.pts = pts;
             Now.tier = TierOf(pts);
             Now.best = Mathf.Max(Now.best, Now.tier);
-            Now.firstToday = false;
+            if (played) // a match you did not play leaves today's bonus for the next one (ranks.ts ingest)
+                Now.firstToday = false;
             s_Wait = matchHex;
             s_WaitUntil = Time.unscaledTime + 900f;
         }

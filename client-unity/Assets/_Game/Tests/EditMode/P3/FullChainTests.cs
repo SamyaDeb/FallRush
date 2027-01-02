@@ -131,6 +131,41 @@ namespace FallRush.Tests
             Assert.AreEqual(MatchPhase.Dealing, f.PhaseAt(View(Full("rush.worldacc", ChainDirector.Dealing, 0)), 11.0));
         }
 
+        /// <summary>2027-01-02 (user: "I was collecting stars but it was not counting"): the arena counted, the game never read it.</summary>
+        [Test]
+        public void StarFountainScoresReachTheHud()
+        {
+            WorldView Stars(int a0, int a1, byte round = 3)
+            {
+                var a = Full("rush.worldacc", ChainDirector.RoundActive, round);
+                a[L.offset + WorldView.RoundOffset] = WorldView.ModeSkill;
+                for (var s = 0; s < 3; s++)
+                {
+                    var o = L.offset + WorldView.PlayersOffset + s * WorldView.PlayerStride + WorldView.SlotRulesInPlayer;
+                    a[o] = WorldView.SlotIn;
+                    Buffer.BlockCopy(BitConverter.GetBytes(s == 0 ? a0 : s == 1 ? a1 : 0), 0, a, o + 16, 4);
+                }
+
+                return View(a);
+            }
+
+            var f = new OnChainMatchFeed { OwnSlot = 0, Full = true };
+            (RaceEventType, int, int)[] Events() => f.NewEvents.Where(e => e.Type is RaceEventType.Scored or RaceEventType.Dropped).Select(e => (e.Type, (int)e.Slot, e.Arg)).ToArray();
+            f.OnWorld(Stars(0, 0), 10.0);
+            Assert.IsEmpty(Events());
+            CollectionAssert.AreEqual(new byte[] { 0, 1, 2 }, f.Race.FinisherSlots);
+            f.OnWorld(Stars(1, 3), 10.1);
+            CollectionAssert.AreEqual(new[] { (RaceEventType.Scored, 0, 1), (RaceEventType.Scored, 1, 3) }, Events());
+            CollectionAssert.AreEqual(new uint[] { 1, 3, 0 }, f.Race.FinisherTicks, "the totals, for the counter, your place and the result");
+            f.OnWorld(Stars(1, 3), 10.2);
+            Assert.IsEmpty(Events(), "once per star");
+            f.OnWorld(Stars(4, 2), 10.3);
+            CollectionAssert.AreEqual(new[] { (RaceEventType.Scored, 0, 4), (RaceEventType.Dropped, 1, 2) }, Events(), "a gold star, and one knocked off");
+            f.Reset();
+            f.OnWorld(Stars(2, 0), 20.0);
+            CollectionAssert.AreEqual(new[] { (RaceEventType.Scored, 0, 2) }, Events(), "a new match starts from 0");
+        }
+
         [Test]
         public void FullFeedRoundResultQualifiesByRankAndRecordsPlaces()
         {
