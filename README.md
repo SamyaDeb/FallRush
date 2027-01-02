@@ -177,12 +177,6 @@ docs/                 design docs, decisions, test proofs
 
 </details>
 
-## Built for MagicBlock Solana Blitz V10
-
-Built in the event week, 20–27 November 2026, for the **Entertainment Finance** track. The design docs were drafted before the event and are in the first commit; all code follows in the public history.
-
-**Next:** mainnet after a legal review of the chip economy, permissionless arenas (anyone can run a keeper), community maps as map blobs, and spectator leagues.
-
 Built by **Team Fall Guys** 
 
 All meshes, music and sound are our own, made in code, Blender or a synthesiser (see [`ASSET_LICENSES.md`](ASSET_LICENSES.md)). Fonts are SIL OFL. Code is [MIT](LICENSE). Fall Rush is an original game, with no assets, layouts or designs taken from other games.
