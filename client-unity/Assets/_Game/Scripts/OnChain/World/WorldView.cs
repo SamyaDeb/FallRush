@@ -20,7 +20,7 @@ namespace FallRush.OnChain
 
         // rush-core rules::phase / mapblob::mode / SlotRules flags
         public const byte PhaseWaiting = 0, PhaseIntro = 1, PhaseCountdown = 2, PhaseRush = 3, PhaseEnded = 4, PhaseSandbox = 5;
-        public const byte ModeFinal = 4;
+        public const byte ModeSkill = 3, ModeFinal = 4;
         public const byte SlotIn = 1, SlotOut = 2, SlotDone = 4, SlotQualified = 8, SlotEliminated = 16;
         public const byte PlayerActive = 1, PlayerBot = 2;
 
@@ -80,6 +80,8 @@ namespace FallRush.OnChain
         public byte Place(int s) => U8(P(s) + SlotRulesInPlayer + 10);
         public uint OutTick(int s) => U32(P(s) + SlotRulesInPlayer + 11);
         public byte OutReason(int s) => U8(P(s) + SlotRulesInPlayer + 15);
+        /// <summary>Star Fountain: this player's stars now (rush-core <c>SlotRules.score</c>).</summary>
+        public int Score(int s) => I32(P(s) + SlotRulesInPlayer + 16);
         public bool InRound(int s) => (RulesFlags(s) & SlotIn) != 0;
         public bool Out(int s) => (RulesFlags(s) & SlotOut) != 0;
         public bool Done(int s) => (RulesFlags(s) & SlotDone) != 0;

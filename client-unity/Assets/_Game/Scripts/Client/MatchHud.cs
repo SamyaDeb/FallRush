@@ -1406,7 +1406,7 @@ namespace FallRush.Client
             else if (RankClient.Now != null && (RecordedMatch || MissionBars.LocalTest))
             {
                 if (played == null)
-                    x.Note = "Your points come when this match ends";
+                    x.Note = "Your points are in the lobby";
                 else
                 {
                     var v = RankClient.Now;
@@ -1416,7 +1416,7 @@ namespace FallRush.Client
                     x.To = RankClient.After(v, result, beaten);
                     x.Tier = v.tier;
                     x.Note = m.Phase < MatchPhase.Champion ? "You can leave now. Your result counts." : string.Empty;
-                    RankClient.Moved(id, x.To);
+                    RankClient.Moved(id, x.To, result != "left");
                 }
             }
 

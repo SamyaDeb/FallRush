@@ -61,6 +61,21 @@ namespace FallRush.Tests
             Assert.AreEqual(0, p.Last(1));
         }
 
+        /// <summary>2027-01-02: a match you did not play took today's bonus off the next out screen; the card still paid it.</summary>
+        [Test]
+        public void TodaysBonus_StaysAfterAMatchYouDidNotPlay()
+        {
+            var was = RankClient.Now;
+            var now = typeof(RankClient).GetProperty(nameof(RankClient.Now));
+            now.SetValue(null, new RankClient.View { ok = true, firstToday = true });
+            RankClient.Moved("aa", 0, false);
+            Assert.IsTrue(RankClient.Now.firstToday);
+            RankClient.Moved("bb", 100);
+            Assert.IsFalse(RankClient.Now.firstToday);
+            Assert.AreEqual(100, RankClient.Now.pts);
+            now.SetValue(null, was);
+        }
+
         [Test]
         public void TheOutScreen_ShowsAndCloses()
         {

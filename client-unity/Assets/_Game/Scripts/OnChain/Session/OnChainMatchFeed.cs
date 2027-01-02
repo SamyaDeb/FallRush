@@ -39,6 +39,8 @@ namespace FallRush.OnChain
         /// <summary>fullchain: places per slot per round (1-based; 0 = not ranked), from each round's result.</summary>
         private readonly byte[][] _places = new byte[12][];
         private uint _doneMask, _qualMask;
+        /// <summary>Star Fountain: the stars each player had in the last World (2027-01-02: nothing read them, so the HUD stayed at 0).</summary>
+        private readonly int[] _score = new int[12];
 
         private byte _lastPhase = 255;
         private uint _outMask;
@@ -56,6 +58,7 @@ namespace FallRush.OnChain
             _resultSent = false;
             _endedAt = double.NaN;
             _doneMask = _qualMask = 0;
+            Array.Clear(_score, 0, 12);
             for (var s = 0; s < 12; s++)
                 _places[s] = null;
             HasRound = false;
@@ -82,6 +85,7 @@ namespace FallRush.OnChain
                     _roundKey = key;
                 _outMask = 0;
                 _doneMask = _qualMask = 0;
+                Array.Clear(_score, 0, 12);
                 _resultSent = false;
                 _endedAt = double.NaN;
             }
@@ -172,6 +176,18 @@ namespace FallRush.OnChain
                 }
             }
 
+            var skill = Full && !free && w.Mode == WorldView.ModeSkill;
+            if (skill)
+                for (var s = 0; s < 12; s++)
+                {
+                    // the World has the score, not the pickup: a star taken or knocked off is the change since the last World
+                    var stars = w.Active(s) && w.InRound(s) ? w.Score(s) : _score[s];
+                    if (stars == _score[s])
+                        continue;
+                    Emit(stars > _score[s] ? RaceEventType.Scored : RaceEventType.Dropped, w.Tick, (byte)s, stars);
+                    _score[s] = stars;
+                }
+
             if (Full && phase == WorldView.PhaseEnded && w.HasResult && !_resultSent)
             {
                 _resultSent = true;
@@ -220,6 +236,16 @@ namespace FallRush.OnChain
                 for (var s = 0; s < 12; s++)
                     if (w.Active(s) && w.InRound(s) && !w.Out(s))
                         alive.Add((byte)s);
+            // Star Fountain: every player in the round and their stars, as the Classic rstate (SkillRules.StateEntries)
+            var values = new List<uint>(12);
+            if (skill)
+                for (var s = 0; s < 12; s++)
+                    if (w.Active(s) && w.InRound(s))
+                    {
+                        alive.Add((byte)s);
+                        values.Add((uint)Math.Max(0, w.Score(s)));
+                    }
+
             Race = new RaceStateMessage
             {
                 LastEventSeq = _seq,
@@ -230,7 +256,7 @@ namespace FallRush.OnChain
                 QualifiedCount = w.QualifiedCount,
                 FinisherCount = (byte)alive.Count,
                 FinisherSlots = alive.ToArray(),
-                FinisherTicks = new uint[alive.Count],
+                FinisherTicks = skill ? values.ToArray() : new uint[alive.Count],
             };
 
             Match = BuildMatch(in w, now);

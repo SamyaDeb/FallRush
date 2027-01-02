@@ -154,3 +154,7 @@ Compute cost of the new steps, the final program size, and how many cards fit in
 Undo: `CARDS_ON=0` shows the server's own count again (it goes on counting). Claims made on Solana in between stay on the cards and are not in the server's file.
 
 **Corrections by hand:** editing `archive/ranks.json` no longer changes what players see. `import.ts --compare` is only meaningful before the switch: afterwards the two counts differ for people who did not play.
+
+## Points while the match still runs (2027-01-02)
+
+The card can only be written from a finished match, so the lobby used to show the old points until the Final was over. `tools/indexer/live.ts` now reads the running match from the rollup and `/api/rank` shows the result as soon as a player is out (`log[0].live`). It writes nothing; the card stays the record and replaces the line when the match is counted. Switch: `LIVE_POINTS=0`. Details: [docs/proof/live-points](proof/live-points/README.md).

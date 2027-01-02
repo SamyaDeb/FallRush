@@ -30,6 +30,7 @@ import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@sol
 import { Missions, missionsOf, verifyClaim, viewOf } from "./missions.ts";
 import { Ranks } from "./ranks.ts";
 import { readInputs } from "./played.ts";
+import { LivePoints } from "./live.ts";
 import { Cards, missionNo, missionPlayer } from "./cards.ts";
 import { emptyPick, serverIdle, keeperIdle, idle, lowFlags, seasonPause, PUBLIC_PHASES, LOW_DEFAULTS } from "./policy.ts";
 
@@ -377,6 +378,15 @@ async function countRanks() {
 }
 function firstLine(f: string) { try { const s = readFileSync(f, "utf8"); return JSON.parse(s.slice(0, s.indexOf("\n"))); } catch { return null; } }
 if (ranks) { setTimeout(countRanks, 1500); setInterval(countRanks, 5_000); }
+// the points of somebody who is out, while their match still runs (live.ts). LIVE_POINTS=0 = only when it is over
+const live = ranks && cards && process.env.LIVE_POINTS !== "0" ? new LivePoints(ER, {
+  was: async (w) => { const c = await cards.one(w, 0).catch(() => null); ranks.chain = await cards.all(); return { ...ranks.now(w), lastAt: c?.lastAt ?? 0 }; },
+  counted: (m) => ranks.seen(m), unranked: (hex) => !!ranks.data.rooms[hex],
+}) : null;
+if (live) setInterval(async () => {
+  const st = await status().catch(() => null);
+  await live.poll((st?.servers ?? []).filter((s: any) => s.arenaKey && s.keeper?.match && !s.room).map((s: any) => ({ arena: s.arenaKey, match: s.keeper.match, hex: s.matchHex ?? "" })));
+}, 2_000);
 
 // ------------------------------------------------------------------ gas + faucet gate
 const ipOf0 = (req: IncomingMessage) => String(req.headers["x-real-ip"] ?? req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "?").split(",")[0].trim();
@@ -666,7 +676,7 @@ createServer(async (req, res) => {
       const w = u.searchParams.get("wallet") ?? "", k = u.searchParams.get("board") ?? "season";
       if (w && !SAFE.test(w)) return send(res, 400, { ok: false, error: "bad wallet" });
       if (cards) { const all = await cards.all(); if (!cards.loaded) return send(res, 503, { ok: false, error: "Solana is not answering: try again" }); if (w && p === "/rank") await cards.one(w).catch(() => null); ranks.chain = all; }
-      if (p === "/rank") return send(res, 200, { ok: true, ...ranks.view(w), chain: cards && ranks.chain?.has(w) ? { pda: cards.C.card(new PublicKey(w)).toBase58(), sig: null } : null });
+      if (p === "/rank") return send(res, 200, { ok: true, ...ranks.view(w, Date.now(), live?.of(w) ?? []), chain: cards && ranks.chain?.has(w) ? { pda: cards.C.card(new PublicKey(w)).toBase58(), sig: null } : null });
       if (k !== "season" && k !== "week" && k !== "near") return send(res, 400, { ok: false, error: "bad board" });
       return send(res, 200, { ok: true, ...ranks.board(k, w) });
     }

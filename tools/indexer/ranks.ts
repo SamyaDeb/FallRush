@@ -93,7 +93,7 @@ export function entriesOf(s: any, inputs: Inputs | null, log: any): Entry[] | nu
 }
 
 // ------------------------------------------------------------------ store
-export type Line = { m: string; at: number; out: Out; map: number; from: number; to: number; parts: Part[]; share: number; humans: number; sig?: string };
+export type Line = { m: string; at: number; out: Out; map: number; from: number; to: number; parts: Part[]; share: number; humans: number; sig?: string; live?: boolean };
 export type Past = { s: number; pts: number; best: number; crowns: number; matches: number };
 export type Player = { name: string; pts: number; best: number; season: number; crowns: number; matches: number; at: number; day: string; week: number; gain: number; log: Line[]; past: Past[] };
 type File = { v: 1; done: Record<string, number>; rooms: Record<string, number>; players: Record<string, Player>; unfallen: { day: string; wallets: string[] } };
@@ -191,9 +191,15 @@ export class Ranks {
     const n = seasonOf(now, this.s1);
     return { n, name: n ? `Season ${n}` : "Pre-season", endsAt: n ? seasonEnd(n, this.s1) : this.s1 };
   }
-  view(wallet: string, now = Date.now()) {
+  /** What a next match starts from: the recorded points (live.ts adds the matches that still run). */
+  now(wallet: string, now = Date.now()) { const p0 = this.players(now)[wallet], p = this.roll(p0 ? { ...p0, past: [...p0.past] } : this.fresh(now), now); return { pts: p.pts, best: p.best, firstToday: p.day !== dayOf(now) }; }
+  /** `live` = results of matches that still run, newest first (live.ts). They show as points now; the record follows. */
+  view(wallet: string, now = Date.now(), live: (Line & { best: number })[] = []) {
     if (this.seats(now)) this.save();
-    const p0 = this.players(now)[wallet], p = this.roll(p0 ? { ...p0, past: [...p0.past] } : this.fresh(now), now), all = this.sorted(now), i = all.findIndex(([w]) => w === wallet), t = tierOf(p.pts);
+    const p0 = this.players(now)[wallet], p = this.roll(p0 ? { ...p0, past: [...p0.past] } : this.fresh(now), now);
+    const fresh = live.filter((l) => !p.log.some((x) => x.m === l.m));
+    if (fresh.length) { p.pts = fresh[0].to; p.best = Math.max(p.best, fresh[0].best); p.log = [...fresh.map(({ best: _, ...l }) => l), ...p.log]; if (fresh.some((l) => l.out !== "left" && dayOf(l.at) === dayOf(now))) p.day = dayOf(now); }
+    const all = this.sorted(now), i = all.findIndex(([w]) => w === wallet), t = tierOf(p.pts);
     return {
       wallet, name: p.name, season: this.season(now), pts: p.pts, ...this.badge(wallet, p.pts), best: p.best, crowns: p.crowns, matches: p.matches, gain: p.gain,
       place: i < 0 ? null : i + 1, of: all.length,
