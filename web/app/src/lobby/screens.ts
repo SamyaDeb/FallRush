@@ -97,12 +97,12 @@ export function guide(rank: Rank | null, more: string): string {
 }
 
 // ------------------------------------------------------------------ rank
-const PLACE: Record<string, string> = { crown: '1st', second: '2nd', third: '3rd', r3: 'Top 5', r2: 'Top 8', r1: 'Round 1', left: 'Left' };
+const PLACE: Record<string, string> = { crown: '1st', second: '2nd', third: '3rd', r3: 'Top 5', r2: 'Top 8', r1: 'Round 1', left: 'Skipped' };
 export function rank(r: Rank): string {
   const log = r.log.slice(0, 5).map((l) => `<a class="l-last" href="/receipt/${l.m}" data-link title="Open the match record"><b>${PLACE[l.out]}</b><span>${ARENAS[l.map][0]}</span><b class="${tone(l.to - l.from)}">${sign(l.to - l.from)}</b></a>`).join('');
   return scr('rank', bLow, 'l-dark', `${top('Rank', `<span class="l-s l-time">${ic('clock', 18)}${r.season.name}, ${left(r.season)}</span>`)}<div class="l-body">
     <div class="l-p l-cut2 l-mine">${em(r.tier, 206, 'l-pop')}<b class="l-h1">${full(r)}</b><div class="l-row l-wide"><b>${num(r.pts)}</b>${bar(fill(r))}<b>${r.toStep == null ? '2,400' : num(r.pts + r.toStep)}</b></div><span class="l-s">${toNext(r)}</span></div>
-    <div class="l-p l-cut l-list"><b class="l-h3">How points work at ${TIERS[Math.min(5, r.tier)][0]}</b>${r.pay.map((p) => line(p.label, sign(p.pts), p.k === 'crown' ? 'l-y' : tone(p.pts))).join('')}<span class="l-s l-tip">${ic('shield', 20)}${safe(r.tier)}</span></div>
+    <div class="l-p l-cut l-list"><b class="l-h3">How points work at ${TIERS[Math.min(5, r.tier)][0]}</b>${r.pay.map((p) => line(p.label, sign(p.pts), p.k === 'crown' ? 'l-y' : tone(p.pts))).join('')}<span class="l-s l-tip">${ic('shield', 20)}${safe(r.tier)}</span><span class="l-s l-tip">${ic('check', 20)}Leave any time. Every round you passed counts.</span></div>
     <div class="l-p l-cut l-list"><b class="l-h3">Last matches</b>${log || '<span class="l-s l-tip">Your quick matches show up here, with the points each one gave.</span>'}<span class="l-sp"></span>${r.past.length ? `<span class="l-s">Best rank in ${r.past[0].s ? `Season ${r.past[0].s}` : 'the pre-season'}: ${TIERS[r.past[0].best][0]}</span>` : '<span class="l-s">First match of the day: +20 up to Gold. Each real player you outlast: +5.</span>'}</div>
     <div class="l-tiers">${TIERS.map((t, i) => `<div class="l-tier ${i === r.tier ? 'l-on' : i > r.tier ? 'l-off' : ''}"><img class="l-em" src="${t[2]}" alt=""><b class="l-h3">${t[0]}</b><span class="l-s">${i < r.tier ? 'Reached' : t[1]}</span></div>`).join('')}</div></div>`);
 }
