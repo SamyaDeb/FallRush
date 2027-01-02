@@ -129,10 +129,13 @@ namespace FallRush.Client
         /// <summary>Top left: where you are and the one key practice adds.</summary>
         private void BuildPlate(RectTransform hud)
         {
-            var c = UiKit.MakeCard(hud, UiKit.CardSize.S, UiKit.CardHue.Lemon, UiNames.Map(_map.definition != null ? _map.definition.mapId : MapPoolV1.Sandbox), new Vector2(216f, 66f));
+            var c = UiKit.MakeCard(hud, UiKit.CardSize.S, UiKit.CardHue.Lemon, UiNames.Map(_map.definition != null ? _map.definition.mapId : MapPoolV1.Sandbox), new Vector2(216f, TouchDevice.On ? 118f : 66f));
             c.Root.anchorMin = c.Root.anchorMax = c.Root.pivot = new Vector2(0f, 1f);
             c.Root.anchoredPosition = new Vector2(24f, -20f);
-            UiKit.KeyHint(c.Body, "R", "Back to the start", 14, 24f);
+            if (TouchDevice.On)
+                UiKit.Button(c.Body, "Back to the start", UiKit.SkyLight, Restart);
+            else
+                UiKit.KeyHint(c.Body, "R", "Back to the start", 14, 24f);
         }
 
         /// <summary>Back to the start with the round clock (hazards, goo) from zero: the R key, the first spawn, and a fall with no safe spot left.</summary>
@@ -225,7 +228,7 @@ namespace FallRush.Client
                 }
             }
 
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+            if (!TouchDevice.On && mouse != null && mouse.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
                 Cursor.lockState = CursorLockMode.Locked;
             if (_cursor.Tapped())
             {
@@ -234,8 +237,9 @@ namespace FallRush.Client
                 else
                     CursorToggle.Hide();
             }
-            if (_cursorHint.activeSelf == CursorToggle.Locked)
-                _cursorHint.SetActive(!CursorToggle.Locked);
+            var cursorHint = !CursorToggle.Locked && !TouchDevice.On;
+            if (_cursorHint.activeSelf != cursorHint)
+                _cursorHint.SetActive(cursorHint);
 
             // 30 Hz fixed ticks, rendered with interpolation.
             _acc += Time.deltaTime;

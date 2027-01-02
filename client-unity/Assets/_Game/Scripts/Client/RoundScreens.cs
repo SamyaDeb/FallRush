@@ -44,7 +44,7 @@ namespace FallRush.Client
             keys.GetComponent<LayoutElement>().ignoreLayout = true;
             keys.GetComponent<HorizontalLayoutGroup>().childForceExpandHeight = false;
             Place(keys, Vector2.zero, new Vector2(48f, 50f), new Vector2(900f, 34f));
-            foreach (var k in new[] { "W", "A", "S", "D", "*Move", "Space", "*Jump", "Shift", "*Dive further" })
+            foreach (var k in TouchDevice.On ? new[] { "Left thumb", "*Move", "Right thumb", "*Look", "JUMP", "*", "DIVE", "*Dive further" } : new[] { "W", "A", "S", "D", "*Move", "Space", "*Jump", "Shift", "*Dive further" })
                 if (k[0] == '*')
                 {
                     var t = Text(keys, k.Substring(1), 17, Color.white);
@@ -57,13 +57,14 @@ namespace FallRush.Client
             _tip.alignment = TextAlignmentOptions.BottomRight;
             Place((RectTransform)_tip.transform, new Vector2(1f, 0f), new Vector2(-48f, 54f), new Vector2(520f, 50f));
             _intro.gameObject.SetActive(false);
+            IntroUp = false;
 
             _count = UiKit.Big(canvas, string.Empty, 210, UiKit.SunYellow, TextAlignmentOptions.Center);
             Place((RectTransform)_count.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 120f), new Vector2(900f, 230f));
             _count.gameObject.SetActive(false);
 
             _placeRoot = Group(canvas, "Place");
-            Place(_placeRoot, Vector2.zero, new Vector2(24f, 66f), new Vector2(420f, 126f));
+            Place(_placeRoot, TouchDevice.On ? new Vector2(0f, 1f) : Vector2.zero, TouchDevice.On ? new Vector2(24f, -104f) : new Vector2(24f, 66f), new Vector2(420f, 126f)); // on a phone the left thumb is down there
             _place = UiKit.Big(_placeRoot, string.Empty, 88, Color.white, TextAlignmentOptions.BottomLeft);
             Place((RectTransform)_place.transform, Vector2.zero, new Vector2(2f, 30f), new Vector2(420f, 92f));
             _placeLine = Text(_placeRoot, string.Empty, 20, UiKit.Mint, true);
@@ -109,12 +110,16 @@ namespace FallRush.Client
 
         public bool IntroOpen => _intro.gameObject.activeSelf;
 
+        /// <summary>The round's title screen covers the bottom left, where the stick rests (<see cref="TouchControls"/>).</summary>
+        public static bool IntroUp { get; private set; }
+
         /// <summary>The full-screen intro; <paramref name="map"/> null closes it.</summary>
         public void Intro(string map, string mode, string goal, string tip, int round)
         {
             var on = map != null;
             if (_intro.gameObject.activeSelf != on)
                 _intro.gameObject.SetActive(on);
+            IntroUp = on;
             if (!on || _name.text == map.ToUpperInvariant() && _goal.text == goal)
                 return;
             _name.text = map.ToUpperInvariant();

@@ -7,6 +7,7 @@ namespace FallRush.Client
 {
     /// <summary>
     /// Keyboard + mouse → <see cref="InputCmd"/> (GDD §6): WASD move (camera-relative), Space jump, Shift / LMB dive.
+    /// On a phone the thumbs add to it (<see cref="VirtualPad"/>).
     /// Press edges are accumulated every frame and handed to the next sampled tick, so a tap between ticks is never lost.
     /// The move vector is rotated by the camera yaw here, on the client; the server only sees world-space i8 axes.
     /// </summary>
@@ -52,6 +53,17 @@ namespace FallRush.Client
 
             if (mouse != null && Cursor.lockState == CursorLockMode.Locked && mouse.leftButton.isPressed)
                 diveHeld = true;
+
+            if (TouchDevice.On)
+            {
+                x += VirtualPad.Move.x;
+                y += VirtualPad.Move.y;
+                jumpHeld |= VirtualPad.JumpHeld;
+                diveHeld |= VirtualPad.DiveHeld;
+                _jumpEdge |= VirtualPad.JumpEdge;
+                _diveEdge |= VirtualPad.DiveEdge;
+                VirtualPad.JumpEdge = VirtualPad.DiveEdge = false;
+            }
 
             var len = Mathf.Sqrt(x * x + y * y);
             if (len > 1f)

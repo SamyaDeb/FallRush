@@ -225,7 +225,7 @@ namespace FallRush.Client
             // G1: the controls bar shows for a few seconds after a map loads, then on F1.
             if (kb != null && kb.f1Key.wasPressedThisFrame)
                 _hintUntil = _hint.activeSelf ? 0f : float.MaxValue;
-            var hintOn = Time.unscaledTime < _hintUntil && _photo == null;
+            var hintOn = Time.unscaledTime < _hintUntil && _photo == null && !TouchDevice.On;
             if (_hint.activeSelf != hintOn)
                 _hint.SetActive(hintOn);
             // P7-UX (OC-44): CursorPolicy owns the pointer lock. An open interactive panel or spectating frees the cursor;
@@ -236,7 +236,7 @@ namespace FallRush.Client
                 Cursor.lockState = CursorLockMode.None;
             CursorPolicy.SetOpen("settings", _optionsOpen);
             CursorPolicy.Apply(_overlay.activeSelf);
-            var clicked = mouse != null && mouse.leftButton.wasPressedThisFrame;
+            var clicked = mouse != null && mouse.leftButton.wasPressedThisFrame && !TouchDevice.On; // a phone has no pointer to lock
             var pointerOverUi = clicked && CursorPolicy.OverUi(mouse.position.ReadValue());
             var otherPanel = CursorPolicy.AnyOpenExcept("settings");
             if (CursorPolicy.MayLock(clicked && Cursor.lockState != CursorLockMode.Locked, pointerOverUi,
@@ -265,6 +265,8 @@ namespace FallRush.Client
                 _optionsOpen = true; // Esc while playing (the browser releases pointer lock itself)
             else if (escPressed && !locked && !CursorPolicy.JustClosed && !otherPanel)
                 _optionsOpen = !_optionsOpen;
+            if (VirtualPad.TakeSettings() && !otherPanel)
+                _optionsOpen = !_optionsOpen;
             if (locked)
                 _optionsOpen = false;
             _wasLocked = locked;
@@ -273,7 +275,7 @@ namespace FallRush.Client
             UiMotion.SetVisible((RectTransform)_options.transform, showOptions); // P7: settings open / close with UiMotion
 
             var cs = ClientSim.Instance;
-            var inPlay = cs != null && cs.OwnSlot >= 0 && _photo == null && !Application.isMobilePlatform && (cs.Match == null || cs.Match.Phase <= MatchPhase.RoundActive);
+            var inPlay = cs != null && cs.OwnSlot >= 0 && _photo == null && !TouchDevice.On && (cs.Match == null || cs.Match.Phase <= MatchPhase.RoundActive);
             var cursorHint = CursorPolicy.ShowHint(CursorToggle.Locked, inPlay, CursorPolicy.AnyPanelOpen, CursorPolicy.Spectating, _overlay.activeSelf, probe);
             if (_cursorHint.activeSelf != cursorHint)
                 _cursorHint.SetActive(cursorHint);
@@ -282,15 +284,17 @@ namespace FallRush.Client
             var dt = Time.deltaTime;
             var own = cs.OwnSlot;
             var match = cs.Match;
-            if (kb != null && match != null && EmoteCodec.PhaseAllows(match.Phase) && Cursor.lockState == CursorLockMode.Locked)
+            var emote = VirtualPad.TakeEmote();
+            if (match != null && EmoteCodec.PhaseAllows(match.Phase) && (emote != 0 || kb != null && Cursor.lockState == CursorLockMode.Locked))
             {
-                var e = kb.digit1Key.wasPressedThisFrame ? 1 : kb.digit2Key.wasPressedThisFrame ? 2 : kb.digit3Key.wasPressedThisFrame ? 3 : kb.digit4Key.wasPressedThisFrame ? 4 : 0;
-                if (e != 0 && Time.unscaledTime >= _emoteNext)
+                if (emote == 0)
+                    emote = kb.digit1Key.wasPressedThisFrame ? 1 : kb.digit2Key.wasPressedThisFrame ? 2 : kb.digit3Key.wasPressedThisFrame ? 3 : kb.digit4Key.wasPressedThisFrame ? 4 : 0;
+                if (emote != 0 && Time.unscaledTime >= _emoteNext)
                 {
                     _emoteNext = Time.unscaledTime + 1.05f;
                     if (own >= 0 && own < _rushlings.Length)
-                        _rushlings[own].PlayEmote(e); // at once; the server's echo for our slot is ignored
-                    cs.SendControl(ControlCmd.Emote, (uint)e);
+                        _rushlings[own].PlayEmote(emote); // at once; the server's echo for our slot is ignored
+                    cs.SendControl(ControlCmd.Emote, (uint)emote);
                 }
             }
             _blobs.Begin();
@@ -773,7 +777,8 @@ namespace FallRush.Client
         private void BuildOptions(Transform canvas)
         {
             var panel = SettingsPanel.Build(canvas, () => _optionsOpen = false);
-            UiKit.Label(panel, $"Esc or Done to close · click the game or tap {CursorToggle.KeyName} to play · F1 controls", 13, UiKit.Grey);
+            if (!TouchDevice.On)
+                UiKit.Label(panel, $"Esc or Done to close · click the game or tap {CursorToggle.KeyName} to play · F1 controls", 13, UiKit.Grey);
             _options = panel.gameObject;
             _options.SetActive(false);
         }
