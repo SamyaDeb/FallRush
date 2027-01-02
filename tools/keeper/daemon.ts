@@ -23,6 +23,7 @@ import * as S from "./p6.ts";
 import { sampleCu } from "./cusample.ts";
 import { startCrank } from "./crank.ts";
 import * as P from "./policy.ts";
+import { cardsOf, scoreMatch } from "../indexer/cards.ts";
 import { lamportsDelegatedTransferIx } from "./topup.ts";
 
 const ARENA = Number(process.env.ARENA ?? 2);
@@ -55,6 +56,10 @@ const LOW = {
 };
 const FUNDER_PUBKEY = (() => { try { return process.env.FUNDER_PUBKEY ? new PublicKey(process.env.FUNDER_PUBKEY) : null; } catch { return null; } })();
 const BALANCE_POLL_MS = Number(process.env.BALANCE_POLL_MS ?? 60_000);
+// docs/28: matches still to be counted on the player cards (kept over a restart)
+const C = cardsOf(PROGRAM_ID);
+const CARDS_FILE = join(ARCHIVE, `.cards-${ARENA}.json`);
+const CARDS_RETRY = new Set<string>((() => { try { return JSON.parse(readFileSync(CARDS_FILE, "utf8")); } catch { return []; } })());
 // harden #5: in full mode the stall path only re-schedules the tasks (the crank drives the World); 1 = the old tick() flood
 const STALL_FLOOD_FULL = process.env.STALL_FLOOD_FULL === "1";
 // harden #6: the Classic server no longer plays this full on-chain match for this long → abort ours (reason 8)
@@ -515,6 +520,14 @@ async function finish(matchPda: PublicKey, maps: PublicKey[], mdir: string, mlog
     }
     for (const tq = Date.now(); Date.now() - tq < 30_000;) { const r2 = await E.matchReceipt(er, matchPda); if (!r2 || !(r2.flags & 32) || r2.flags & 2) break; await sleep(400); }
   }
+  // docs/28: who really played goes into the receipt before the match leaves the rollup (finalize refuses without it).
+  // The program before the upgrade does not know the op: then finalize does not ask for it either.
+  if (m && statusName(m) === "completed" && m.flags & 0x20 && !(m.flags & 0x40)) {
+    stage("write_play");
+    const ix = C.writePlay(wallet.publicKey, matchPda, arena, Array.from({ length: N }, (_, s) => pda.input(arena, s)));
+    try { out.sigs.writePlay = (await act("write_play", async () => sendEr([cu(200_000), ix], [wallet], "write_play", 6), mlog)).sig; }
+    catch (e: any) { out.playError = String(e?.message ?? e).slice(0, 200); }
+  }
   const a: any = await arenaAcc();
   // harden #4: only the arena's own match is ended here (a recovered older match must never stop the current one)
   if (a.status === 2 && a.matchAccount.toBase58() === matchPda.toBase58()) {
@@ -581,7 +594,23 @@ async function finish(matchPda: PublicKey, maps: PublicKey[], mdir: string, mlog
     out.assets = r2 ? [...(r2.flags & 4 ? [E.epda.crown(matchPda).toBase58()] : []), ...[...Array(12).keys()].filter((s) => (r2.mintedMask >> s) & 1).map((s) => E.epda.capsule(matchPda, s).toBase58())] : [];
   }
   out.receipt = JSON.parse(JSON.stringify(await E.matchReceipt(base, matchPda), (_k, v) => (typeof v === "bigint" ? v.toString() : v instanceof PublicKey ? v.toBase58() : v)));
+  if (out.sigs.writePlay || CARDS_RETRY.size) await countCards(out.sigs.writePlay ? matchPda : null, mlog, out);
   if (SEASONS && !status.seasonsPaused && !(out.judge && !out.onchainAll)) await seasons(matchPda, mlog, out).catch((e) => { out.seasonError = String(e?.message ?? e).slice(0, 300); log({ ev: "season_failed", err: out.seasonError }); });
+}
+
+/** docs/28: count a finalized match on its players' cards (ranks, missions). The program counts it once, whoever sends
+ * it; a match that could not be sent is tried again after the next ones, and `tools/cards/score.ts` can do it by hand. */
+async function countCards(matchPda: PublicKey | null, mlog: string, out: any) {
+  if (matchPda) CARDS_RETRY.add(matchPda.toBase58());
+  stage("cards");
+  const now = matchPda?.toBase58(); // this match first, then the ones that wait longest
+  for (const k of [...(now ? [now] : []), ...[...CARDS_RETRY].filter((x) => x !== now).slice(0, 4)]) {
+    try {
+      const r = await scoreMatch(base, PROGRAM_ID, new PublicKey(k), wallet.publicKey, (ixs, what) => sendBase(ixs, [wallet], what), matchPda?.toBase58() === k ? 30_000 : 0);
+      CARDS_RETRY.delete(k); logTo(mlog, { act: "cards", match: k, ...r }); if (matchPda?.toBase58() === k) out.cards = r;
+    } catch (e: any) { const err = String(e?.message ?? e).slice(0, 300); logTo(mlog, { act: "cards", match: k, err }); log({ ev: "cards_failed", match: k, err }); CARDS_RETRY.delete(k); CARDS_RETRY.add(k); if (matchPda?.toBase58() === k) out.cardsError = err; }
+  }
+  try { writeFileSync(CARDS_FILE, JSON.stringify([...CARDS_RETRY].slice(-50))); } catch {}
 }
 
 /** P6: record a finalized, completed match into its seasons (weekly + the active test season), permissionless. */
@@ -703,6 +732,10 @@ async function driveMatch(matchHex: string, jsonl: string | null, resumed: boole
     out.sigs.delegate = await act("delegate_match", async () => sendBase([await pb.methods.delegateMatch([...matchId]).accountsPartial({ authority: wallet.publicKey, matchAccount: matchPda }).remainingAccounts([{ pubkey: EP.validator, isSigner: false, isWritable: false }]).instruction()], [wallet], "delegate_match"), mlog);
     for (let i = 0; i < 60 && !(await baseOwner(matchPda))?.equals(E.DELEGATION); i++) await sleep(500);
     await sleep(1500);
+  }
+  // docs/28: a judge or private room gives no rank points; written before anybody plays, so no result can be hidden later
+  if ((judge || h?.room) && (await baseOwner(matchPda))?.equals(E.DELEGATION) && !((await erMatch(matchPda))?.flags & 0x21)) {
+    out.sigs.unranked = await act("mark_unranked", async () => sendEr([C.markUnranked(wallet.publicKey, matchPda)], [wallet], "mark_unranked", 6), mlog).then((r: any) => r.sig).catch((e) => { out.unrankedError = String(e?.message ?? e).slice(0, 200); });
   }
   stage("chain_setup");
   // 2. ER: lobby (the arena points at this match), markets, deal

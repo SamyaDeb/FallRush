@@ -27,9 +27,10 @@ import { readFileSync, existsSync, readdirSync, statSync, writeFileSync, rmSync,
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
-import { Missions } from "./missions.ts";
+import { Missions, missionsOf, verifyClaim, viewOf } from "./missions.ts";
 import { Ranks } from "./ranks.ts";
 import { readInputs } from "./played.ts";
+import { Cards, missionNo, missionPlayer } from "./cards.ts";
 import { emptyPick, serverIdle, keeperIdle, idle, lowFlags, seasonPause, PUBLIC_PHASES, LOW_DEFAULTS } from "./policy.ts";
 
 const PORT = Number(process.env.PORT ?? 3112);
@@ -46,6 +47,9 @@ const MM_ON = process.env.MM_ON !== "0";
 const MISSIONS_ON = process.env.MISSIONS_ON !== "0";
 // Ranks (docs/23): RANKS_ON=0 hides them everywhere. Season 1 starts on a Monday; until then it is the pre-season.
 const RANKS_ON = process.env.RANKS_ON !== "0";
+// docs/28: ranks, missions and prizes are read from the player cards on Solana, and a claim is a Solana transaction the
+// player signs (we pay its fee). CARDS_ON=1 only after the program upgrade and the import; anything else = as before.
+const CARDS_ON = process.env.CARDS_ON === "1";
 const SEASON1 = Date.parse(`${process.env.RANKS_SEASON1 ?? "2027-01-11"}T00:00:00Z`);
 // submission: judge mode (POST /api/judge): a private room on an on-chain arena (full mode: all 4 rounds on-chain; hybrid fallback: rounds 1–3 fast-forwarded)
 const JUDGE_ON = process.env.JUDGE_ON !== "0" && ROOMS_ON;
@@ -311,6 +315,41 @@ function countMissions() {
   missionsAt = Date.now();
   try { const n = missions.ingest(matchDirs().map((d) => d.id).reverse(), summaryOf); if (n) console.log(`[missions] counted ${n} match(es)`); }
   catch (e: any) { console.warn("[missions] count", e?.message ?? e); }
+}
+// ------------------------------------------------------------------ player cards on Solana (cards.ts)
+const cards = CARDS_ON ? new Cards(BASE, PROGRAM, funder) : null;
+/** Missions from the card; missions.json keeps only what the card does not hold (chest opened, which card gave what). */
+async function cardView(w: string) {
+  const c = await cards!.one(w);
+  return { wallet: w, chain: true, card: c ? cards!.C.card(new PublicKey(w)).toBase58() : null, ...viewOf(missionPlayer(c, missions!.data.players[w]), Date.now()) };
+}
+const claiming = new Map<string, Promise<unknown>>();
+async function cardAct(b: any): Promise<{ code: number; body: any }> {
+  const w = String(b?.wallet ?? ""), id = String(b?.id ?? ""), no = missionNo(id);
+  if (b?.action === "claim") {
+    if (!SAFE.test(w) || no < 0) return { code: 400, body: { ok: false, error: "bad request" } };
+    if (!b.tx) return { code: 409, body: { ok: false, error: "prizes are claimed on Solana now: reload the page and claim again" } };
+    while (claiming.has(w)) await claiming.get(w);
+    const run = (async () => {
+      const before = missionPlayer(await cards!.one(w, 0), missions!.data.players[w]);
+      if (before.claims[id]) return { code: 200, body: { ok: true, ...(await cardView(w)) } }; // safe to repeat
+      const row = missionsOf(before, Date.now()).find((x) => x.id === id && x.group !== "day");
+      if (!row || row.state !== "ready") return { code: 409, body: { ok: false, error: "this mission is not finished yet" } };
+      let tx; try { tx = cards!.check(b.tx, w, no); } catch (e: any) { return { code: 400, body: { ok: false, error: String(e?.message ?? "bad claim").slice(0, 80) } }; }
+      const sig = await cards!.relay(tx), after = missionPlayer(await cards!.one(w, 0), missions!.data.players[w]);
+      if (!after.claims[id]) return { code: 502, body: { ok: false, error: "Solana has not shown the prize yet: try again" } };
+      missions!.note(w, id, { at: Date.now(), item: after.claims[id].item });
+      console.log(`[cards] ${w.slice(0, 6)} claimed ${id}: ${sig}`);
+      return { code: 200, body: { ok: true, sig, ...(await cardView(w)) } };
+    })().catch((e: any) => ({ code: 502, body: { ok: false, error: String(e?.message ?? e).slice(0, 120) } }));
+    claiming.set(w, run); try { return await run; } finally { claiming.delete(w); }
+  }
+  const bad = verifyClaim(b, Date.now());
+  if (bad) return { code: 400, body: { ok: false, error: bad } };
+  const have = missionPlayer(await cards!.one(w), missions!.data.players[w]).claims[id];
+  if (!have) return { code: 409, body: { ok: false, error: "nothing to open" } };
+  if (!have.opened) missions!.note(w, id, { ...have, opened: Date.now() });
+  return { code: 200, body: { ok: true, ...(await cardView(w)) } };
 }
 if (missions) { setTimeout(countMissions, 1000); setInterval(countMissions, 10_000); }
 const missionIp: Record<string, number[]> = {};
@@ -602,8 +641,8 @@ createServer(async (req, res) => {
       // beta audit: a file pruned mid-stream used to throw an uncaught error and crash the indexer (rooms lost)
       return void createReadStream(f).on("error", () => res.destroy()).pipe(res);
     }
-    if (p === "/features") return send(res, 200, { ok: true, rooms: ROOMS_ON, mm: MM_ON, judge: JUDGE_ON, missions: MISSIONS_ON, ranks: RANKS_ON });
-    if (p === "/missions" || p === "/missions/owns") {
+    if (p === "/features") return send(res, 200, { ok: true, rooms: ROOMS_ON, mm: MM_ON, judge: JUDGE_ON, missions: MISSIONS_ON, ranks: RANKS_ON, cards: CARDS_ON });
+    if (p === "/missions" || p === "/missions/owns" || p === "/missions/ticket") {
       if (!missions) return send(res, 503, { ok: false, error: "missions are off right now" });
       countMissions();
       if (req.method === "POST" && p === "/missions") {
@@ -611,11 +650,14 @@ createServer(async (req, res) => {
         missionIp[ip] = recent(missionIp[ip], 60_000);
         if (missionIp[ip].length >= 60) return send(res, 429, { ok: false, error: "too fast: try again in a minute" });
         missionIp[ip].push(Date.now());
-        const r = missions.act(await bodyOf(req));
+        const r = cards ? await cardAct(await bodyOf(req)) : missions.act(await bodyOf(req));
         return send(res, r.code, r.body);
       }
+      if (p === "/missions/ticket") { const t = cards && (await cards.ticket()); return send(res, 200, { ok: true, chain: !!cards, program: PROGRAM.toBase58(), ...(t ?? {}) }); }
       const w = u.searchParams.get("wallet") ?? "";
       if (!SAFE.test(w)) return send(res, 400, { ok: false, error: "bad wallet" });
+      if (cards && p === "/missions/owns") { const it = u.searchParams.get("item") ?? ""; return send(res, 200, { ok: true, owns: Object.values(missionPlayer(await cards.one(w, 15_000), missions.data.players[w]).claims).some((c) => c.item === it) }); }
+      if (cards) return send(res, 200, { ok: true, ...(await cardView(w)) });
       if (p === "/missions/owns") return send(res, 200, { ok: true, owns: missions.owns(w, u.searchParams.get("item") ?? "") });
       return send(res, 200, { ok: true, ...missions.view(w) });
     }
@@ -623,7 +665,8 @@ createServer(async (req, res) => {
       if (!ranks) return send(res, 503, { ok: false, error: "ranks are off right now" });
       const w = u.searchParams.get("wallet") ?? "", k = u.searchParams.get("board") ?? "season";
       if (w && !SAFE.test(w)) return send(res, 400, { ok: false, error: "bad wallet" });
-      if (p === "/rank") return send(res, 200, { ok: true, ...ranks.view(w) });
+      if (cards) { const all = await cards.all(); if (!cards.loaded) return send(res, 503, { ok: false, error: "Solana is not answering: try again" }); if (w && p === "/rank") await cards.one(w).catch(() => null); ranks.chain = all; }
+      if (p === "/rank") return send(res, 200, { ok: true, ...ranks.view(w), chain: cards && ranks.chain?.has(w) ? { pda: cards.C.card(new PublicKey(w)).toBase58(), sig: null } : null });
       if (k !== "season" && k !== "week" && k !== "near") return send(res, 400, { ok: false, error: "bad board" });
       return send(res, 200, { ok: true, ...ranks.board(k, w) });
     }

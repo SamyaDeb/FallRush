@@ -23,6 +23,7 @@ macro_rules! keq {
     };
 }
 
+pub mod cards;
 pub mod deal;
 pub mod econ;
 pub mod errors;
@@ -539,6 +540,7 @@ pub mod fall_rush {
             ib.token = Pubkey::default();
             ib.ring = [sim::InEntry { tick: 0, input: [0; 4] }; sim::RING];
             ib.latest = 0;
+            ib.moved = [0; 7];
         }
         Ok(())
     }
@@ -628,7 +630,7 @@ pub mod fall_rush {
             keq!(t.key(), ib.token, FallRushError::SessionInvalid);
             require!(!t.is_expired()?, FallRushError::SessionInvalid);
         }
-        sim::submit_input(&mut ib, &ctx.accounts.owner.key(), w.tick, w.lead(), start, &batch)
+        sim::submit_input(&mut ib, &ctx.accounts.owner.key(), w.tick, w.lead(), start, &batch, cards::round_of(w.phase, w.round))
     }
 
     /// ER. The arena's forward input window (P4 0.4): `lead` ticks (8 ..= 13; 0 = the default 8). Authority only.
@@ -713,6 +715,8 @@ pub mod fall_rush {
         if (m.flags & sim::MATCH_FINAL_MODE != 0 || m.flags & sim::MATCH_ECON != 0) && status == MatchStatus::Completed {
             require!(m.receipt.flags & econ::rflag::WRITTEN != 0, FallRushError::ReceiptNotReady);
         }
+        // docs/28: who really played leaves the rollup with the result
+        require!(!cards::play_missing(m), FallRushError::PlayMissing);
         ctx.accounts.match_account.exit(&crate::ID)?;
         magic::commit(&ctx.accounts.authority.to_account_info(), &ctx.accounts.magic_context.to_account_info(), &ctx.accounts.magic_program.to_account_info(), &[ctx.accounts.match_account.to_account_info()], true)?;
         Ok(())
@@ -729,6 +733,8 @@ pub mod fall_rush {
         if (m.flags & sim::MATCH_FINAL_MODE != 0 || m.flags & sim::MATCH_ECON != 0) && status == MatchStatus::Completed {
             require!(m.receipt.flags & econ::rflag::WRITTEN != 0, FallRushError::ReceiptNotReady);
         }
+        // docs/28: who really played leaves the rollup with the result
+        require!(!cards::play_missing(m), FallRushError::PlayMissing);
         let mk = m.key();
         let (f, h) = (m.receipt.flags, m.receipt.human_mask);
         let mut whats: Vec<u8> = Vec::with_capacity(econ::ACTION_MAX_ITEMS);

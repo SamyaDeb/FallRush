@@ -552,6 +552,26 @@ impl T {
         self.send(&[ix], &[&a])
     }
 
+    /// p6 op WRITE_PLAY (`cards.rs`).
+    fn write_play(&mut self) -> Result<u64, String> {
+        let au = self.auth.insecure_clone();
+        let mut data = d8("global", "p6").to_vec();
+        data.push(20);
+        data.extend_from_slice(&[0u8; 48]);
+        let mut ar = self.svm.get_account(&self.arena).unwrap();
+        for s in 0..12u8 {
+            let k = pda(&[b"input", &[ARENA_ID], &[s]], &PID);
+            ar.data[1000 + 32 * s as usize..1032 + 32 * s as usize].copy_from_slice(k.as_ref());
+            let mut d = vec![0u8; 8 + 240];
+            d[..8].copy_from_slice(&d8("account", "InputBuf"));
+            self.svm.set_account(k, Account { lamports: 10_000_000, data: d, owner: PID, executable: false, rent_epoch: 0 }).unwrap();
+        }
+        self.svm.set_account(self.arena, ar).unwrap();
+        let mut accounts = vec![AccountMeta::new(au.pubkey(), true), w(self.m), ro(self.arena)];
+        accounts.extend((0..12u8).map(|s| ro(pda(&[b"input", &[ARENA_ID], &[s]], &PID))));
+        self.send(&[Instruction { program_id: PID, accounts, data }], &[&au])
+    }
+
     fn receipt(&mut self) -> Result<u64, String> {
         let mut accs = vec![w(self.m), ro(self.arena), ro(self.world), ro(self.dq)];
         accs.extend(self.markets.iter().map(|k| ro(*k)));
@@ -601,6 +621,9 @@ fn early_champion_refunds_unplayed_qualify() {
     assert_eq!(t.market_u8(4, MK_LABEL), 5, "NO_WINNER");
     t.receipt().unwrap();
     assert_eq!(t.svm.get_account(&t.m).unwrap().data[M_RECEIPT] & 1, 1, "receipt written");
+    // docs/28: the play counts leave the rollup with the result
+    assert!(t.finalize().unwrap_err().contains("PlayMissing"), "no play counts yet");
+    t.write_play().unwrap();
     let e = t.finalize().err().unwrap_or_default();
     assert!(!e.contains("ReceiptNotReady") && !e.contains("InvalidStatus") && !e.contains("ConstraintAddress"), "finalize passes the program's checks (only the Magic CPI is not real in LiteSVM): {e}");
     assert!(e.is_empty() || e.contains(&MAGIC_PROGRAM.to_string()), "it failed inside the Magic CPI: {e}");

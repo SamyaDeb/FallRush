@@ -2,6 +2,7 @@
 // nothing else since SIMD-0500). Same steps as `solana program deploy`: buffer, chunks, byte check, simulation, upgrade.
 // SAME program id (it is a constant). The buffer key is kept in tools/keeper/.keys, so a broken run goes on where it
 // stopped; `close` gives the buffer's SOL back. Payer + authority: ~/.config/solana/id.json (3 SOL for the buffer, returned).
+// A file bigger than the live one is fine: the space is extended just before the upgrade.
 //   node --experimental-strip-types tools/keeper/program-upgrade.ts <file.so> [upload | upgrade | close]     default: upload + upgrade
 import { Connection, ComputeBudgetProgram, Keypair, PublicKey, SystemProgram, TransactionInstruction, TransactionMessage, VersionedTransaction } from "@solana/web3.js";
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -11,11 +12,13 @@ import { join } from "node:path";
 const [file, mode = "all"] = process.argv.slice(2);
 const so = readFileSync(file);
 if (so.readUInt32LE(48) !== 3) throw new Error("not an SBPF v3 file: devnet would refuse it");
-const c = new Connection("https://api.devnet.solana.com", { commitment: "confirmed", disableRetryOnRateLimit: true });
+// LOCAL_RPC=http://127.0.0.1:<port> + UPGRADE_KEYPAIR: a rehearsal on a local validator only; otherwise always devnet
+const LOCAL = /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.LOCAL_RPC ?? "") ? process.env.LOCAL_RPC! : null;
+const c = new Connection(LOCAL ?? "https://api.devnet.solana.com", { commitment: "confirmed", disableRetryOnRateLimit: true });
 const LOADER = new PublicKey("BPFLoaderUpgradeab1e11111111111111111111111"), PROGRAM = new PublicKey("4yehffTS5zxw9vqHpmiAgxoqqUDBVgrCTyH5eyL4Dsk4");
 const PDATA = PublicKey.findProgramAddressSync([PROGRAM.toBuffer()], LOADER)[0];
 const load = (p: string) => Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(p, "utf8"))));
-const auth = load(join(homedir(), ".config/solana/id.json"));
+const auth = load(LOCAL ? process.env.UPGRADE_KEYPAIR! : join(homedir(), ".config/solana/id.json"));
 const keys = new URL("./.keys/", import.meta.url).pathname; mkdirSync(keys, { recursive: true });
 const kf = join(keys, `devnet-buffer-${createHash("sha256").update(so).digest("hex").slice(0, 12)}.json`);
 if (!existsSync(kf)) writeFileSync(kf, JSON.stringify([...Keypair.generate().secretKey]), { mode: 0o600 });
@@ -32,6 +35,21 @@ async function tx(ixs: TransactionInstruction[], signers: Keypair[]) {
 async function confirmed(sig: string, what: string) { for (let i = 0; i < 60; i++) { const s = (await rpc(() => c.getSignatureStatuses([sig]))).value[0]; if (s?.err) throw new Error(`${what}: ${JSON.stringify(s.err)}`); if (s && s.confirmationStatus !== "processed") { console.log(what, sig); return; } await sleep(1000); } throw new Error(`${what}: not confirmed`); }
 const bal = async () => (await rpc(() => c.getBalance(auth.publicKey))) / 1e9;
 const upgradeIx = ix(3, [w(PDATA), w(PROGRAM), w(buf.publicKey), w(auth.publicKey), w(new PublicKey("SysvarRent111111111111111111111111111111111"), false, false), w(new PublicKey("SysvarC1ock11111111111111111111111111111111"), false, false), w(auth.publicKey, true, false)]);
+
+// A file bigger than the program's space on Solana: the space is extended first (rent for the extra bytes stays there).
+// ExtendProgramChecked (9) asks for the upgrade authority; ExtendProgram (6) is what older clusters have.
+async function extend() {
+  const size = (await rpc(() => c.getAccountInfo(PDATA)))!.data.length - 45, more = so.length - size;
+  if (more <= 0) return console.log(`space ${size} B: enough`);
+  const n = Buffer.alloc(4); n.writeUInt32LE(Math.max(more, 10_240)); // the loader's minimum step
+  const ks = (signs: boolean) => [w(PDATA), w(PROGRAM), ...(signs ? [w(auth.publicKey, true, false)] : []), w(SystemProgram.programId, false, false), w(auth.publicKey, true)];
+  for (const [tag, signs] of [[9, true], [6, false]] as const) {
+    bhAt = 0; const t = await tx([ix(tag, ks(signs), n)], [auth]), sim = (await rpc(() => c.simulateTransaction(t))).value;
+    if (sim.err) { console.log(`extend (${tag}) not accepted: ${JSON.stringify(sim.err)}`); continue; }
+    await confirmed(await c.sendTransaction(t), `space ${size} B + ${n.readUInt32LE(0)} B`); await sleep(2000); return; // not in the same slot as the upgrade
+  }
+  throw new Error("the program space could not be extended");
+}
 
 console.log(`file ${so.length} B, buffer ${buf.publicKey.toBase58()}, payer ${await bal()} SOL`);
 if (mode === "close") {
@@ -57,13 +75,14 @@ if (mode === "all" || mode === "upload") {
       const raw = (await tx([ix(1, [w(buf.publicKey), w(auth.publicKey, true, false)], Buffer.concat([h, d]))], [auth])).serialize();
       await rpc(() => c.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 3 }));
     };
-    await Promise.all([0, 1, 2, 3].map(async (k) => { await sleep(k * 260); while (todo.length) { const t0 = Date.now(); await send(todo.shift()!); await sleep(Math.max(0, 1040 - (Date.now() - t0))); } }));
+    await Promise.all([0, 1, 2, 3].map(async (k) => { await sleep(k * 260); while (todo.length) { const t0 = Date.now(); await send(todo.shift()!); await sleep(Math.max(0, (LOCAL ? 20 : 1040) - (Date.now() - t0))); } }));
     await sleep(5000);
   }
 }
 if (mode === "all" || mode === "upgrade") {
   const have = (await rpc(() => c.getAccountInfo(buf.publicKey)))!.data.subarray(HDR);
   if (!have.subarray(0, so.length).equals(so)) throw new Error("the buffer differs from the file");
+  await extend();
   bhAt = 0; const ixs = [ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 10_000 }), upgradeIx], t = await tx(ixs, [auth]);
   const sim = (await rpc(() => c.simulateTransaction(t))).value; if (sim.err) { console.error(sim.logs); throw new Error(`simulation: ${JSON.stringify(sim.err)}`); }
   console.log("simulation ok"); await confirmed(await c.sendTransaction(t), "upgraded");

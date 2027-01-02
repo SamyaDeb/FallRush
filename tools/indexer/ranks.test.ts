@@ -75,6 +75,25 @@ test("real players outlasted: +5 each, same round none, idle ones none", () => {
   play(r, { 0: ["a", "second"], 1: ["b", 1], 2: ["c", 1], 3: ["d", 2] }, { idle: [2] });
   assert.equal(r.view("a", T).pts, 150 + 20 + 10); assert.equal(r.view("b", T).pts, 40); assert.equal(r.view("d", T).pts, 50 + 20 + 5);
 });
+test("each round you reach pays, and the lines add up to the result", () => {
+  const sum = (xs: [string, number][]) => xs.reduce((a, p) => a + p[1], 0);
+  for (const k of ["r1", "r2", "r3", "third", "second", "crown"] as const) { assert.equal(sum(R.rounds(k)), R.RESULT[k]); assert.equal(sum(R.rounds(k, 2)), 2 * R.RESULT[k]); }
+  assert.deepEqual(R.award(500, 1, "r3").parts, [["Round 1", 10], ["Round 2", 15], ["Round 3", 15], ["Silver match cost", -5]]);
+  assert.deepEqual(R.award(0, 0, "crown").parts.map((p) => p[0]), ["Round 1", "Round 2", "Round 3", "The Final", "Crown"]);
+});
+test("leaving keeps the rounds you reached; leaving after you are out changes nothing", () => {
+  assert.deepEqual([R.outOf("r1", 0), R.outOf("r3", 1), R.outOf("third", 2), R.outOf("second", 3), R.outOf("crown", 4), R.outOf("r1", 1)], ["left", "r2", "r3", "third", "crown", "r1"]);
+  const r = fresh(), m = match({ 0: ["a", 3], 1: ["b", 1], 2: ["c", "second"] }), x = inputs();
+  x.moved[3][0] = 0; // a walked away in round 3
+  x.moved[2][1] = x.moved[3][1] = x.moved[4][1] = 0; // b went out in round 1 and left at once
+  x.moved[2][2] = x.moved[3][2] = x.moved[4][2] = 0; // c left in round 2; the body slid into the Final
+  r.ingest("lv", m, x, log());
+  assert.deepEqual(["a", "b", "c"].map((w) => r.view(w, T).log[0].out), ["r3", "r1", "r2"]);
+});
+test("a match counted on the player card links its transaction", () => {
+  const r = fresh(), m: any = match({ 0: ["a", 2], 1: ["b", 1] }); m.cards = { sigs: ["INIT", "SIG"], cards: ["a"] };
+  r.ingest("oc", m, inputs(), log()); assert.equal(r.view("a", T).log[0].sig, "SIG"); assert.equal(r.view("b", T).log[0].sig, undefined);
+});
 test("places in the Final", () => {
   const r = fresh(); play(r, { 0: ["a", "crown"], 1: ["b", "second"], 2: ["c", "third"] });
   assert.deepEqual(["a", "b", "c"].map((w) => r.view(w, T).log[0].out), ["crown", "second", "third"]); assert.equal(r.view("a", T).crowns, 1);

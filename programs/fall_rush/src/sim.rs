@@ -51,6 +51,8 @@ pub const INPUT_LEAD_MAX: u32 = (RING as u32) - INPUT_BATCH as u32;
 
 /// `Match::flags` bit set by `start_sim` (bits 1..=4 are `commit_round`'s per-round marks, bit 0 = unranked).
 pub const MATCH_SIM_STARTED: u8 = 0x20;
+/// `Match::flags` bit 0: gives no rank points (judge rooms); set before the match starts (`cards::op::MARK_UNRANKED`).
+pub const MATCH_UNRANKED: u8 = 0x01;
 /// `Match::flags` bit: the match's Final runs on-chain after Classic rounds 1–3 (`start_final`, doc 15 OC-11).
 pub const MATCH_FINAL_MODE: u8 = 0x40;
 
@@ -187,7 +189,8 @@ pub struct InputBuf {
     pub latest: u32,
     pub count: u32,
     pub slot: u8,
-    pub _pad: [u8; 7],
+    /// Ticks with a movement input per round, 4 x 14 bits (docs/28; `cards::moved_get`). Cleared by `open_lobby`.
+    pub moved: [u8; 7],
     pub ring: [InEntry; RING],
 }
 
@@ -555,6 +558,7 @@ fn mirror_match(info: &AccountInfo, w: &World) {
         return;
     }
     let was_completed = m.status == MatchStatus::Completed;
+    crate::cards::note_phase(&mut m.receipt, d.phase, d.round, w.tick);
     m.current_round = d.round;
     m.player_count = d.player_count.max(m.player_count);
     m.transcript_hash = d.transcript;
@@ -632,7 +636,8 @@ fn mirror_final(m: &mut Match, w: &World) {
 
 /// `submit_input`: writes `INPUT_BATCH` inputs for ticks `start .. start + batch` (4 B each: move x, move y, buttons,
 /// cam yaw high byte) into the signer's InputBuf. Rejects ticks outside the window (not the hot tick: a real error).
-pub fn submit_input(ib: &mut InputBuf, owner: &Pubkey, world_tick: u32, lead: u32, start: u32, batch: &[u8; 4 * INPUT_BATCH]) -> Result<()> {
+/// `round` = the running round (0-based) whose movement inputs are counted, if any.
+pub fn submit_input(ib: &mut InputBuf, owner: &Pubkey, world_tick: u32, lead: u32, start: u32, batch: &[u8; 4 * INPUT_BATCH], round: Option<usize>) -> Result<()> {
     keq!(ib.owner, *owner, FallRushError::Unauthorized);
     require!(start + INPUT_WINDOW >= world_tick && start <= world_tick + lead.min(INPUT_LEAD_MAX), FallRushError::InputOutOfWindow);
     let mut k = 0;
@@ -645,12 +650,18 @@ pub fn submit_input(ib: &mut InputBuf, owner: &Pubkey, world_tick: u32, lead: u3
             continue;
         }
         let e = &mut ib.ring[t as usize % RING];
+        // a tick sent again replaces its first version, so it never counts twice
+        let was = e.tick == t && (e.input[0] | e.input[1]) != 0;
         e.tick = t;
         let raw = [batch[k * 4], batch[k * 4 + 1], batch[k * 4 + 2], batch[k * 4 + 3]];
         // sanitise on write too (rush-core rules), so a stored input is always a legal command
         let mut c = InputCmd { move_x: raw[0] as i8, move_y: raw[1] as i8, buttons: raw[2], cam_yaw: (raw[3] as u16) << 8 };
         rush_core::input::sanitize(&mut c);
         e.input = [c.move_x as u8, c.move_y as u8, c.buttons, (c.cam_yaw >> 8) as u8];
+        let is = (e.input[0] | e.input[1]) != 0;
+        if let (Some(r), true) = (round, is != was) {
+            crate::cards::moved_add(&mut ib.moved, r, if is { 1 } else { -1 });
+        }
         k += 1;
     }
     ib.latest = ib.latest.max(start + INPUT_BATCH as u32 - 1);
@@ -910,22 +921,22 @@ mod tests {
         let fut = [1u8, 2, 0, 9, 3, 4, 0, 9, 5, 6, 0, 9];
         let late = [100u8, 100, 0, 1, 100, 100, 0, 1, 100, 100, 0, 1];
         // World at tick 100, lead 13: queue ticks 108..=110, then a late batch for 92..=94 (same ring entries)
-        submit_input(&mut ib, &o, 100, 13, 108, &fut).unwrap();
-        submit_input(&mut ib, &o, 100, 13, 92, &late).unwrap();
+        submit_input(&mut ib, &o, 100, 13, 108, &fut, Some(1)).unwrap();
+        submit_input(&mut ib, &o, 100, 13, 92, &late, Some(1)).unwrap();
         for (k, t) in (108u32..=110).enumerate() {
             let e = ib.ring[t as usize % RING];
             assert_eq!(e.tick, t, "future entry kept");
             assert_eq!(e.input[..2], fut[k * 4..k * 4 + 2]);
         }
         // a batch straddling the World tick writes only the ticks still to come
-        submit_input(&mut ib, &o, 100, 13, 99, &late).unwrap();
+        submit_input(&mut ib, &o, 100, 13, 99, &late, Some(1)).unwrap();
         assert_eq!(ib.ring[99 % RING].tick, 0, "tick 99 skipped");
         assert_eq!(ib.ring[100 % RING].tick, 0, "tick 100 skipped (already ran)");
         assert_eq!(ib.ring[101 % RING].tick, 101, "tick 101 written");
         assert_eq!(ib.count, 3, "every batch accepted");
         // the window itself is unchanged
-        assert!(submit_input(&mut ib, &o, 100, 13, 91, &late).is_err());
-        assert!(submit_input(&mut ib, &o, 100, 13, 114, &late).is_err());
-        assert!(submit_input(&mut ib, &Pubkey::new_unique(), 100, 13, 101, &late).is_err());
+        assert!(submit_input(&mut ib, &o, 100, 13, 91, &late, Some(1)).is_err());
+        assert!(submit_input(&mut ib, &o, 100, 13, 114, &late, Some(1)).is_err());
+        assert!(submit_input(&mut ib, &Pubkey::new_unique(), 100, 13, 101, &late, Some(1)).is_err());
     }
 }

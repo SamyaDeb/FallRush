@@ -186,6 +186,8 @@ export class Missions {
     return n;
   }
   view(wallet: string, now = Date.now()) { return { wallet, ...viewOf(this.data.players[wallet] ?? newPlayer(), now) }; }
+  /** docs/28: what the card on Solana does not hold: which week card gave which surprise, and what was opened. */
+  note(wallet: string, id: string, c: Claim) { (this.data.players[wallet] ??= newPlayer()).claims[id] = c; this.save(); }
   owns(wallet: string, item: string) { return Object.values(this.data.players[wallet]?.claims ?? {}).some((c) => c.item === item); }
   /** claim: a ready mission's prize drops into the chest. open: the prize leaves the chest. Both can be repeated safely. */
   act(b: any, now = Date.now()): { code: number; body: any } {

@@ -231,7 +231,7 @@ pub fn iso_week(ts: i64) -> (u32, i64, i64) {
 }
 
 /// Board update: `wallet`'s new `score` (higher = better; ≤ 0 removes it), sorted descending, ties keep order.
-pub fn board_put(b: &mut [BoardEntry; BOARD], wallet: &Pubkey, score: i64) {
+pub fn board_put<const BOARD: usize>(b: &mut [BoardEntry; BOARD], wallet: &Pubkey, score: i64) {
     let mut i = 0;
     while i < BOARD && b[i].wallet != *wallet {
         i += 1;
@@ -391,21 +391,21 @@ pub mod op {
     pub const COMMIT_ECON: u8 = 16;
 }
 
-fn acc<'a, 'info>(accs: &'a [AccountInfo<'info>], i: usize) -> Result<&'a AccountInfo<'info>> {
+pub fn acc<'a, 'info>(accs: &'a [AccountInfo<'info>], i: usize) -> Result<&'a AccountInfo<'info>> {
     accs.get(i).ok_or(error!(FallRushError::InvalidSlot))
 }
-fn session_at<'info>(accs: &'info [AccountInfo<'info>], i: usize) -> Result<Option<Account<'info, session_keys::SessionTokenV2>>> {
+pub fn session_at<'info>(accs: &'info [AccountInfo<'info>], i: usize) -> Result<Option<Account<'info, session_keys::SessionTokenV2>>> {
     match accs.get(i) {
         Some(info) if info.owner == &session_keys::ID => Ok(Some(Account::try_from(info)?)),
         _ => Ok(None),
     }
 }
-fn config<'info>(info: &'info AccountInfo<'info>) -> Result<Account<'info, GameConfig>> {
+pub fn config<'info>(info: &'info AccountInfo<'info>) -> Result<Account<'info, GameConfig>> {
     keq!(econ::pda(&[CONFIG_SEED]).0, info.key(), FallRushError::Unauthorized);
     Account::try_from(info)
 }
 #[inline(never)]
-fn load_match<'info>(info: &'info AccountInfo<'info>) -> Result<Box<Account<'info, Match>>> {
+pub fn load_match<'info>(info: &'info AccountInfo<'info>) -> Result<Box<Account<'info, Match>>> {
     let m: Box<Account<Match>> = Box::new(Account::try_from(info)?);
     keq!(econ::pda(&[MATCH_SEED, &m.match_id]).0, info.key(), FallRushError::Unauthorized);
     Ok(m)
@@ -429,6 +429,7 @@ pub fn dispatch<'info>(signer: &Signer<'info>, accs: &'info [AccountInfo<'info>]
         op::CLOSE_SEASON => op_close_season(accs),
         op::MINT_TROPHY => op_mint_trophy(accs, a),
         op::COMMIT_ECON => op_commit_econ(signer, accs, a),
+        20.. => crate::cards::dispatch(signer, accs, o, a, data),
         _ => err!(FallRushError::InvalidSlot),
     }
 }

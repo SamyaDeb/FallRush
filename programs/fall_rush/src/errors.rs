@@ -107,4 +107,13 @@ pub enum FallRushError {
     LegacyEventInChainMode,
     #[msg("Unknown bot mix")]
     BadBotMix,
+    // ---- player cards (appended: earlier codes unchanged)
+    #[msg("Play counts are not in the receipt yet (WRITE_PLAY)")]
+    PlayMissing,
+    #[msg("This mission is not finished yet")]
+    NotEarned,
+    #[msg("Already claimed")]
+    AlreadyClaimed,
+    #[msg("Old progress can no longer be imported")]
+    ImportClosed,
 }
