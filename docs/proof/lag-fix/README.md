@@ -26,3 +26,16 @@ Release and undo: `scripts/lf-vps-deploy.sh`. Keepers only, without a new image:
 - Keeper: `policy.test.ts` 32/32, `crank.test.ts` 2/2.
 - Dev arena 7, one full match of bots from a heavily loaded Mac: 18,751 crank transactions, 0 errors, replay = on-chain; 22 short stalls and one of about 10 s that the live keepers do not show.
 - Live match `8FqLa13Q…` on the new keeper (2027-01-02 12:33 UTC): 30 ticks/s in Capsule Run, never more than 4 ticks behind, 22,214 transactions, 0 errors, 0 stalls, keeper CPU 16 %.
+- Live matches as a guest, 60 fps in the race, inputs applied in every 10 s window of round 1: old game on the new keeper 100 %; new game before the release (files swapped in the test browser only) 100 %; new game live 100 %. Before the fix: 0–23 %.
+- Ping panel on the new game after entering: p50 81 ms, p95 98 ms (before: 80 / 3,104 ms); the clock 12 ticks ahead (before: 100).
+- One of two first loads after the release did not start within 120 s in the test browser; the live files were complete and equal to the build, and the next load took 14 s. See "Open".
+
+## Live
+
+- Keepers `fallrush-node:lagfix` since 2027-01-02 12:31 UTC, game `4496826dba72` since 13:40 UTC (before: `7256b8c3904a`). The other projects on the server unchanged after every step.
+
+## Open
+
+- MagicBlock's scheduler still does not run our tasks; the crank carries the matches alone.
+- The map still loads with a freeze of about 1 s.
+- A game download that hangs may leave the loading screen waiting; seen once, cause not proven.
