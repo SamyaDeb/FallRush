@@ -225,13 +225,13 @@ namespace FallRush.Client
                 switch (t.phase)
                 {
                     case TouchPhase.Began:
-                        Down(id, p, scale);
+                        Down(id, p, p, scale);
                         break;
                     case TouchPhase.Moved:
                     case TouchPhase.Stationary:
                         if (_adopt && id != _stickId && id != _lookId && id != _jumpId && id != _diveId)
                         {
-                            Down(id, p, scale);
+                            Down(id, p, t.startScreenPosition, scale); // pushed forward before GO: run at GO
                             VirtualPad.JumpEdge = VirtualPad.DiveEdge = false;
                         }
                         if (id == _stickId)
@@ -257,7 +257,7 @@ namespace FallRush.Client
         /// <summary>Pure: the phases in which the Rushling can be steered (the waiting room and a round).</summary>
         public static bool CanRun(MatchPhase p) => p <= MatchPhase.Countdown || p == MatchPhase.RoundIntro || p == MatchPhase.RoundActive;
 
-        private void Down(int id, Vector2 p, float scale)
+        private void Down(int id, Vector2 p, Vector2 from, float scale)
         {
             if (OnButton(p))
                 return;
@@ -274,11 +274,11 @@ namespace FallRush.Client
             else if (_play && _stickId < 0 && p.x < Screen.width * 0.45f)
             {
                 _stickId = id;
-                _stickFrom = p;
-                _stick.position = p;
+                _stickFrom = from.x < Screen.width * 0.45f ? from : p;
+                _stick.position = _stickFrom;
                 _stickGroup.alpha = 1f;
             }
-            else if (_lookId < 0 && (!_play || p.x >= Screen.width * 0.45f))
+            else if (_lookId < 0 && (p.x >= Screen.width * 0.45f || !_play && CursorPolicy.Spectating)) // a thumb waiting for GO does not tilt the camera
                 _lookId = id;
         }
 
