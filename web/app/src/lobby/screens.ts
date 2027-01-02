@@ -99,6 +99,7 @@ export function guide(rank: Rank | null, more: string): string {
 // ------------------------------------------------------------------ rank
 const PLACE: Record<string, string> = { crown: '1st', second: '2nd', third: '3rd', r3: 'Top 5', r2: 'Top 8', r1: 'Round 1', left: 'Skipped' };
 export function rank(r: Rank): string {
+  r = { ...r, pay: r.pay.map((p) => (p.k === 'left' ? { ...p, label: 'Left at the start or did not play' } : p)) }; /* a server that still sends the old words */
   const log = r.log.slice(0, 5).map((l) => `<a class="l-last" href="/receipt/${l.m}" data-link title="Open the match record"><b>${PLACE[l.out]}</b><span>${ARENAS[l.map][0]}</span><b class="${tone(l.to - l.from)}">${sign(l.to - l.from)}</b></a>`).join('');
   return scr('rank', bLow, 'l-dark', `${top('Rank', `<span class="l-s l-time">${ic('clock', 18)}${r.season.name}, ${left(r.season)}</span>`)}<div class="l-body">
     <div class="l-p l-cut2 l-mine">${em(r.tier, 206, 'l-pop')}<b class="l-h1">${full(r)}</b><div class="l-row l-wide"><b>${num(r.pts)}</b>${bar(fill(r))}<b>${r.toStep == null ? '2,400' : num(r.pts + r.toStep)}</b></div><span class="l-s">${toNext(r)}</span></div>

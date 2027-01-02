@@ -13,7 +13,7 @@ export const stepOf = (pts: number) => (pts >= ACE * SIZE ? "" : ROMAN[Math.floo
 
 export type Out = "r1" | "r2" | "r3" | "third" | "second" | "crown" | "left";
 export const RESULT: Record<Exclude<Out, "left">, number> = { r1: 10, r2: 25, r3: 40, third: 60, second: 75, crown: 110 };
-export const LABEL: Record<Out, string> = { r1: "Out in round 1", r2: "Out in round 2", r3: "Out in round 3", third: "3rd place", second: "2nd place", crown: "Crown", left: "Left early or did not play" };
+export const LABEL: Record<Out, string> = { r1: "Out in round 1", r2: "Out in round 2", r3: "Out in round 3", third: "3rd place", second: "2nd place", crown: "Crown", left: "Left at the start or did not play" };
 const COST = [0, 5, 15, 25, 35, 45], LEFT = [0, 0, -15, -25, -35, -45];
 const DEPTH: Out[] = ["r1", "r2", "r3", "third", "second", "crown"];
 /** The same totals, round by round: each round you reach pays, then your place in the Final (programs/fall_rush/src/rank.rs, RankClient.cs). */
