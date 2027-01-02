@@ -153,6 +153,8 @@ namespace FallRush.Client
             _stage.SetParent(_root, false);
             var mid = new Vector2(0.5f, 0.5f);
             ClaimUi.Place(_stage, mid, mid, Vector2.zero, new Vector2(1120f, 640f));
+            if (TouchDevice.On) // a phone is lower than 640 units (docs/29)
+                _stage.localScale = Vector3.one * Mathf.Min(1f, (TouchDevice.Design(Screen.width, Screen.height).y - 20f) / 640f);
 
             var title = UiKit.Big(_stage, _x.Title, 96, _x.Won ? UiKit.SunYellow : Color.white);
             ClaimUi.TopLeft((RectTransform)title.transform, 0f, 14f, 640f, 112f);

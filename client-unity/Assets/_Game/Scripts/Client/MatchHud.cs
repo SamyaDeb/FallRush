@@ -117,6 +117,11 @@ namespace FallRush.Client
             _counterPill = Pill(canvas, new Vector2(0.5f, 1f), new Vector2(0f, -8f), new Vector2(520f, 56f), Color.white, out _counter, 34, UiKit.SunYellow, TextAlignmentOptions.Center);
             _connPill = Pill(canvas, new Vector2(0f, 0f), new Vector2(18f, 16f), new Vector2(200f, 24f), Color.white, out _conn, 15, Color.white, TextAlignmentOptions.Left);
             _chainPill = Pill(canvas, new Vector2(1f, 0f), new Vector2(-18f, 16f), new Vector2(200f, 28f), UiKit.Grey, out _chainText, 18, Color.white, TextAlignmentOptions.Right);
+            if (TouchDevice.On) // JUMP is in that corner
+            {
+                _chainPill.anchorMin = _chainPill.anchorMax = _chainPill.pivot = Vector2.one;
+                _chainPill.anchoredPosition = new Vector2(-24f, -80f);
+            }
             _chainFill = _chainPill.Find("Fill").GetComponent<Image>();
             var cf = _chainFill.rectTransform; // the state dot sits left of the right-aligned text
             cf.anchorMin = cf.anchorMax = cf.pivot = new Vector2(1f, 0.5f);
@@ -1013,7 +1018,7 @@ namespace FallRush.Client
         /// <summary>G1 §3.6: one-line hint per mode on the round intro.</summary>
         private static string ModeTip(string mode) => mode switch
         {
-            "Race" => "Shift dives further",
+            "Race" => TouchDevice.On ? "DIVE reaches further" : "Shift dives further",
             "Survival" => "Inner lanes are safer",
             "Skill" => "Springs reach gold stars (+3)",
             "Final" => "Yellow lid? Step off!",

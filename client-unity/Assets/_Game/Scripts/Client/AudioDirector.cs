@@ -171,7 +171,8 @@ namespace FallRush.Client
                 // WebGL: unlock on the first user gesture (click or key); before it nothing plays (no audio errors).
                 var m = Mouse.current;
                 var k = Keyboard.current;
-                if ((m != null && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame)) || (k != null && k.anyKey.wasPressedThisFrame))
+                if ((m != null && (m.leftButton.wasPressedThisFrame || m.rightButton.wasPressedThisFrame)) || (k != null && k.anyKey.wasPressedThisFrame) ||
+                    (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasReleasedThisFrame)) // phones let sound start when the finger lifts
                     _unlocked = true;
                 else
                     return;

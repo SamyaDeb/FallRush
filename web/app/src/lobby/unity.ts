@@ -1,6 +1,7 @@
 // Downloads and starts the Unity build for the lobby. Same files, Range requests and start options as pages/play.ts,
 // which still serves the links with options (/play?judge=1, ?room=…).
 import { forget, keepOnly, kept } from '../lib/buildcache';
+import { pixels } from '../lib/phone';
 declare const createUnityInstance: any;
 export interface Build { loader: string; data: string; framework: string; code: string; v: string; practice?: boolean; files: Record<string, Blob> }
 
@@ -64,7 +65,7 @@ export async function start(canvas: HTMLCanvasElement, b: Build, progress: (p: n
   });
   const inst = await createUnityInstance(canvas, {
     dataUrl: b.data, frameworkUrl: b.framework, codeUrl: b.code,
-    streamingAssetsUrl: '/unity/StreamingAssets', companyName: 'Fall Rush', productName: 'Fall Rush', productVersion: '0.5',
+    streamingAssetsUrl: '/unity/StreamingAssets', companyName: 'Fall Rush', productName: 'Fall Rush', productVersion: '0.5', ...pixels(),
   }, progress).catch((e: unknown) => { void forget(); throw e; });
   if (b.v) void keepOnly(b.files); b.files = {};
   for (const u of [b.data, b.code]) if (u.startsWith('blob:')) URL.revokeObjectURL(u); // the game has its own copy now

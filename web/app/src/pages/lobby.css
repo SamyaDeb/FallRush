@@ -233,3 +233,12 @@
 .lb textarea { width: 100%; box-sizing: border-box; resize: none; border: 0; border-radius: 0; padding: 12px 14px; background: #fff; color: var(--li); font: 600 17px/1.3 ui-monospace, Menlo, monospace; user-select: text; -webkit-user-select: text; }
 .l-capsc { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, 1fr); align-content: start; gap: 6px; } .l-capc { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 16px; } .l-capc.l-on { box-shadow: inset 4px 0 var(--ls); background: #4b2c8cf0; } .l-capc .art { width: 70px; height: 84px; flex: none; } .l-btns { display: flex; flex-direction: column; gap: 6px; } .l-btns .l-b2:disabled { opacity: .5; } .l-full2 { flex: 1 0 100%; }
 .l-small .l-id .l-face { height: 170px; } .l-small .l-stats, .l-small .l-two, .l-small .l-capsc { grid-template-columns: 1fr 1fr; } .l-small .l-two, .l-small .l-capsc { grid-template-columns: 1fr; } .l-small .l-profile .l-kinds button { flex: 1 0 40%; padding: 0 6px; } .l-small .l-ptime { display: none; } .l-small .l-addr { flex-wrap: wrap; } .l-small .l-btns { flex: 1 0 100%; flex-direction: row; } .l-small .l-btns > * { flex: 1; } .l-small .l-air { right: 12px; } .l-small .l-none2 { min-height: 240px; }
+
+/* an upright phone: the full screen button takes the place of the colours */
+.l-small .l-colours:has(.ph-full) [data-colour] { display: none; }
+/* a phone on its side (docs/29): the same corners, fewer things, larger. 1000 x 500 or more, scaled */
+.l-edge { position: absolute; visibility: hidden; pointer-events: none; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.l-wide .l-tl, .l-wide .l-play { left: 18px; } .l-wide .l-tl { top: 14px; } .l-wide .l-play { bottom: 16px; } .l-wide .l-sm, .l-wide #l-poster { display: none !important; }
+.l-wide .l-colours, .l-wide .l-cards { right: 18px; } .l-wide .l-colours { top: 14px; } .l-wide .l-cards { top: 70px; } .l-wide .l-colours [data-colour] { display: none; }
+.lb.l-wide .l-do { height: 48px; } .l-wide .l-mode .l-pic { height: 64px; }
+.lb.ph-play .l-leave { left: auto; right: calc(env(safe-area-inset-right) + (100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) * .068); bottom: auto; top: calc(1.56vw); height: max(36px, 4vw); font-size: 15px; } /* beside the menu button of the game */

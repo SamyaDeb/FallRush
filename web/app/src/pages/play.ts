@@ -4,6 +4,7 @@ import { api } from '../lib/net';
 import { qrSvg } from '../lib/qr';
 import { ensureGuest, wallet, chainFor } from '../lib/chain';
 import { forget, keepOnly, kept } from '../lib/buildcache';
+import { phoneScreen, pixels } from '../lib/phone';
 declare const createUnityInstance: any;
 export function play(root: HTMLElement) {
   const t0 = performance.now();
@@ -25,7 +26,7 @@ export function play(root: HTMLElement) {
     (root.querySelector('#msg') as HTMLElement).innerHTML = 'This browser has no WebGL 2, which Fall Rush needs.<br>Try desktop Chrome, Edge, Firefox or Safari 15+. You can still <a href="/live">watch a match live</a>.';
     return () => { document.getElementById('top')!.style.display = ''; document.getElementById('foot')!.style.display = ''; };
   }
-  const phone = /iPhone|iPad|Android/i.test(navigator.userAgent);
+  const ph = phoneScreen(root.querySelector('#unity-wrap')!, { playing: () => true });
   (async () => {
     // P7-UX (OC-48): the game's own front end (title → character ring → play hub) picks the mode and the server
     // (skill-tier matchmaking, rooms, ?room= invite links). The old one-click Quick Play stays for scripts and old
@@ -120,20 +121,20 @@ export function play(root: HTMLElement) {
     };
     const [dataUrl, codeUrl] = await Promise.all([pfetch(bj.data).catch(() => '/unity/Build/' + bj.data + V), pfetch(bj.code).catch(() => '/unity/Build/' + bj.code + V)]);
     mark('download');
-    msgEl.textContent = phone ? 'unpacking… (phones: experimental, a desktop browser plays best)' : 'unpacking…';
+    msgEl.textContent = 'unpacking…';
     const s = document.createElement('script');
     const failed = (why: string) => { msgEl.innerHTML = `could not start the game: ${String(why).replace(/[&<>"']/g, '')}<br><a href="#" onclick="location.reload();return false">Reload</a>`; };
     s.onerror = () => failed('the game loader did not download (network?)');
     s.src = '/unity/Build/' + bj.loader + V;
     s.onload = () => createUnityInstance(root.querySelector('#unity-canvas'), {
       dataUrl, frameworkUrl: '/unity/Build/' + bj.framework + V, codeUrl,
-      streamingAssetsUrl: '/unity/StreamingAssets', companyName: 'Fall Rush', productName: 'Fall Rush', productVersion: '0.5',
+      streamingAssetsUrl: '/unity/StreamingAssets', companyName: 'Fall Rush', productName: 'Fall Rush', productVersion: '0.5', ...pixels(),
     }, (p: number) => { show(0.9 + p * 0.1); if (p > 0.05) msgEl.textContent = 'starting the game…'; })
       .then((inst: any) => { mark('unity'); if (V) void keepOnly(files).then(() => mark('kept')); (window as any).__fr.unity = inst; cap.classList.add('open'); show(1); setTimeout(() => { (root.querySelector('#unity-load') as HTMLElement).style.display = 'none'; }, 450); })
       .catch((e: any) => { void forget(); failed(String(e?.message ?? e)); });
     document.body.appendChild(s);
   })();
-  return () => { document.getElementById('top')!.style.display = ''; document.getElementById('foot')!.style.display = ''; location.reload(); };
+  return () => { ph.free(); document.getElementById('top')!.style.display = ''; document.getElementById('foot')!.style.display = ''; location.reload(); };
 }
 
 /** Judge mode: the corner card (what is fast-forwarded, the phone QR for /live/<arena>). Collapsible; stays over the game. */
