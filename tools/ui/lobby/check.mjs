@@ -181,11 +181,16 @@ const T = {
     await p.route('**/unity/Build/build.json', (r) => (n++ < 2 ? r.fulfill({ status: 502, body: '' }) : r.continue())); await p.goto(URL_ + '/lobby', { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => window.__fr?.marks.download, null, { timeout: 40000 }).catch(() => fail('a short network drop ends the download')); is(!(await p.$('.l-bad:not([hidden])')), 'an error is shown for a short drop'); await c.close();
   },
-  async phone() {
-    for (const [n, w, h] of [['phone', 390, 844], ['phone-small', 360, 640], ['phone-wide', 844, 390]]) {
-      const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148' }), p = await open(c, { game: true });
-      await p.waitForFunction(() => window.__fr.scene); await p.waitForTimeout(1500); await look(p, n); is(!p.seen.some((u) => u.includes('/unity/')), n + ' downloads the game'); is(!(await p.$('#l-start')) && await p.isVisible('#l-watch'), n + ' has no WATCH LIVE');
-      await p.tap('#l-copy'); await p.waitForFunction(() => /computer/.test(document.querySelector('#l-nt').textContent)); await look(p, n + '-copied'); await c.close();
+  async phone() { // docs/29: turn the phone, full screen, START. Nothing downloads before a tap
+    const A = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36', I = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
+    for (const [n, w, h, userAgent] of [['phone', 412, 915, A], ['phone-wide', 915, 412, A], ['iphone', 390, 844, I], ['iphone-wide', 844, 390, I], ['iphone-small', 667, 331, I]]) {
+      const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent }), p = await open(c, { game: true }), up = h > w, android = userAgent === A, full = () => p.evaluate(() => !!document.fullscreenElement);
+      await p.waitForFunction(() => window.__fr.scene); await p.waitForTimeout(1200); is(!p.seen.some((u) => u.includes('/unity/')), n + ' downloads the game before a tap'); is(await p.isVisible('.ph-turn') === up, n + ': the turning phone is ' + (up ? 'missing' : 'in the way'));
+      if (up) { await p.screenshot({ path: join(out, n + '-turn.png') }); is(await p.isVisible('.ph-go') === android, n + ': PLAY FULL SCREEN is wrong'); if (android) { await p.tap('.ph-go'); await p.waitForTimeout(600); is(await full(), n + ' is not full screen'); is(p.seen.some((u) => u.includes('/unity/')), n + ': the tap does not start the download'); } await p.tap('.ph-later'); is(await p.isHidden('.ph-turn'), n + ': Not now does nothing'); }
+      else if (!android) { await p.tap('.ph-full'); is(await p.isVisible('.ph-how'), n + ' does not say how'); await p.screenshot({ path: join(out, n + '-how.png') }); await p.tap('[data-ph=ok]'); }
+      await look(p, n); is(await p.isVisible('#l-start'), n + ' has no START'); is(!up || await p.evaluate(() => !document.querySelector('.ph-play')), n + ' thinks a match runs');
+      if (!up && android) { await p.tap('#l-start'); await p.waitForTimeout(600); is(await full(), n + ': START does not fill the screen'); is(!(await p.$('.l-walk')), n + ': the walkthrough with keys opens'); }
+      await c.close();
     }
   },
   async plain() { // no WebGL at all

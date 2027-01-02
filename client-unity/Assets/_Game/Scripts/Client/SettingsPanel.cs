@@ -41,7 +41,7 @@ namespace FallRush.Client
             UiKit.Shout(panel, "SETTINGS", 30, UiKit.SunYellow).GetComponent<LayoutElement>().minHeight = 40f;
 
             Section(panel, "CONTROLS");
-            Slider(panel, refresh, "Mouse sensitivity", GameSettings.MinSensitivity, GameSettings.MaxSensitivity, () => GameSettings.Sensitivity, v => GameSettings.Sensitivity = v, v => v.ToString("F2"));
+            Slider(panel, refresh, TouchDevice.On ? "Look speed" : "Mouse sensitivity", GameSettings.MinSensitivity, GameSettings.MaxSensitivity, () => GameSettings.Sensitivity, v => GameSettings.Sensitivity = v, v => v.ToString("F2"));
             Toggle(panel, refresh, "Invert Y", () => GameSettings.InvertY, v => GameSettings.InvertY = v);
 
             Section(panel, "CAMERA & DISPLAY");

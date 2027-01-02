@@ -160,15 +160,12 @@ namespace FallRush.Client
             if (mouse != null && _orbit != null && CursorPolicy.Orbit(Cursor.lockState == CursorLockMode.Locked, CursorPolicy.Spectating && !CursorPolicy.AnyPanelOpen,
                     mouse.rightButton.isPressed, es != null && es.IsPointerOverGameObject()))
             {
-                var d = mouse.delta.ReadValue();
-                var sens = GameSettings.Sensitivity;
-                var h = _orbit.HorizontalAxis;
-                h.Value = Mathf.Repeat(h.Value + d.x * sens + 180f, 360f) - 180f;
-                _orbit.HorizontalAxis = h;
-                var v = _orbit.VerticalAxis;
-                v.Value = Mathf.Clamp(v.Value + (GameSettings.InvertY ? d.y : -d.y) * sens, v.Range.x, v.Range.y);
-                _orbit.VerticalAxis = v;
+                Turn(mouse.delta.ReadValue());
             }
+
+            var drag = VirtualPad.TakeLook();
+            if (TouchDevice.On && _orbit != null && drag != Vector2.zero)
+                Turn(drag);
 
             var dt = Time.unscaledDeltaTime;
             // P7-UX2: a spectator's camera eases up to a higher look-down angle (≥ 32°) unless they are orbiting with the
@@ -177,7 +174,7 @@ namespace FallRush.Client
             // (not on Goo Tower, mode Survival: its laps overhead put a high camera into the tower: there the closer
             // distance alone keeps the watched player in view)
             var overheadLaps = MapInfo.Current != null && MapInfo.Current.definition != null && MapInfo.Current.definition.mode == "Survival";
-            if (_orbit != null && CursorPolicy.Spectating && !overheadLaps && !(mouse != null && mouse.rightButton.isPressed) && Cursor.lockState != CursorLockMode.Locked)
+            if (_orbit != null && CursorPolicy.Spectating && !overheadLaps && !(mouse != null && mouse.rightButton.isPressed) && !VirtualPad.Looking && Cursor.lockState != CursorLockMode.Locked)
             {
                 var va = _orbit.VerticalAxis;
                 var want = Mathf.Max(_rig.Elevation, 32f);
@@ -224,6 +221,18 @@ namespace FallRush.Client
                     _offset.Offset = Vector3.zero;
                 }
             }
+        }
+
+        /// <summary>Turns the camera by a mouse move or a finger drag.</summary>
+        private void Turn(Vector2 d)
+        {
+            var sens = GameSettings.Sensitivity;
+            var h = _orbit.HorizontalAxis;
+            h.Value = Mathf.Repeat(h.Value + d.x * sens + 180f, 360f) - 180f;
+            _orbit.HorizontalAxis = h;
+            var v = _orbit.VerticalAxis;
+            v.Value = Mathf.Clamp(v.Value + (GameSettings.InvertY ? d.y : -d.y) * sens, v.Range.x, v.Range.y);
+            _orbit.VerticalAxis = v;
         }
 
         /// <summary>Instant reposition after a teleport (respawn) so the camera does not swoop across the map.</summary>

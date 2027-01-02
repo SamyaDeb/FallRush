@@ -1,3 +1,4 @@
+import { phone } from './lib/phone';
 import './style.css';
 import { home } from './pages/home';
 import { play } from './pages/play';
@@ -31,6 +32,8 @@ function render() {
   // the old /me is the player's profile in the lobby, and the old /season its leaderboard. The game and old links still use these addresses.
   const was = location.pathname.match(/^\/(me|season)(\/|$)/)?.[1];
   if (__LOBBY__ && was) history.replaceState({}, '', `/?open=${was === 'season' ? 'board' : new URLSearchParams(location.search).get('backup') === '1' ? 'key' : 'profile'}`);
+  // a friend's room link on a phone: the lobby turns the phone and has the room picked
+  if (__LOBBY__ && phone && /^\/play\/?$/.test(location.pathname) && /^\?room=[a-z0-9]{4,8}$/i.test(location.search)) history.replaceState({}, '', '/' + location.search);
   const p = location.pathname;
   // P7: the active header link
   document.querySelectorAll<HTMLAnchorElement>('#nav a').forEach((a) => a.classList.toggle('on', a.pathname !== '/play' && p.startsWith(a.pathname)));
