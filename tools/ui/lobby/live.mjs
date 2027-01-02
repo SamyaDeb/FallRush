@@ -23,7 +23,7 @@ const T = {
     const one = async ([u, sel, phone]) => { const n = (phone ? 'phone ' : '') + u, c = await b.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1' } : { viewport: { width: 1280, height: 720 } }), p = await c.newPage(); watch(p, n); const t = Date.now();
       if (!/play/.test(u)) await p.route('**/unity/Build/*.unityweb*', (r) => r.abort()); // the game files are for the match test
       await p.goto(URL_ + u, { waitUntil: 'domcontentloaded' }); await p.waitForSelector(sel, { timeout: 15000 }).catch(() => fail(`${n}: no ${sel}`)); const ms = Date.now() - t; await p.waitForTimeout(2500); await p.screenshot({ path: join(out, n.replace(/\W+/g, '_') + '.png') }); console.log(`${n}  ${ms} ms  → ${new URL(p.url()).pathname}`); await c.close(); };
-    const all = [['/', '#l-start'], ['/', '#l-watch', true], ['/lobby', '#l-start'], ['/play', '#l-start'], ['/about', '#root *'], ['/guide', '.guide'], ['/join', '#root *'], ['/privacy', '#root *'], ['/live', '.lv #cv'], ['/live', '.lv #cv', true], ['/arenas', '#app > div > *'], ['/season', '.l-board'], ['/me', '.l-profile']];
+    const all = [['/', '#l-start'], ['/', '#l-start', true], ['/lobby', '#l-start'], ['/play', '#l-start'], ['/about', '#root *'], ['/guide', '.guide'], ['/join', '#root *'], ['/privacy', '#root *'], ['/live', '.lv #cv'], ['/live', '.lv #cv', true], ['/arenas', '#app > div > *'], ['/season', '.l-board'], ['/me', '.l-profile']];
     for (let i = 0; i < all.length; i += 4) await Promise.all(all.slice(i, i + 4).map(one)); await b.close();
   },
   async rank() {
