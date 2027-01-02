@@ -120,5 +120,48 @@ namespace FallRush.Tests
             Assert.That(disc, Is.LessThan(raw), "closer to the chain than the raw estimate");
             Assert.That(disc, Is.LessThan(20), "within 20 ticks of the real chain tick");
         }
+
+        /// <summary>2027-01-02: the arena at 30/s, then 25/s for 35 s (Capsule Run on one crank), then catching up at 50/s.</summary>
+        [Test]
+        public void TheClockFollowsASlowArenaAndItsCatchUp()
+        {
+            double Chain(double t) => t < 5 ? 30 * t : t < 40 ? 150 + 25 * (t - 5) : System.Math.Min(30 * t, 1025 + 50 * (t - 40));
+            var c = new OnChainClock(30) { RttMs = 80f, NominalRateOnly = true };
+            var rng = new System.Random(3);
+            var worst = 0.0;
+            var inWindow = 0;
+            var n = 0;
+            var sent = 0u;
+            var last = double.MinValue;
+            var wentBack = false;
+            var pending = new System.Collections.Generic.Queue<(double at, uint tick)>();
+            for (var t = 0.0; t < 80.0; t += 1.0 / 60)
+            {
+                while (sent < (uint)Chain(t))
+                    pending.Enqueue((t + 0.04 + rng.NextDouble() * 0.03, ++sent));
+                while (pending.Count > 0 && pending.Peek().at <= t)
+                {
+                    var w = pending.Dequeue();
+                    c.OnWorld(w.tick, w.at);
+                }
+                if (!c.HasData)
+                    continue;
+                var est = c.ChainNow(t);
+                wentBack |= est < last - 1e-6;
+                last = est;
+                if (t < 3)
+                    continue;
+                var err = est - Chain(t);
+                worst = System.Math.Max(worst, System.Math.Abs(err));
+                n++;
+                if (err > -5 && err < 6) // a batch stamped T+5 … T+7 then lands inside the arena's window of 13
+                    inWindow++;
+            }
+            TestContext.WriteLine($"worst {worst:F1} ticks, in window {100.0 * inWindow / n:F0} %, snaps {c.Snaps}");
+            Assert.That(worst, Is.LessThan(8), "the old clock was 90 ticks ahead here");
+            Assert.That((double)inWindow / n, Is.GreaterThan(0.97));
+            Assert.IsFalse(wentBack);
+            Assert.AreEqual(0, c.Snaps);
+        }
 }
 }

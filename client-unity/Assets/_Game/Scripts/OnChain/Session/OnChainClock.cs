@@ -39,6 +39,17 @@ namespace FallRush.OnChain
         /// <summary>Largest forward / backward slew of the disciplined clock (fraction of real time) and the snap threshold (ticks).</summary>
         public double SlewUp = 0.20, SlewDown = 0.01, SnapTicks = 90; // a World can only arrive after its tick: the raw estimate is a lower bound, so it pulls the clock up fast and down barely
         public long Snaps;
+        /// <summary>
+        /// Steady stream (2027-01-02): at least <see cref="SteadyWorlds"/> Worlds in the last <see cref="SteadySeconds"/>
+        /// whose tick − time offsets agree within <see cref="SteadySpread"/> ticks are not late deliveries, they are the
+        /// arena's own pace. The rollup fell to 25 ticks/s in Capsule Run; a clock that could only go back by 1 % ran up to
+        /// 90 ticks ahead, every input was stamped for a tick the arena refused, and the match played without the player.
+        /// In a steady stream the clock follows the arena both ways (catch-up runs at up to 50 ticks/s).
+        /// </summary>
+        public double SteadySeconds = 0.5, SteadySpread = 6, SlewUpFast = 1.0, SlewDownFast = 0.5;
+        public int SteadyWorlds = 6;
+        /// <summary>The last estimate came from a steady stream.</summary>
+        public bool Steady { get; private set; }
         /// <summary>false = the raw estimate (the old behaviour; tests and A/B).</summary>
         public bool Disciplined = true;
         /// <summary>Input run 3: the rollup runs exactly <c>rate</c> ticks/s; a rate measured from bunched, late arrivals
@@ -129,7 +140,11 @@ namespace FallRush.OnChain
             var dt = now - _discAt;
             var pred = _discOff + rate * dt;
             var err = raw - pred;
-            pred += err > 0 ? Math.Min(err, SlewUp * rate * dt) : Math.Max(err, -SlewDown * rate * dt);
+            // near the estimate: gentle, so arrival jitter does not change the game's speed; from 1 to 4 ticks off: faster
+            var far = Math.Min(1.0, Math.Max(0.0, (Math.Abs(err) - 1.0) / 3.0));
+            var up = SlewUp + (SlewUpFast - SlewUp) * far;
+            var down = SlewDown + (Steady ? SlewDownFast * far : 0.0);
+            pred += err > 0 ? Math.Min(err, up * rate * dt) : Math.Max(err, -down * rate * dt);
             _discOff = pred;
             _discAt = now;
             return pred;
@@ -137,16 +152,32 @@ namespace FallRush.OnChain
 
         private double Project(double now) => _discOff + Rate(now) * Math.Max(0, now - _discAt);
 
-        /// <summary>The raw estimate: freshest World of the last 2 s + a capped one-way delay.</summary>
+        /// <summary>The raw estimate: the least delayed World of the last 2 s (0.5 s in a steady stream) + a capped one-way delay.</summary>
         public double RawChainNow(double now)
         {
             if (_n == 0)
                 return 0;
             var rate = Rate(now);
             var best = double.MinValue;
+            double hi = double.MinValue, lo = double.MaxValue;
+            var fresh = 0;
             for (var k = 0; k < _n; k++)
-                if (now - _at[k] <= 2.0)
-                    best = Math.Max(best, _tick[k] - _at[k] * rate);
+            {
+                var age = now - _at[k];
+                if (age > 2.0)
+                    continue;
+                var off = _tick[k] - _at[k] * rate;
+                best = Math.Max(best, off);
+                if (age > SteadySeconds)
+                    continue;
+                fresh++;
+                hi = Math.Max(hi, off);
+                lo = Math.Min(lo, off);
+            }
+
+            Steady = Disciplined && fresh >= SteadyWorlds && hi - lo <= SteadySpread;
+            if (Steady)
+                best = hi;
             if (best == double.MinValue)
             {
                 var j = (_i + Window - 1) % Window;

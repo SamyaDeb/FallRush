@@ -74,6 +74,9 @@ const KILL_AT = process.env.KILL_AT ?? ""; // test hook (P5 0.5): exit(9) right 
 const ONCHAIN_ALL = process.env.ONCHAIN_ALL === "1";
 const FULL_TASKS = Number(process.env.FULL_TASKS ?? 2);
 const CRANK_RATE = Number(process.env.CRANK_RATE ?? 50);
+// 2027-01-02: the rate while the World is behind real time (a Capsule Run tick takes two slices, and the rollup's task
+// scheduler cannot be counted on); 100 = 50 such ticks/s. CRANK_BOOST=50 = the old fixed rate
+const CRANK_BOOST = Number(process.env.CRANK_BOOST ?? 100);
 const ROTATE_MS = Number(process.env.ROTATE_MS ?? 8000);
 const FULL_WAIT_HUMANS_S = Number(process.env.FULL_WAIT_HUMANS_S ?? 20); // a first join (session + gas) measured 8.5 s on production
 // followups: dev arenas (load test): start_sim also waits (≤ FULL_WAIT_HUMANS_S) for this many on-chain joins, so
@@ -370,10 +373,11 @@ async function runFinal(matchPda: PublicKey, maps: PublicKey[], mdir: string, ml
     // moved for stallMs (a dead timed task); closed while the timed tasks keep up (the ~45 NOT_DUE tx/s of R2–R4)
     const slotMs = Number(a0.slotMs ?? 0) || 1;
     let gs = P.gateInit(Date.now());
+    const debtAt = (now: number) => P.tickDebt({ slotNow: P.slotNow({ lastSlot: gw.lastSlot, seenAt: gw.seenAt, now, wallMsPerSlot: P.slotWallMs(gw.samples), slotMs }), startSlot: gw.startSlot, ticksRun: gw.ticksRun, slotMs });
     const gate = () => {
       const now = Date.now();
       const known = gw.at > 0 && now - gw.at < 2000;
-      const debt = known ? P.tickDebt({ slotNow: P.slotNow({ lastSlot: gw.lastSlot, seenAt: gw.seenAt, now, wallMsPerSlot: P.slotWallMs(gw.samples), slotMs }), startSlot: gw.startSlot, ticksRun: gw.ticksRun, slotMs }) : Infinity;
+      const debt = known ? debtAt(now) : Infinity;
       const r = P.gateStep(gs, { now, known, debt, progAgeMs: now - liveProgAt }, GATE_CFG);
       if (r.changed) {
         gs = r.state;
@@ -383,7 +387,7 @@ async function runFinal(matchPda: PublicKey, maps: PublicKey[], mdir: string, ml
       }
       return gs.open;
     };
-    crank = full ? startCrank({ er, wallet, rate: CRANK_RATE, progress: () => liveProg, log: (o) => logTo(mlog, o),
+    crank = full ? startCrank({ er, wallet, rate: CRANK_RATE, boostRate: CRANK_BOOST, behind: () => (gw.at > 0 && gw.ticksRun > 0 ? debtAt(Date.now()) : null), progress: () => liveProg, log: (o) => logTo(mlog, o),
       ix: (b) => pe.methods.crank(b).remainingAccounts(tickMetas).instruction(),
       ...(CRANK_GATE ? { gate, gateStats: () => ({ ...P.gateTotals(gs, Date.now()), cfg: GATE_CFG }) } : {}) }) : null;
     if (crank && CRANK_GATE) logTo(mlog, { ev: "crank_gate", open: true, why: "start", cfg: GATE_CFG, slotMs });

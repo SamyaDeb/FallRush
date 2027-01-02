@@ -5,7 +5,7 @@ name: fallrush
 x-logs: &logs
   logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 x-node: &node
-  image: fallrush-node:cards  # docs/28: player cards on Solana (keepers and indexer)
+  image: fallrush-node:lagfix  # = :cards + the faster crank (scripts/lf-vps-deploy.sh, 2027-01-02); the indexer names its own image
   restart: unless-stopped
   env_file: .env
   <<: *logs

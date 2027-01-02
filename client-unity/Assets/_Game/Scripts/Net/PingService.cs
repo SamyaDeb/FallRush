@@ -24,6 +24,11 @@ namespace FallRush.Net
         private readonly RollingSamples _rttMs = new RollingSamples(WindowSize);
         private NetworkManager _nm;
         private double _nextPingAt;
+        // 2027-01-02: a reply waits for the next frame, so while a map loads (frames of 0.1–5 s) the "ping" was the length of
+        // the freeze, and the display kept it for half a minute after each match start. Such samples are not the network.
+        private const float LongFrame = 0.1f;
+        private const double CleanWithin = 5.0;
+        private double _longFrameAt = double.NegativeInfinity, _cleanAt;
 
         public int SampleCount => _rttMs.Count;
         public float LastRttMs { get; private set; } = float.NaN;
@@ -62,6 +67,7 @@ namespace FallRush.Net
             LastRttMs = P50Ms = P95Ms = float.NaN;
             ServerPlayerCount = 0;
             _nextPingAt = 0;
+            _cleanAt = Time.realtimeSinceStartupAsDouble;
             _nm.CustomMessagingManager.RegisterNamedMessageHandler(Protocol.Msg.Pong, OnPongOnClient);
         }
 
@@ -90,6 +96,12 @@ namespace FallRush.Net
                 return;
             LastRttMs = rtt;
             ServerPlayerCount = players;
+            var now = Time.realtimeSinceStartupAsDouble;
+            var clean = Time.unscaledDeltaTime <= LongFrame && _longFrameAt < sentAt;
+            if (clean)
+                _cleanAt = now;
+            else if (now - _cleanAt < CleanWithin)
+                return; // only a device that never gets a short frame shows these
             _rttMs.Add(rtt);
             _rttMs.Percentiles(0.5f, 0.95f, out var p50, out var p95);
             P50Ms = p50;
@@ -102,6 +114,8 @@ namespace FallRush.Net
                 return;
 
             var now = Time.realtimeSinceStartupAsDouble;
+            if (Time.unscaledDeltaTime > LongFrame)
+                _longFrameAt = now;
             if (now < _nextPingAt)
                 return;
             _nextPingAt = now + IntervalSeconds;
