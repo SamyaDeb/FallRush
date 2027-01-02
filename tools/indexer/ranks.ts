@@ -3,7 +3,7 @@
 //   tests: node --experimental-strip-types --no-warnings --test tools/indexer/ranks.test.ts
 import { existsSync, readFileSync, writeFileSync, renameSync, copyFileSync, statSync, appendFileSync } from "node:fs";
 import { dayOf, resultsOf } from "./missions.ts";
-import { played, type Inputs } from "./played.ts";
+import { lastPlayed, type Inputs } from "./played.ts";
 
 export const TIERS = ["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Ace"] as const;
 export const SIZE = 400, STEP = 100, ACE = 5, UNFALLEN_AT = 2400, UNFALLEN_SEATS = 10;
@@ -16,6 +16,16 @@ export const RESULT: Record<Exclude<Out, "left">, number> = { r1: 10, r2: 25, r3
 export const LABEL: Record<Out, string> = { r1: "Out in round 1", r2: "Out in round 2", r3: "Out in round 3", third: "3rd place", second: "2nd place", crown: "Crown", left: "Left early or did not play" };
 const COST = [0, 5, 15, 25, 35, 45], LEFT = [0, 0, -15, -25, -35, -45];
 const DEPTH: Out[] = ["r1", "r2", "r3", "third", "second", "crown"];
+/** The same totals, round by round: each round you reach pays, then your place in the Final (programs/fall_rush/src/rank.rs, RankClient.cs). */
+export function rounds(out: Exclude<Out, "left">, times = 1): Part[] {
+  const d = DEPTH.indexOf(out), xs: Part[] = [["Round 1", 10]];
+  if (d >= 1) xs.push(["Round 2", 15]);
+  if (d >= 2) xs.push(["Round 3", 15]);
+  if (d >= 3) xs.push(["The Final", 20]);
+  if (out === "second") xs.push(["2nd place", 15]);
+  if (out === "crown") xs.push(["Crown", 50]);
+  return xs.map(([t, n]) => [t, n * times]);
+}
 export const DAILY = 20, OUTLAST = 5, OUTLAST_MAX = 25;
 
 /** What one result is worth in a tier, without extras (the table of docs/23 §4). */
@@ -28,9 +38,8 @@ export function award(pts: number, floor: number, out: Out, x: { firstToday?: bo
   const t = tierOf(pts), parts: Part[] = [];
   if (out === "left") parts.push([LABEL.left, LEFT[t]]);
   else {
-    parts.push([LABEL[out], RESULT[out]]);
-    if (t === 0) parts.push(["Bronze double points", RESULT[out]]);
-    else parts.push([`${TIERS[t]} match cost`, -COST[t]]);
+    parts.push(...rounds(out, t === 0 ? 2 : 1)); // Bronze pays double
+    if (t > 0) parts.push([`${TIERS[t]} match cost`, -COST[t]]);
     if (x.firstToday && t <= 2) parts.push(["First match today", DAILY]);
     const n = Math.min(OUTLAST_MAX, OUTLAST * (x.outlasted ?? 0));
     if (n) parts.push([x.outlasted === 1 ? "Outlasted 1 real player" : `Outlasted ${x.outlasted} real players`, n]);
@@ -60,6 +69,13 @@ export function cleanName(raw: unknown, wallet: string): string {
 }
 
 // ------------------------------------------------------------------ a finished match
+/** What counts for a player: the real result, but never past the first round they did not play. Somebody who leaves in round 3
+ * keeps the points of the rounds they reached; somebody who leaves in round 1, or never moved, gets "left". Leaving after
+ * you are out changes nothing. `last` = the last round they really played (played.ts lastPlayed). */
+export function outOf(real: Exclude<Out, "left">, last: number): Out {
+  if (last <= 0) return "left";
+  return DEPTH[Math.min(DEPTH.indexOf(real), last >= 4 ? 5 : last)];
+}
 export type Entry = { wallet: string; name: string; out: Out; share: number; map: number };
 /** The real players of an archived match; null = it gives no points (not finished, a judge or private room, or no
  * recording to prove who played). `log` is the first line of classic.jsonl (the roster with the names). */
@@ -69,16 +85,18 @@ export function entriesOf(s: any, inputs: Inputs | null, log: any): Entry[] | nu
   return xs.map((x) => {
     const slots = [...Array(12).keys()].filter((i) => (rc.humanMask >> i) & 1 && rc.wallets[i] === x.wallet);
     const place = Math.min(...slots.map((i) => { const k = (rc.placements ?? []).indexOf(i); return k < 0 ? 9 : k; }));
-    const end = Math.min(4, x.rounds + 1), p = slots.map((i) => played(inputs, i, end)).sort((a, b) => b.share - a.share)[0];
-    const real: Out = x.crown ? "crown" : x.final ? (place === 1 ? "second" : "third") : (["r1", "r2", "r3"] as const)[Math.min(2, x.rounds)];
-    return { wallet: x.wallet, name: cleanName(log?.roster?.[slots[0]]?.name, x.wallet), out: p.ok ? real : "left", share: p.share, map: end - 1 };
+    const end = Math.min(4, x.rounds + 1), p = slots.map((i) => lastPlayed(inputs, i, end)).sort((a, b) => b.last - a.last || b.share - a.share)[0];
+    const real: Exclude<Out, "left"> = x.crown ? "crown" : x.final ? (place === 1 ? "second" : "third") : (["r1", "r2", "r3"] as const)[Math.min(2, x.rounds)];
+    return { wallet: x.wallet, name: cleanName(log?.roster?.[slots[0]]?.name, x.wallet), out: outOf(real, p.last), share: p.share, map: end - 1 };
   });
 }
 
 // ------------------------------------------------------------------ store
-export type Line = { m: string; at: number; out: Out; map: number; from: number; to: number; parts: Part[]; share: number; humans: number };
+export type Line = { m: string; at: number; out: Out; map: number; from: number; to: number; parts: Part[]; share: number; humans: number; sig?: string };
 export type Past = { s: number; pts: number; best: number; crowns: number; matches: number };
-export type Player = { name: string; pts: number; best: number; season: number; crowns: number; matches: number; at: number; day: string; week: number; gain: number; log: Line[]; past: Past[] };
+export type Player = { name: string; pts: number; best: number; season: number; crowns: number; matches: number; at: number; day: string; week: number; gain: number; log: Line[]; past: Past[]; pda?: string; sig?: string };
+/** What the keeper wrote on Solana for this match (summary.json `ranks`, tools/keeper/ranks.ts). */
+export type OnChain = { sig: string; rows: Record<string, { pda: string; from: number; to: number }> };
 type File = { v: 1; done: Record<string, number>; rooms: Record<string, number>; players: Record<string, Player>; unfallen: { day: string; wallets: string[] } };
 const KEEP = 30;
 
@@ -132,11 +150,17 @@ export class Ranks {
       const real = xs!.filter((o) => o.wallet !== x.wallet && o.out !== "left");
       const outlasted = real.filter((o) => DEPTH.indexOf(o.out) < DEPTH.indexOf(x.out)).length, from = p.pts;
       const a = award(from, p.best, x.out, { firstToday: p.day !== dayOf(at), outlasted });
+      // the record on Solana decides when it exists; a difference (a match that was written late) is shown as its own line
+      const ch = (s.ranks as OnChain | undefined)?.rows?.[x.wallet];
+      if (ch && Number.isInteger(ch.to) && ch.to >= 0) {
+        if (ch.to !== a.now) a.parts.push(["Solana record", ch.to - a.now]);
+        a.now = ch.to; a.delta = ch.to - from; p.pda = ch.pda; p.sig = s.ranks.sig;
+      }
       if (x.out !== "left") { p.day = dayOf(at); p.matches++; }
       if (x.out === "crown") p.crowns++;
       if (a.now !== p.pts) p.at = at;
       p.pts = a.now; p.best = Math.max(p.best, tierOf(a.now)); p.gain += a.delta; p.name = x.name;
-      const line: Line = { m: id, at, out: x.out, map: x.map, from, to: a.now, parts: a.parts, share: x.share, humans: xs!.length };
+      const line: Line = { m: id, at, out: x.out, map: x.map, from, to: a.now, parts: a.parts, share: x.share, humans: xs!.length, ...(ch ? { sig: s.ranks.sig } : {}) };
       p.log = [line, ...p.log].slice(0, KEEP);
       try { appendFileSync(this.file.replace(/\.json$/, "") + ".log.jsonl", JSON.stringify({ w: x.wallet, ...line }) + "\n"); } catch {}
     }
@@ -165,7 +189,7 @@ export class Ranks {
       wallet, name: p.name, season: this.season(now), pts: p.pts, ...this.badge(wallet, p.pts), best: p.best, crowns: p.crowns, matches: p.matches, gain: p.gain,
       place: i < 0 ? null : i + 1, of: all.length,
       toStep: t === ACE ? null : STEP - (p.pts % STEP), toTier: t === ACE ? null : (t + 1) * SIZE - p.pts, nextTier: t === ACE ? null : TIERS[t + 1],
-      pay: payTable(t), firstToday: p.day !== dayOf(now) && t <= 2, log: p.log.slice(0, 10), past: p.past, counted: p.log.map((l) => l.m),
+      pay: payTable(t), firstToday: p.day !== dayOf(now) && t <= 2, log: p.log.slice(0, 10), past: p.past, counted: p.log.map((l) => l.m), chain: p.pda ? { pda: p.pda, sig: p.sig ?? null } : null,
     };
   }
   board(kind: "season" | "week" | "near", wallet: string, now = Date.now()) {

@@ -67,6 +67,17 @@ Points you get for one match, by the rank you are in:
 
 **The rule behind it:** results are worth 10, 25, 40, 60, 75 and 110. Each rank takes an entry cost: Silver 5, Gold 15, Platinum 25, Diamond 35, Ace 45. Bronze has no cost and doubles the result.
 
+**Round by round** (since 2027-01-02; the totals above did not change):
+
+| You reach | Points | Total |
+|---|---:|---:|
+| Round 1 | +10 | 10 |
+| Round 2 | +15 | 25 |
+| Round 3 | +15 | 40 |
+| The Final | +20 | 60 |
+| 2nd place | +15 | 75 |
+| The Crown | +50 (instead of 2nd place) | 110 |
+
 **Extras**
 - **First match of the day:** +20 in Bronze, Silver and Gold.
 - **Real opponents:** +5 for each real player you outlast, at most +25. Same round = no bonus.
@@ -74,6 +85,7 @@ Points you get for one match, by the rank you are in:
 **Safety rules**
 - You never drop out of a rank you reached this season.
 - You get your points **the moment you are out**. Nobody has to watch to the end.
+- **You may leave at any time.** After you are out, leaving changes nothing. Still in: you keep the rounds you reached, and the round you leave in counts as the one you went out in. Leaving in round 1, or never moving, is "left early or idle" in the table.
 - No loss when the match itself fails: stopped, stalled or a server fault.
 
 **Betting, drops and RUSH never give rank points.** Those already have the Predictors and Drop MVPs boards.
@@ -102,7 +114,7 @@ Typical number of matches to reach each rank, from `tools/rank/ladder_sim.py` (1
 | Practice, judge mode, stopped match | No |
 | Overflow server (Classic) | No, it is not archived. Tell players **before** it starts |
 
-**Proof that you played:** you gave movement input in at least 10% of the time until you were out, and were still sending it near the end. Players who really played were between 15% and 88% in the sample. Check the limit on more matches first.
+**Proof that you played:** you gave movement input in at least 10% of the time until you were out, and were still sending it near the end. Checked for each round, from your last one back: the last round that passes is the last one that counts. Players who really played were between 15% and 88% in the sample. Check the limit on more matches first.
 
 **Top places against bots:** with almost no real opponents, the top 10 would reward whoever plays most. Add this rule once 30% of matches have two or more real players: *Unfallen needs 10 matches this season with another real player.*
 
@@ -143,8 +155,8 @@ Three views, in the game and on the website's Season page:
 | Place | What they see |
 |---|---|
 | Waiting room of a match | Badge, rank, bar and "35 points to Silver II". Replaces "Your tier: Rookie" |
-| The moment you are out | The rank bar drops in at the top, the points fly into it. The mission bars stay at the bottom |
-| New step | Badge hops, short chime |
+| The moment you are out | The out screen (`OutScreen.cs`): your place ("TOP 8"), the points of each round one by one, then the ring around your emblem fills or empties. In a climb or the Final it opens when you fall, not when the round ends. BACK TO LOBBY or WATCH THE MATCH; it closes by itself before the next match |
+| New step, or one lost | "RANK UP" with a small burst, or "RANK DOWN" in pink: the ring runs over into the next step |
 | New rank | In the match: the bar changes badge and says so. Back in the lobby: full-screen emblem and the new rank name, can be skipped |
 | Losing points | Small and calm, with "your rank is safe" when it applies |
 | Lobby and Final | Small badge beside each real player's name. **Not built:** the match messages do not carry other players' ranks yet |
@@ -165,11 +177,26 @@ Everything needs a short, calm version for the reduced-motion setting.
 | Opponents | Bronze and Silver get today's easy bot mix, Gold and Platinum the normal one, Diamond and up the hard one. The three mixes exist already |
 | Matchmaking | `/api/mm` puts nearby ranks together, but a lobby with people in it still beats an empty one |
 | On screen | The web lobby (`web/app/src/pages/lobby.ts`, `lobby/screens.ts`): rank card, rank, leaderboard, points after a match, new rank |
-| In the match | `RankClient.cs` and `RankBar.cs`. The bar works the points out at once, with the same rules as the server; the server's own count follows when the match is on file. 392 cases written by the server's code keep the two the same (`rank-cases.txt`) |
+| In the match | `RankClient.cs` and `OutScreen.cs` (`RankBar.cs` is the strip in the waiting room). The screen works the points out at once, with the same rules as the server; the server's own count follows when the match is on file. 392 cases written by the server's code keep the two the same (`rank-cases.txt`) |
+
+### On Solana
+
+Each player has their own record: `PlayerRank`, the account at `["rank", wallet]` (`programs/fall_rush/src/rank.rs`). It holds the points, best rank, Crowns, matches, and the last 8 matches with the points before and after.
+
+1. The match ends and is back on Solana. The keeper (`tools/keeper/ranks.ts`) sends `RECORD_RANK`.
+2. The program reads who went out in which round, the places and the Crown **from the match account itself**, and works out the points. The same 392 cases run against the program, the server and the game (`rank_parity.rs`).
+3. A match counts once. A stopped match, or one whose rounds the program did not run, is refused.
+4. The server takes the number from Solana when there is one. The website links it (result screen, profile).
+
+- A player's record is made in their first match and starts with the points they already had. It costs about 0.0017 SOL (measured on devnet 2027-01-02); below 0.3 SOL in the keeper's wallet no new ones are made.
+- If Solana does not answer, the server's own count is shown, and the keeper tries again after the next match.
+- The public Solana nodes are not all equally fast, so the keeper reads its own record back for up to 20 s before it gives up.
+- Live since 2027-01-02 10:30 UTC. Off switch: `bash scripts/ro-vps-deploy.sh chain-off` (`RANKS_CHAIN=0` on the keepers). Undo everything: `rollback`; points already given stay.
+- Since 2027-01-02 10:39 UTC the keepers and the indexer run the player cards release (docs/28) on top. It writes ranks in its own way after its program upgrade, so `ro-vps-deploy.sh` must not be used any more.
 
 **Honest limits**
-- The server does the sums. Results can be checked against the on-chain receipts; the "did you play" check needs the recording, which is deleted after 200 matches.
-- **On-chain ranks are not needed to start.** Later, a season's final top 10 can be written to Solana with the trophies. Doing it per match needs a program change, as `PlayerSeason` has no free space.
+- The program cannot see whether somebody really played. The game authority says which round each player played last (from the recording), so it must sign. It cannot choose the points, but it could wrongly say that somebody did not play. The recording is deleted after 200 matches.
+- The points a player had before their record was made were counted by the server (`seeded` in the account).
 - The guest wallet lives in one browser. Offer the key backup at Gold, when there is something to lose.
 - The badge other players see uses the wallet a player names, which someone could copy. It is looks only; the board itself cannot be faked that way.
 - A script that plays could climb. Look at the top 10 by hand before giving the season trophies.
@@ -187,7 +214,7 @@ Everything needs a short, calm version for the reduced-motion setting.
 
 **Watch each week:** how many play a second match, how many leave in round 1, players per rank, matches with two or more real players. If over half the active players sit in one rank by the end of week 2, the points need changing.
 
-**Done when:** a new player sees points after the first match, a player who leaves gets none, the board shows the same score as the saved record, and the off switch hides it all.
+**Done when:** a new player sees points after the first match, a player who leaves in round 1 gets none, the board shows the same score as the saved record, and the off switch hides it all.
 
 ## 11. Decisions for the user
 

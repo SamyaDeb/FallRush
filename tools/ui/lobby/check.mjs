@@ -202,16 +202,16 @@ const T = {
     is(!p.seen.some((u) => /\/api\/(mm|gas|room)/.test(u)), 'practice asks for a server'); await p.click('.l-leave'); await p.click('.l-leave'); await p.waitForFunction(() => window.__fr?.scene && !window.__fr.unity, null, { timeout: 15000 }).catch(() => fail('practice does not come back to the lobby')); await c.close();
   },
   async match() { await play(async (p) => {
-    await p.screenshot({ path: join(out, 'match.png') }); await p.click('.l-leave'); await p.waitForTimeout(300); is(!!(await p.$('.l-leave')), 'one press leaves'); await p.screenshot({ path: join(out, 'leave.png') }); await p.click('.l-leave');
+    await p.screenshot({ path: join(out, 'match.png') }); is(!(await p.isVisible('.l-leave')), 'two Leave buttons in the waiting room'); await p.waitForSelector('.l-leave', { state: 'visible', timeout: 90000 }); await p.click('.l-leave'); await p.waitForTimeout(300); is(/KEEP THE ROUNDS/.test(await p.textContent('.l-leave')), 'one press leaves, or it does not say what you keep'); await p.screenshot({ path: join(out, 'leave.png') }); await p.click('.l-leave');
   }); },
   async rank() { await play(async (p) => { // your rank in the waiting room, then the points when you are out after round 1 (about 4 minutes: a real round)
     await p.waitForTimeout(3000); await p.screenshot({ path: join(out, 'rank-wait.png') }); await p.mouse.click(400, 400);
     await p.waitForTimeout(45000); await p.keyboard.down('s'); await p.screenshot({ path: join(out, 'rank-play.png') });
     for (let i = 0; i < 48; i++) { await p.waitForTimeout(4000); await p.screenshot({ path: join(out, `rank-${String(i).padStart(2, '0')}.png`) }); }
-    await p.keyboard.up('s'); await p.click('.l-leave'); await p.click('.l-leave');
+    await p.keyboard.up('s'); await p.mouse.click(520, 642); await p.waitForTimeout(900); if (await p.isVisible('.l-leave')) await p.click('.l-leave'); /* watching: one press */ else await p.mouse.click(230, 642);
   }, '/lobby?bars=1'); },
   async reload() { await play(async (p) => { // a reload in the middle goes straight back into the match
-    await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__fr?.marks.playing, null, { timeout: 40000 }).catch(() => fail('a reload does not go back into the match')); await p.waitForTimeout(1500); await p.screenshot({ path: join(out, 'reload.png') }); await p.click('.l-leave'); await p.click('.l-leave');
+    await p.reload({ waitUntil: 'domcontentloaded' }); await p.waitForFunction(() => window.__fr?.marks.playing, null, { timeout: 40000 }).catch(() => fail('a reload does not go back into the match')); await p.waitForTimeout(1500); await p.screenshot({ path: join(out, 'reload.png') }); await p.waitForSelector('.l-leave', { state: 'visible', timeout: 90000 }); await p.click('.l-leave'); await p.click('.l-leave');
   }); },
   async lost() { await play(async (p) => { // the server goes away: the game says so, and its own Back to Menu brings this lobby back
     await p.waitForTimeout(4500); execSync(process.env.STOP); await p.waitForTimeout(26000); await p.screenshot({ path: join(out, 'lost.png') }); await p.mouse.click(640, Number(process.env.BACKY ?? 440));

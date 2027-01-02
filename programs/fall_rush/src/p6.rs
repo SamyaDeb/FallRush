@@ -389,9 +389,12 @@ pub mod op {
     /// devnet-as, any payer: `[markets / drop queue of the arena (w)…, magic_context (w), magic_program]`; commits them
     /// to Solana (the copies `RECORD` reads); a few per transaction (validator intent size limit).
     pub const COMMIT_ECON: u8 = 16;
+    /// Solana, game authority: a player's rank record (`rank::op_init`, `rank::op_record`).
+    pub const INIT_RANK: u8 = 17;
+    pub const RECORD_RANK: u8 = 18;
 }
 
-fn acc<'a, 'info>(accs: &'a [AccountInfo<'info>], i: usize) -> Result<&'a AccountInfo<'info>> {
+pub(crate) fn acc<'a, 'info>(accs: &'a [AccountInfo<'info>], i: usize) -> Result<&'a AccountInfo<'info>> {
     accs.get(i).ok_or(error!(FallRushError::InvalidSlot))
 }
 fn session_at<'info>(accs: &'info [AccountInfo<'info>], i: usize) -> Result<Option<Account<'info, session_keys::SessionTokenV2>>> {
@@ -400,12 +403,12 @@ fn session_at<'info>(accs: &'info [AccountInfo<'info>], i: usize) -> Result<Opti
         _ => Ok(None),
     }
 }
-fn config<'info>(info: &'info AccountInfo<'info>) -> Result<Account<'info, GameConfig>> {
+pub(crate) fn config<'info>(info: &'info AccountInfo<'info>) -> Result<Account<'info, GameConfig>> {
     keq!(econ::pda(&[CONFIG_SEED]).0, info.key(), FallRushError::Unauthorized);
     Account::try_from(info)
 }
 #[inline(never)]
-fn load_match<'info>(info: &'info AccountInfo<'info>) -> Result<Box<Account<'info, Match>>> {
+pub(crate) fn load_match<'info>(info: &'info AccountInfo<'info>) -> Result<Box<Account<'info, Match>>> {
     let m: Box<Account<Match>> = Box::new(Account::try_from(info)?);
     keq!(econ::pda(&[MATCH_SEED, &m.match_id]).0, info.key(), FallRushError::Unauthorized);
     Ok(m)
@@ -429,6 +432,8 @@ pub fn dispatch<'info>(signer: &Signer<'info>, accs: &'info [AccountInfo<'info>]
         op::CLOSE_SEASON => op_close_season(accs),
         op::MINT_TROPHY => op_mint_trophy(accs, a),
         op::COMMIT_ECON => op_commit_econ(signer, accs, a),
+        op::INIT_RANK => crate::rank::op_init(signer, accs, a, b),
+        op::RECORD_RANK => crate::rank::op_record(signer, accs, data),
         _ => err!(FallRushError::InvalidSlot),
     }
 }

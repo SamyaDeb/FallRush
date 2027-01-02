@@ -411,6 +411,16 @@ namespace FallRush.Client
             _lobbyStatus = UiKit.Label(body, string.Empty, 17, UiKit.Ink, FontStyle.Normal, 64);
             _start = UiKit.Button(body, "Start now (host)", UiKit.SunYellow, () => ClientSim.Instance?.SendControl(ControlCmd.Start));
             _startLabel = _start.GetComponentInChildren<TMP_Text>();
+            if (UiKit.Sharp)
+            {
+                var leave = UiKit.Button(body, "Leave", UiKit.SkyLight, OutScreen.Leave); // the match has not started: nothing to lose
+                var lle = leave.GetComponent<LayoutElement>();
+                lle.minHeight = lle.preferredHeight = 44f;
+#if UNITY_EDITOR || FALLRUSH_DEV_SERVER
+                if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-fallrushLeaveLobby") >= 0)
+                    body.gameObject.AddComponent<TestPress>().On = leave;
+#endif
+            }
         }
 
         private static UiKit.CardHue ModeHue(string mode) => mode switch
@@ -716,6 +726,7 @@ namespace FallRush.Client
                     FollowCamera.Punch(0.14f);
                     break;
                 case RaceEventType.Out:
+                    _outAt = Time.unscaledTime;
                     _banner.Show((ElimReason)e.Arg == ElimReason.Goo ? "GOOED!" : "OUT!", UiKit.Magenta);
                     GameAudio.Play2D(GameAudio.Sfx.Eliminated);
                     GameAudio.Duck(1.4f);
@@ -1143,8 +1154,8 @@ namespace FallRush.Client
                         sub = "You won the crown!";
                     break;
                 case MatchPhase.Done:
+                    Over(cs, m);
                     Missions(cs, m, true);
-                    Ranks(cs, m, true);
                     RecordTier(cs, m);
                     ShowReceipt(cs, m, now);
                     break;
@@ -1157,11 +1168,12 @@ namespace FallRush.Client
 
             if (m.Phase == MatchPhase.RoundResult || m.Phase == MatchPhase.Intermission)
             {
+                Over(cs, m);
                 Missions(cs, m, false);
-                Ranks(cs, m, false);
             }
-            else if (m.Phase == MatchPhase.Champion && m.Champion == cs.MatchSlot)
-                Ranks(cs, m, true);
+            else if (m.Phase is MatchPhase.RoundActive or MatchPhase.Champion or MatchPhase.Finalizing)
+                Over(cs, m);
+            Stage(cs, m);
 
             if (m.Phase >= MatchPhase.RoundIntro && m.Phase <= MatchPhase.Intermission && (cs.MatchSlot == 255 || Spectating(cs)))
             {
@@ -1187,7 +1199,7 @@ namespace FallRush.Client
             UiMotion.SetVisible(_spectateBar, spect && !_introWanted); // the round title needs that space
             // P7-UX: an out player (or a watcher) plays with a free cursor
             // (from the roster state, not the snapshot: a Skill / Survival respawn must not free the cursor mid-round)
-            CursorPolicy.ClassicOut = spect && OutOfRound(cs, m);
+            CursorPolicy.ClassicOut = spect && (OutOfRound(cs, m) || s_Stage == "watch");
             UiMotion.SetVisible(_mine, false); // P7-UX2: your row in the result card says it (the separate card piled up)
             if (m.Phase <= MatchPhase.Dealt)
                 _play.Clear();
@@ -1271,7 +1283,7 @@ namespace FallRush.Client
         private RankBar _rankStrip;
         // a server match sends the round's numbers only when its phase changes: between two of those, count the events
         private readonly HashSet<byte> _through = new HashSet<byte>(), _fell = new HashSet<byte>();
-        private readonly RankClient.Play _play = new RankClient.Play();
+        private static readonly RankClient.Play _play = new RankClient.Play(); // all rounds of a match
         private readonly Dictionary<byte, int> _stars = new Dictionary<byte, int>();
         private int _leftMost;
 
@@ -1285,10 +1297,10 @@ namespace FallRush.Client
             return 0;
         }
 
-        private string _rankShown;
+        private static string s_Over; // the match whose end you have seen; the HUD is new every round, so it is static
         private bool _introWanted;
         private int _place;
-        private string _missionsShown;
+        private static string s_MissionsShown;
         private Transform _canvasRoot;
 
         /// <summary>docs/22 §2: the mission bars fill when your match is over for you: knocked out, or at the end.</summary>
@@ -1297,36 +1309,133 @@ namespace FallRush.Client
             if (!RecordedMatch && !MissionBars.LocalTest || !MissionsClient.On || cs.MatchSlot == 255 || m.MatchId == null || !cs.TryGetSlotInfo(cs.MatchSlot, out var me) || !me.Has(MatchSlotInfo.Rostered))
                 return;
             var id = Sha256Hex(m.MatchId);
-            if (id == _missionsShown || !done && me.EliminatedRound == 0)
+            if (UiKit.Sharp && id != s_Over) // they stand on the out screen
                 return;
-            _missionsShown = id;
+            if (id == s_MissionsShown || !done && me.EliminatedRound == 0)
+                return;
+            s_MissionsShown = id;
             var final = me.EliminatedRound == 0 || me.EliminatedRound >= m.RoundCount;
-            MissionBars.Show(_canvasRoot, id, me.EliminatedRound > 0 ? me.EliminatedRound - 1 : m.RoundCount, final);
+            MissionBars.Show(OutScreen.IsOpen ? OutScreen.Root : _canvasRoot, id, me.EliminatedRound > 0 ? me.EliminatedRound - 1 : m.RoundCount, final);
         }
 
-        /// <summary>docs/23 §8: your points, the moment the match is over for you. At the top: the result cards and the mission bars are below.</summary>
-        private void Ranks(ClientSim cs, MatchStateMessage m, bool done)
+        private float _outAt = -1f; // when you fell out of a round that goes on without you
+
+        /// <summary>
+        /// docs/23 §8: the match is over for you, so show it at once: your place, the points of each round, your rank. In a
+        /// climb or the Final that is when you fall, not when the round ends: who fell out never comes back in.
+        /// </summary>
+        private void Over(ClientSim cs, MatchStateMessage m)
         {
-            if (!UiKit.Sharp || RankClient.Now == null || (m.Flags & MatchStateMessage.FlagPrivate) != 0 || !RecordedMatch && !MissionBars.LocalTest || cs.MatchSlot == 255 || m.MatchId == null
-                || !cs.TryGetSlotInfo(cs.MatchSlot, out var me) || !me.Has(MatchSlotInfo.Rostered) || !done && me.EliminatedRound == 0)
+            if (!UiKit.Sharp || cs.MatchSlot == 255 || m.MatchId == null || !cs.TryGetSlotInfo(cs.MatchSlot, out var me) || !me.Has(MatchSlotInfo.Rostered))
                 return;
             var id = Sha256Hex(m.MatchId);
-            if (id == _rankShown)
+            if (id == s_Over)
                 return;
-            int mine = me.EliminatedRound == 0 ? 99 : me.EliminatedRound, place = me.Places != null && me.Places.Length > 3 ? me.Places[3] : 0, beaten = 0;
-            var crown = m.Champion == cs.MatchSlot;
-            if (!crown && mine >= m.RoundCount && place == 0 && !done)
-                return; // the Final's places come with its result
+            int mine = me.EliminatedRound, place = me.Places != null && me.Places.Length > 3 ? me.Places[3] : 0;
+            var crown = false;
+            switch (m.Phase)
+            {
+                case MatchPhase.RoundActive:
+                    if (mine == 0)
+                    {
+                        if (_outAt < 0f || Time.unscaledTime - _outAt < 1.7f)
+                            return;
+                        var still = 0;
+                        for (byte i = 0; i < Protocol.MaxPlayers; i++)
+                            if (i != cs.MatchSlot && cs.TryGetSlotInfo(i, out var o) && o.Has(MatchSlotInfo.Rostered) && o.Has(MatchSlotInfo.Alive) && o.EliminatedRound == 0 && !_fell.Contains(i))
+                                still++;
+                        var final = m.Round >= m.RoundCount;
+                        if (still < (final ? 2 : 1))
+                            return; // the last ones: the round's result says who won
+                        mine = m.Round;
+                        place = final ? still + 1 : 0;
+                    }
+
+                    break;
+                case MatchPhase.RoundResult:
+                case MatchPhase.Intermission:
+                    if (mine == 0 || mine >= m.RoundCount || m.Phase == MatchPhase.RoundResult && Time.unscaledTime - _resultsAt < 1.5f)
+                        return;
+                    break;
+                case MatchPhase.Champion:
+                case MatchPhase.Finalizing:
+                    if (_champAt < 0f || Time.unscaledTime - _champAt < 6.5f)
+                        return; // the Crown drops first
+                    crown = m.Champion == cs.MatchSlot;
+                    break;
+                case MatchPhase.Done:
+                    crown = m.Champion == cs.MatchSlot;
+                    break;
+                default:
+                    return;
+            }
+
+            s_Over = id;
+            if (mine == 0)
+                mine = m.RoundCount;
+            var last = mine >= m.RoundCount;
+            int beaten = 0, entered = 0;
             for (byte i = 0; i < Protocol.MaxPlayers; i++)
-                if (i != cs.MatchSlot && cs.TryGetSlotInfo(i, out var o) && o.Has(MatchSlotInfo.Rostered) && !o.Has(MatchSlotInfo.Bot) && o.EliminatedRound > 0
-                    && (crown || o.EliminatedRound < mine || o.EliminatedRound == mine && mine >= m.RoundCount && o.Places != null && o.Places[3] > place))
+            {
+                if (!cs.TryGetSlotInfo(i, out var o) || !o.Has(MatchSlotInfo.Rostered))
+                    continue;
+                if (o.EliminatedRound == 0 || o.EliminatedRound >= mine)
+                    entered++;
+                if (i != cs.MatchSlot && !o.Has(MatchSlotInfo.Bot) && o.EliminatedRound > 0
+                    && (crown || o.EliminatedRound < mine || o.EliminatedRound == mine && last && o.Places != null && o.Places[3] > place))
                     beaten++;
-            var played = _play.Ok(Mathf.Min(4, mine));
-            _rankShown = id;
-            if (played == null)
+            }
+
+            var result = crown ? "crown" : last ? place == 2 ? "second" : "third" : mine == 1 ? "r1" : mine == 2 ? "r2" : "r3";
+            var arena = mine <= m.Maps.Length ? UiNames.Map(m.Maps[mine - 1]) : string.Empty;
+            var x = new OutScreen.Info
+            {
+                Title = crown ? "CHAMPION" : last ? place == 2 ? "2ND PLACE" : "3RD PLACE" : mine == 1 ? "OUT IN ROUND 1" : $"TOP {entered}",
+                Sub = crown ? $"Last one standing of {m.PlayerCount}" : last ? $"Out in the Final · {arena}" : mine == 1 ? arena : $"Out in round {mine} · {arena}",
+                Won = crown,
+                Watch = m.Phase >= MatchPhase.Champion ? "SEE THE RESULT" : "WATCH THE MATCH",
+            };
+            var played = _play.Ok(mine);
+            if ((m.Flags & MatchStateMessage.FlagPrivate) != 0)
+                x.Note = "Private rooms give no rank points";
+            else if (RankClient.Now != null && (RecordedMatch || MissionBars.LocalTest))
+            {
+                if (played == null)
+                    x.Note = "Your points come when this match ends";
+                else
+                {
+                    var v = RankClient.Now;
+                    result = RankClient.Counted(result, _play.Last(mine));
+                    x.Parts = RankClient.Parts(v, result, result == "left" ? 0 : beaten);
+                    x.From = v.pts;
+                    x.To = RankClient.After(v, result, beaten);
+                    x.Tier = v.tier;
+                    x.Note = m.Phase < MatchPhase.Champion ? "You can leave now. Your result counts." : string.Empty;
+                    RankClient.Moved(id, x.To);
+                }
+            }
+
+            OutScreen.Show(x);
+        }
+
+        private static string s_Stage;
+
+        /// <summary>Tells the page around the game what its LEAVE button means now: waiting, in the match, or out of it.</summary>
+        private static void Stage(ClientSim cs, MatchStateMessage m)
+        {
+            if (m.Phase <= MatchPhase.Countdown)
+                OutScreen.Close(); // the next match is about to start: never play it behind this screen
+            if (OutScreen.IsOpen)
+            {
+                s_Stage = "out";
                 return;
-            var result = crown ? "crown" : mine >= m.RoundCount ? place == 2 ? "second" : "third" : mine == 1 ? "r1" : mine == 2 ? "r2" : "r3";
-            RankBar.Show(_canvasRoot, id, result, beaten, played.Value);
+            }
+
+            var now = m.Phase <= MatchPhase.Countdown ? "wait" : OutOfRound(cs, m) || Sha256Hex(m.MatchId) == s_Over ? "watch" : "in";
+            if (now == s_Stage)
+                return;
+            s_Stage = now;
+            PageEvents.Send(now);
         }
 
         private string _tierRecorded;

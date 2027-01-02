@@ -5,7 +5,7 @@ name: fallrush
 x-logs: &logs
   logging: { driver: json-file, options: { max-size: "10m", max-file: "3" } }
 x-node: &node
-  image: fallrush-node:easier  # docs/26 (the keepers; the indexer has its own below)
+  image: fallrush-node:rokeeper  # :easier + ranks on Solana, docs/23 §9 (the keepers; the indexer has its own below)
   restart: unless-stopped
   env_file: .env
   <<: *logs
@@ -92,7 +92,7 @@ services:
     <<: *node
     container_name: fallrush-keeper-1
     command: ["node", "--experimental-strip-types", "--no-warnings", "tools/keeper/daemon.ts"]
-    environment: { ARENA: "2", LOG_DIR: /logs, ARCHIVE: /archive, STATUS_PORT: "3111", ONCHAIN_ALL: "${FC_ONCHAIN_ALL_A2:-1}", BOT_MIX: "${BOT_MIX:-0}" }
+    environment: { ARENA: "2", LOG_DIR: /logs, ARCHIVE: /archive, STATUS_PORT: "3111", ONCHAIN_ALL: "${FC_ONCHAIN_ALL_A2:-1}", BOT_MIX: "${BOT_MIX:-0}", RANKS_CHAIN: "${RANKS_CHAIN:-1}", RANKS_SEASON1: "${RANKS_SEASON1:-2027-01-11}" }
     ports: ["127.0.0.1:3111:3111"]
     volumes: ["./logs/gs1:/logs:ro", "./archive:/archive", "./secrets/game-authority.json:/secrets/game-authority.json:ro", "./keys:/app/tools/keeper/.keys"]
     cpus: 1.0 # fullchain: the crank signs + sends ~50 tx/s (0.25 starved the event loop: 0.2x real time)
@@ -103,7 +103,7 @@ services:
     container_name: fallrush-keeper-2
     profiles: ["gs2"]
     command: ["node", "--experimental-strip-types", "--no-warnings", "tools/keeper/daemon.ts"]
-    environment: { ARENA: "3", LOG_DIR: /logs, ARCHIVE: /archive, STATUS_PORT: "3111", ONCHAIN_ALL: "${FC_ONCHAIN_ALL_A3:-1}", BOT_MIX: "${BOT_MIX:-0}" }
+    environment: { ARENA: "3", LOG_DIR: /logs, ARCHIVE: /archive, STATUS_PORT: "3111", ONCHAIN_ALL: "${FC_ONCHAIN_ALL_A3:-1}", BOT_MIX: "${BOT_MIX:-0}", RANKS_CHAIN: "${RANKS_CHAIN:-1}", RANKS_SEASON1: "${RANKS_SEASON1:-2027-01-11}" }
     ports: ["127.0.0.1:3113:3111"]
     volumes: ["./logs/gs2:/logs:ro", "./archive:/archive", "./secrets/game-authority.json:/secrets/game-authority.json:ro", "./keys:/app/tools/keeper/.keys"]
     cpus: 1.0 # fullchain: the crank signs + sends ~50 tx/s (0.25 starved the event loop: 0.2x real time)
@@ -111,7 +111,7 @@ services:
     healthcheck: { test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3111/health').then(r=>r.json()).then(j=>process.exit(j.ok?0:1)).catch(()=>process.exit(1))"], interval: 30s, timeout: 5s, retries: 3 }
   fallrush-indexer:
     <<: *node
-    image: fallrush-node:ranks  # docs/22 You Claim + docs/23 ranks (the keepers: :easier)
+    image: fallrush-node:roindexer  # :ranks + points per round, docs/23 §4 (the keepers: :rokeeper)
     container_name: fallrush-indexer
     command: ["node", "--experimental-strip-types", "--no-warnings", "tools/indexer/server.ts"]
     # Kill switches: RANKS_ON=0 (ranks), MISSIONS_ON=0 (You Claim) in /opt/fallrush/.env, then `docker compose up -d --no-deps fallrush-indexer`

@@ -29,6 +29,7 @@ pub mod errors;
 pub mod events;
 pub mod magic;
 pub mod p6;
+pub mod rank;
 pub mod sim;
 pub mod state;
 

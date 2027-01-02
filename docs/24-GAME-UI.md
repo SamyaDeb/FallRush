@@ -194,7 +194,11 @@ Source: `web/app/src/lobby/scene.ts`, one copy for the real page (§6.1) and the
 - **See it with real players' ranks:** `LIVE=1 node --experimental-strip-types tools/ui/lobby/local.mjs`. Everything comes from the live site, except the ranks: they are counted on your computer, by the server's own code, from the public recordings.
 - **With the live game build the lobby still works,** but the match itself has the old look and Practice is hidden. A new game build brings both.
 - **Hand-over:** the hatch opens when the game has heard from its server, so the Rushling falls into the waiting room and not onto Unity's splash picture.
-- **Way back:** LEAVE (press twice) while the cursor is free, or the game's own Back to Menu. Both load a fresh lobby, which gives the game's memory back.
+- **Way back** (since 2027-01-02): anyone can leave at any time. The game tells the page where the player is (`PageEvents`: `wait`, `in`, `out`, `watch`).
+  - Waiting room: a Leave button in the game's own card, one press. The match has not started, so there is nothing to lose.
+  - Out of the match: BACK TO LOBBY on the out screen (docs/23 §8), and the same button on the page while watching. One press. Nothing says "you left".
+  - Still in: the page's LEAVE button asks once: "LEAVE? YOU KEEP THE ROUNDS YOU REACHED".
+  - Every way gives the seat up and loads a fresh lobby, which gives the game's memory back. START is then a new match; only a reload in the middle of a match goes back into it.
 - **Measured on an 8 GB MacBook Air M2, local server:** START to waiting room 6 to 7 seconds once the files are there, about 3 of them Unity's splash. The browser tab holds about 280 MB with the lobby and the downloaded game, and about 610 to 630 MB when the match opens.
 - **Still open:** `pages/play.ts` has its own copy of the download code; the in-game room link still points to `/play?room=`; the lobby has not been measured on a real phone; visits and STARTs are not counted.
 
@@ -308,7 +312,7 @@ Then a flash, and the photo is the poster (1080 × 1350): your Rushling in front
 - **One kit.** Cards and buttons are all made in `UiKit.cs`, used by 10 files. Changing `MakeCard`, `Button` and the fonts there restyles most of the game at once. Layouts are then changed screen by screen.
 - **New kit parts:** cut-corner panel, main and second button, tab row, table row, rank chip, emblem ring.
 - **Assets:** 7 emblems at 512 px, 4 arena pictures, 2 fonts. The lobby scene stays on the web page (§6).
-- **Built (2027-01-01):** `UiKit.Sharp.cs` holds the new kit behind the same calls, so cards, buttons and text changed everywhere at once. `RoundScreens.cs` holds the new pieces: round intro, countdown, your live place, and the feed of who fell or got through. `RankBar.cs` shows your rank in the waiting room and the points when you are out (doc 23 §8). `MatchHud.cs` puts one plate at the top centre (how many are through, and the time) and the watch bar at the bottom.
+- **Built (2027-01-01):** `UiKit.Sharp.cs` holds the new kit behind the same calls, so cards, buttons and text changed everywhere at once. `RoundScreens.cs` holds the new pieces: round intro, countdown, your live place, and the feed of who fell or got through. `RankBar.cs` (and since 2027-01-02 `OutScreen.cs`) shows your rank in the waiting room and the points when you are out (doc 23 §8). `MatchHud.cs` puts one plate at the top centre (how many are through, and the time) and the watch bar at the bottom.
 - **Linear light:** Unity blends transparency in linear light, so 86 % plum needs an alpha of 0.965, and white veils go through `UiKit.Veil`. Copying a web alpha gives grey, see-through panels.
 - **The game's own menu keeps the candy look** (`UiKit.Classic`). The web lobby replaces it.
 - **What the lobby hands over in the address:** server, room, name, Rushling, and `wear=` (title, cloud, confetti, Tumble). The game server checks a character again.

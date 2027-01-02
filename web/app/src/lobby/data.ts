@@ -3,12 +3,13 @@
 import { api } from '../lib/net';
 
 export type PayRow = { k: string; label: string; pts: number };
-export type Line = { m: string; at: number; out: string; map: number; from: number; to: number; parts: [string, number][]; humans: number };
+export type Line = { m: string; at: number; out: string; map: number; from: number; to: number; parts: [string, number][]; humans: number; sig?: string };
 export type Season = { n: number; name: string; endsAt: number };
 export type Rank = {
   wallet: string; name: string; season: Season; pts: number; tier: number; rank: string; step: string; best: number; crowns: number; matches: number;
   place: number | null; of: number; toStep: number | null; toTier: number | null; nextTier: string | null; pay: PayRow[]; log: Line[]; counted: string[];
   past: { s: number; pts: number; best: number; crowns: number; matches: number }[];
+  chain?: { pda: string; sig: string | null } | null; // the player's own record on Solana
 };
 export type Row = { place: number; name: string; tail: string; tier: number; rank: string; step: string; pts: number; crowns: number; me: boolean };
 export type Board = { board: string; season: Season; of: number; me: Row | null; rows: Row[] };

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using FallRush.Net;
 using UnityEngine;
 
@@ -58,6 +59,47 @@ namespace FallRush.Client
             return Mathf.Max(v.pts + p.pts + extra, v.best * 400);
         }
 
+        public struct Part
+        {
+            public string Label;
+            public int Points;
+        }
+
+        private static readonly string[] s_Depth = { "r1", "r2", "r3", "third", "second", "crown" };
+        private static readonly int[] s_Cost = { 0, 5, 15, 25, 35, 45 };
+
+        /// <summary>What counts: the real result, but never past the first round you did not play (ranks.ts outOf).</summary>
+        public static string Counted(string result, int last) => last <= 0 ? "left" : s_Depth[Mathf.Min(Array.IndexOf(s_Depth, result), last >= 4 ? 5 : last)];
+
+        /// <summary>The lines of a result, round by round (ranks.ts award). They always add up to what <see cref="After"/> gives.</summary>
+        public static List<Part> Parts(View v, string result, int outlasted)
+        {
+            var xs = new List<Part>();
+            int t = TierOf(v.pts), d = Array.IndexOf(s_Depth, result), k = t == 0 ? 2 : 1, to = After(v, result, outlasted);
+            void Add(string label, int pts) => xs.Add(new Part { Label = label, Points = pts });
+            if (d < 0)
+                Add("You did not play", Array.Find(v.pay, x => x.k == result)?.pts ?? 0);
+            else
+            {
+                Add("Round 1", 10 * k);
+                if (d >= 1) Add("Round 2", 15 * k);
+                if (d >= 2) Add("Round 3", 15 * k);
+                if (d >= 3) Add("The Final", 20 * k);
+                if (d == 4) Add("2nd place", 15 * k);
+                if (d == 5) Add("Crown", 50 * k);
+                if (t > 0) Add($"{Names[t]} match cost", -s_Cost[t]);
+                if (v.firstToday && t <= 2) Add("First match today", 20);
+                if (outlasted > 0) Add(outlasted == 1 ? "Outlasted 1 real player" : $"Outlasted {outlasted} real players", Mathf.Min(25, 5 * outlasted));
+            }
+
+            var rest = to - v.pts;
+            foreach (var x in xs)
+                rest -= x.Points;
+            if (rest != 0)
+                Add(rest > 0 ? "Your rank is safe" : "Other", rest);
+            return xs;
+        }
+
         /// <summary>Did you play? The server's rule (tools/indexer/played.ts) on what this browser saw: no points for standing still.</summary>
         public sealed class Play
         {
@@ -92,6 +134,15 @@ namespace FallRush.Client
                     return null;
                 return m >= t * 0.1f && _moved[outRound] >= Mathf.Min(3f, _time[outRound] * 0.1f);
             }
+
+            /// <summary>The last round you really played, looking back from the one you went out in; 0 = none (played.ts lastPlayed).</summary>
+            public int Last(int outRound)
+            {
+                for (var r = outRound; r >= 1; r--)
+                    if (Ok(r) == true)
+                        return r;
+                return 0;
+            }
         }
 
         public static Sprite Emblem(int tier)
@@ -107,7 +158,13 @@ namespace FallRush.Client
         {
             var test = Testing ? Arg("-fallrushRankTest") : null;
             if (Now == null && test != null && int.TryParse(test, out var pts))
-                Now = new View { ok = true, firstToday = true, pts = pts, tier = TierOf(pts), best = TierOf(pts), pay = new[] { new Pay { k = "r1", pts = 20 }, new Pay { k = "r2", pts = 50 }, new Pay { k = "r3", pts = 80 }, new Pay { k = "third", pts = 120 }, new Pay { k = "second", pts = 150 }, new Pay { k = "crown", pts = 220 } } };
+            {
+                int t = TierOf(pts), at = 0;
+                int[] worth = { 10, 25, 40, 60, 75, 110 };
+                var pay = new List<Pay>(Array.ConvertAll(s_Depth, k => new Pay { k = k, pts = t == 0 ? 2 * worth[at++] : worth[at++] - s_Cost[t] })) { new Pay { k = "left", pts = t < 2 ? 0 : -s_Cost[t] } };
+                Now = new View { ok = true, firstToday = t == 0, pts = pts, tier = t, best = t, pay = pay.ToArray() };
+            }
+
             if (s_I != null || Application.platform != RuntimePlatform.WebGLPlayer)
                 return;
             var go = new GameObject("RankClient");

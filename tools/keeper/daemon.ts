@@ -20,6 +20,7 @@ import { header, bridgeRounds13, readLines } from "../chain-worker/worker.ts";
 import { NET, EP, base, er, wallet, pb, pe, pda, key, sendBase, sendEr, PROGRAM_ID, MAGIC_CONTEXT, N, sleep, decodeWorld, tickAccounts, log as logTo, cu, pct, BN } from "./lib.ts";
 import * as E from "./econ.ts";
 import * as S from "./p6.ts";
+import { ranksAfterMatch } from "./ranks.ts";
 import { sampleCu } from "./cusample.ts";
 import { startCrank } from "./crank.ts";
 import * as P from "./policy.ts";
@@ -41,6 +42,7 @@ const BOT_MIX = process.env.BOT_MIX === "1";
 const ACTION = process.env.ACTION === "1"; // P5 0.3: finalize with the post-undelegate Magic Action (mint_rewards)
 const ACTION_WAIT_S = Number(process.env.ACTION_WAIT_S ?? 60);
 const SEALED = process.env.SEALED !== "0"; // P6: sealed Champion bets (escrow + private book on the TEE)
+const RANKS_CHAIN = process.env.RANKS_CHAIN !== "0"; // docs/23 §9: every player's rank points on Solana after each match (kill switch: 0)
 const SEASONS = process.env.SEASONS !== "0"; // P6: record finalized matches into the seasons
 // harden #2: the 60 s wait for the committed market copy on Solana (only when commit_econ landed)
 const SEASON_COPY_WAIT_S = Number(process.env.SEASON_COPY_WAIT_S ?? 60);
@@ -581,6 +583,11 @@ async function finish(matchPda: PublicKey, maps: PublicKey[], mdir: string, mlog
     out.assets = r2 ? [...(r2.flags & 4 ? [E.epda.crown(matchPda).toBase58()] : []), ...[...Array(12).keys()].filter((s) => (r2.mintedMask >> s) & 1).map((s) => E.epda.capsule(matchPda, s).toBase58())] : [];
   }
   out.receipt = JSON.parse(JSON.stringify(await E.matchReceipt(base, matchPda), (_k, v) => (typeof v === "bigint" ? v.toString() : v instanceof PublicKey ? v.toBase58() : v)));
+  if (RANKS_CHAIN && ONCHAIN_ALL && out.receipt?.status === 5 && out.receipt.humanMask) {
+    stage("ranks");
+    try { const r = await ranksAfterMatch(ARCHIVE, ARENA, matchPda, out, mlog); if (r) out.ranks = r; }
+    catch (e: any) { out.ranksError = String(e?.message ?? e).slice(0, 300); log({ ev: "ranks_failed", err: out.ranksError }); } // tried again after the next match
+  }
   if (SEASONS && !status.seasonsPaused && !(out.judge && !out.onchainAll)) await seasons(matchPda, mlog, out).catch((e) => { out.seasonError = String(e?.message ?? e).slice(0, 300); log({ ev: "season_failed", err: out.seasonError }); });
 }
 
