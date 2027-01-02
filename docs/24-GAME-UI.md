@@ -178,7 +178,7 @@ Source: `web/app/src/lobby/scene.ts`, one copy for the real page (§6.1) and the
 | The landing's explanation of the on-chain part | One "How it works" link in Settings, to `/arenas` and a receipt. Judges and investors still need it |
 | Page title, text and picture for shared links | Rewritten, no more "Join the waitlist". The new picture is the lobby scene |
 
-**Phones.** The game has no touch controls, so a phone visitor could not play. On a phone the lobby shows, but the yellow button becomes **WATCH LIVE**, with "Copy link for my computer" next to it, and the 21 MB download does not start. Touch controls are a separate job.
+**Phones.** *Since docs/29 phones can play; this was the rule before.* The game had no touch controls, so a phone visitor could not play. On a phone the lobby shows, but the yellow button becomes **WATCH LIVE**, with "Copy link for my computer" next to it, and the 21 MB download does not start. Touch controls are a separate job.
 
 **If the download fails or the browser has no WebGL 2:** the lobby stays, START says what is wrong, and WATCH LIVE still works.
 

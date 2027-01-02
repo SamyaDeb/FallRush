@@ -5,6 +5,7 @@ import './lobby.css';
 import { api } from '../lib/net';
 import { chainFor, ensureGuest, esc, wallet } from '../lib/chain';
 import { download, joined, start, type Build } from '../lobby/unity';
+import { goFull, phone, phoneScreen, upright } from '../lib/phone';
 import { getBoard, getMissions, getRank, guestWallet, load, mission, putOn, save, wearing, LOOKS, type Board, type Line, type Missions, type Rank } from '../lobby/data';
 import * as S from '../lobby/screens';
 import { card, postUrl, words } from '../lobby/share';
@@ -32,8 +33,6 @@ type Screen = 'lobby' | 'match' | 'rank' | 'board' | 'rushlings' | 'missions' | 
 
 export function lobby(root: HTMLElement) {
   const ua = navigator.userAgent;
-  // the game has no touch controls: phones and tablets get the lobby and WATCH LIVE, and no 21 MB download
-  const phone = /iPhone|iPad|Android/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
   const gl2 = (() => { try { const c = document.createElement('canvas').getContext('webgl2'); c?.getExtension('WEBGL_lose_context')?.loseContext(); return !!c; } catch { return false; } })();
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const q0 = new URLSearchParams(location.search);
@@ -73,16 +72,15 @@ export function lobby(root: HTMLElement) {
     <div class="l-gl l-wait" id="l-gl"><img class="l-hero" id="l-hero" alt=""></div>
     <div class="l-ui" id="l-ui"><div id="l-home" class="l-home">
       <div class="l-tl"><button class="l-me l-p l-cut" id="l-me" data-go="profile" aria-label="Your profile"></button>
-        ${phone ? '' : `<button class="l-do l-p" data-way="create">${ic('users')}<b class="l-h3">Play with friends</b>${ic('next', 18)}</button><button class="l-do l-p" id="l-prac" data-way="practice">${ic('shield')}<b class="l-h3">Practice</b>${ic('next', 18)}</button><button class="l-do l-p" id="l-how" data-go="guide">${ic('help')}<b class="l-h3">How to play</b><span class="l-s l-g" id="l-new">New? Start here</span>${ic('next', 18)}</button>`}</div>
+        <button class="l-do l-p" data-way="create">${ic('users')}<b class="l-h3">Play with friends</b>${ic('next', 18)}</button><button class="l-do l-p" id="l-prac" data-way="practice">${ic('shield')}<b class="l-h3">Practice</b>${ic('next', 18)}</button>${phone ? '' : `<button class="l-do l-p" id="l-how" data-go="guide">${ic('help')}<b class="l-h3">How to play</b><span class="l-s l-g" id="l-new">New? Start here</span>${ic('next', 18)}</button>`}</div>
       <div class="l-colours" role="group" aria-label="Lobby colour">${COLOURS.map((c) => `<button data-colour="${c[0]}" aria-label="${c[1]}" title="${c[1]}"><i style="background:${c[2]}"></i></button>`).join('')}<button id="l-gear" data-open="set" aria-label="Settings" title="Settings">${ic('gear')}</button></div>
       <div class="l-cards"><button class="l-card l-cut" id="l-mission" data-go="missions" hidden></button>
         <button class="l-card l-cut l-season" id="l-season" data-go="board" hidden><span class="l-pic" style="background-image:url(${S.BG.star})"></span><span class="l-row"><b class="l-h3" id="l-sname"></b><span class="l-s l-nw">${ic('clock', 16)}<span id="l-left"></span></span></span></button>
         <button class="l-card l-cut l-mkc" id="l-poster" data-go="poster" hidden>${ic('pic', 34)}<span class="l-col"><b class="l-h3">Make a poster</b><span class="l-s">Your Rushling, your words</span></span></button></div>
       <div class="l-foot"></div>
       <div class="l-play">
-        ${phone ? '' : `<button class="l-mode l-card l-cut" id="l-mode" data-go="match"><span class="l-pic" id="l-mpic"><b class="l-h3" id="l-mt"></b></span><span class="l-row"><span class="l-s" id="l-ms"></span>${ic('swap', 20)}</span></button>`}
-        ${phone ? `<a class="l-b1 l-cut l-start" href="/live" data-link id="l-watch">WATCH LIVE</a><button class="l-b2" id="l-copy">Copy link for my computer</button><button class="l-b2" data-go="poster">Make a poster</button>`
-    : `<button class="l-b1 l-cut l-start" id="l-start"><span id="l-st">START</span><i class="l-load" id="l-load"></i></button><button class="l-b2 l-sm" data-go="poster">Make a poster</button>`}
+        <button class="l-mode l-card l-cut" id="l-mode" data-go="match"><span class="l-pic" id="l-mpic"><b class="l-h3" id="l-mt"></b></span><span class="l-row"><span class="l-s" id="l-ms"></span>${ic('swap', 20)}</span></button>
+        <button class="l-b1 l-cut l-start" id="l-start"><span id="l-st">START</span><i class="l-load" id="l-load"></i></button><button class="l-b2 l-sm" data-go="poster">Make a poster</button>
       </div>
       <nav class="l-nav" aria-label="Lobby">${nav('rank', 'rank', 'RANK')}${nav('board', 'board', 'LEADERBOARD')}${nav('rushlings', 'suit', 'RUSHLINGS')}${nav('missions', 'mission', 'MISSIONS')}<a href="/live" data-link id="l-n-live">${ic('watch')}WATCH LIVE<i class="l-air" id="l-air" hidden></i></a></nav>
       <div class="l-panel l-p" id="l-panel" role="dialog" aria-label="Settings" hidden></div><div id="l-pt"></div></div>
@@ -118,7 +116,7 @@ export function lobby(root: HTMLElement) {
     html(card, n ? `<img src="${S.CHEST}" alt=""><span class="l-col"><b class="l-h3">Your chest is ready</b><span class="l-s l-y">${n === 1 ? 'Open it' : `${n} prizes to open`}</span></span>` : `<img src="${RUSHLINGS[TUMBLE][2]}" alt=""><span class="l-col"><b class="l-h3">${hasTumble() ? 'Missions' : 'Get Tumble'}</b><span class="l-s">${hasTumble() ? 'Tumble is yours. See what is next.' : t?.state === 'claimed' ? 'He waits in your chest' : S.howTo('char.tumble', mis)}</span></span>`);
     if (n) { card.dataset.chest = 'all'; delete card.dataset.go; } else { card.dataset.go = 'missions'; delete card.dataset.chest; }
     html($('#l-n-missions'), `${ic('mission')}MISSIONS${n ? `<span class="l-pill">${n}</span>` : ''}`);
-    if (!phone) { const [a, b, c] = modeText(); $('#l-mt').textContent = a; $('#l-ms').textContent = b; $('#l-mpic').style.backgroundImage = `url(${c})`; $('#l-prac').hidden = !practice; $('#l-new').hidden = !!load(KEY.walked) || !!rank?.matches; }
+    { const [a, b, c] = modeText(); $('#l-mt').textContent = a; $('#l-ms').textContent = b; $('#l-mpic').style.backgroundImage = `url(${c})`; $('#l-prac').hidden = !practice; if (!phone) $('#l-new').hidden = !!load(KEY.walked) || !!rank?.matches; }
     const st = root.querySelector('#l-st'); if (st) st.textContent = state === 'idle' ? 'START' : 'STARTING';
     $('#l-cancel').hidden = state !== 'queued';
     for (const b of ui.querySelectorAll<HTMLButtonElement>('.l-home [data-go],.l-home [data-chest],.l-home [data-way],.l-home [data-open],#l-start')) b.disabled = state !== 'idle';
@@ -158,13 +156,13 @@ export function lobby(root: HTMLElement) {
     html(el, ''); html(el, `<div class="l-ph"><b class="l-h2">Settings</b><button class="l-x" data-close aria-label="Close">${ic('close')}</button></div>
       <form id="l-nf"><b class="l-h3">Your name</b><input id="l-ni" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Your name" placeholder="Guest" value="${esc(name)}"><button class="l-b2">Save</button><p class="l-s">Other players see it. Up to 16 letters.</p></form>
       ${phone ? '' : `<button class="l-set" data-go="guide">${ic('help')}<b class="l-h3">How to play</b></button>`}<button class="l-set" data-go="profile">${ic('me')}<b class="l-h3">Your profile and wallet</b></button><a class="l-set" href="/arenas" data-link>${ic('shield')}<b class="l-h3">How it works on Solana</b></a>
-      <p class="l-s">Sound, camera and mouse settings are in the game.</p>`);
+      <p class="l-s">Sound and camera settings are in the game${phone ? ': the three lines at the top right' : ''}.</p>`);
     $('#l-ni').focus();
   };
 
   // ---- two pointers, each shown once: START on the first visit, the rank after the first match that counted
   const point = (k: 'start' | 'rank' | null) => { const e = root.querySelector<HTMLElement>('#l-pt'); if (!e) return; e.innerHTML = !k ? '' : `<div class="l-point l-cut l-at-${k}"><span class="l-col"><b class="l-h2">${k === 'start' ? 'Press START to play' : 'This is your rank'}</b><span class="l-s">${k === 'start' ? '12 players. Every round, some go out.' : `Get further, earn points. ${rank?.nextTier ? `${rank.nextTier} starts at ${((rank.tier + 1) * 400).toLocaleString('en-US')}.` : ''}`}</span></span><button data-seen="${k}" aria-label="Close">${ic('close', 20)}</button></div>`; };
-  const hint = () => { const saw = load(KEY.saw) ?? ''; if (phone || state !== 'idle' || screen !== 'lobby') return; if (!saw.includes('start') && !rank?.matches) point('start'); else if (!saw.includes('rank') && ranks() && rank!.matches) point('rank'); };
+  const hint = () => { const saw = load(KEY.saw) ?? ''; if (state !== 'idle' || screen !== 'lobby') return; if (!saw.includes('start') && !rank?.matches) point('start'); else if (!saw.includes('rank') && ranks() && rank!.matches) point('rank'); };
   const seen = (k: string) => { save(KEY.saw, `${load(KEY.saw) ?? ''} ${k}`); point(null); };
 
   // ---- the walkthrough: real keys, in the lobby's own 3D, while the game downloads
@@ -233,8 +231,9 @@ export function lobby(root: HTMLElement) {
   };
   const go = async () => {
     if (state !== 'idle') return;
-    if (!gl2) return note('The game cannot run in this browser (no WebGL 2). Try Chrome, Edge, Firefox or Safari 15 on a computer. Watching still works.', true);
-    if (mode.kind === 'quick' && !back && !load(KEY.walked) && !rank?.matches) return void learn(() => void go()); // the first START: learn by doing, then play
+    if (phone) void goFull(); // inside the tap, or the browser refuses
+    if (!gl2) return note(`The game cannot run in this browser (no WebGL 2). ${phone ? 'Try Chrome, or Safari 15 and newer.' : 'Try Chrome, Edge, Firefox or Safari 15 on a computer.'} Watching still works.`, true);
+    if (!phone && mode.kind === 'quick' && !back && !load(KEY.walked) && !rank?.matches) return void learn(() => void go()); // the first START: learn by doing, then play
     const mine = ++turn, left = () => gone || mine !== turn, alone = mode.kind === 'practice' && !back;
     seen('start'); if (screen !== 'lobby') open('lobby'); if (panel) settings(false); state = 'queued'; if (scene) scene.mode = 'warm'; draw(); mark('start');
     if (!ready) note('You are in the queue. The game is loading.'); else note('Getting ready');
@@ -288,7 +287,7 @@ export function lobby(root: HTMLElement) {
   const handOver = () => {
     state = 'playing'; draw(); note('');
     scene?.free(); scene = null; removeEventListener('resize', size);
-    $('#l-over').remove(); $('#unity-canvas').focus();
+    ph.update(); $('#l-over').remove(); $('#unity-canvas').focus();
     // The game has no way out of a running match, so the page adds one while the cursor is free. Press it twice.
     const out = document.createElement('button'); out.className = 'l-leave'; out.textContent = 'LEAVE'; lb.append(out);
     const lock = () => { out.hidden = !!document.pointerLockElement; }; lock(); document.addEventListener('pointerlockchange', lock);
@@ -304,7 +303,7 @@ export function lobby(root: HTMLElement) {
 
   // ---- the download behind the lobby
   function fetchGame() {
-    if (build || phone || !gl2) return;
+    if (build || !gl2) return;
     const mb = (n: number) => Math.round(n / 1048576);
     let shown = 0;
     if (state === 'idle') hint(), note('Loading the game');
@@ -319,11 +318,17 @@ export function lobby(root: HTMLElement) {
 
   // ---- size: one 1280 × 720 layout, scaled, with its corners on the corners of the window; small windows get a column
   function size() {
-    const w = innerWidth, h = innerHeight, small = w < 760 || w / h < 1.05, k = small ? 1 : Math.max(0.6, Math.min(1.7, Math.min(w / 1280, h / 720)));
+    // a phone on its side gets the same corners with fewer things in them, and larger; its notch stays free
+    const edge = getComputedStyle(probe), el = parseFloat(edge.paddingLeft) || 0, er = parseFloat(edge.paddingRight) || 0, w = innerWidth - el - er, h = innerHeight, wide = phone && !upright() && h < 560, small = !wide && (w < 760 || w / h < 1.05), k = small ? 1 : wide ? Math.min(w / 1000, h / 500) : Math.max(0.6, Math.min(1.7, Math.min(w / 1280, h / 720)));
+    ui.style.left = el + 'px'; lb.classList.toggle('l-wide', wide);
     lb.classList.toggle('l-small', small);
     ui.style.width = w / k + 'px'; ui.style.height = h / k + 'px'; ui.style.transform = k === 1 ? '' : `scale(${k})`;
     if (scene) scene.shift(small ? 0 : screen === 'rushlings' ? 0.2 : screen === 'rankup' && rose && print ? ASIDE : 0);
   }
+
+  // ---- a phone: turn it, fill the screen. The first tap there also starts the download
+  const probe = document.createElement('i'); probe.className = 'l-edge'; lb.append(probe);
+  const ph = phoneScreen(lb, { playing: () => state === 'playing', tapped: () => fetchGame(), dock: () => root.querySelector<HTMLElement>('.l-colours') });
 
   // ---- input
   root.addEventListener('click', onClick);
@@ -332,7 +337,6 @@ export function lobby(root: HTMLElement) {
     const d = t.dataset; if (screen === 'profile' && prof.click(d)) return;
     if (t.id === 'l-start' || t.id === 'l-go' || t.id === 'l-again') { if (t.id === 'l-again') { mode = { kind: 'quick' }; draw(); } void go(); }
     else if (t.id === 'l-cancel') { if (state !== 'queued') return; turn++; back2idle(''); }
-    else if (t.id === 'l-copy') { const u = location.origin + HOME; (navigator.clipboard?.writeText(u) ?? Promise.reject()).then(() => note('Link copied. Open it on a computer.'), () => note('Open this on a computer: ' + u)); }
     else if (d.colour) { colour = d.colour as Colour; save(KEY.colour, colour); scene?.paint(colour); draw(); }
     else if (d.chest) { const all = waiting(), first = all.filter((x) => x.id === d.chest); openBoxes([...first, ...all.filter((x) => !first.includes(x))]); }
     else if (d.press) press(Number(d.press));
@@ -484,10 +488,10 @@ export function lobby(root: HTMLElement) {
     if (!walking && (screen === 'lobby' || screen === 'rushlings')) scene.mount(gl, state === 'idle' ? 'idle' : 'warm'); mark('scene'); if (screen === 'poster') paint();
     // the other screens' pictures, ready before they are needed
     setTimeout(() => { if (!gone) pictures = [...Object.values(S.BG), ...S.TIERS.map((t) => t[2])].map((u) => { const i = new Image(); i.src = u; void i.decode().catch(() => {}); return i; }); }, 600);
-  }).catch((e) => { no3d = true; console.warn('[lobby] no 3D here, the picture stays:', e); }).finally(() => { gl.classList.remove('l-wait'); if (tryRank && !gone) { ranked({ from: tryRank - 1, tier: tryRank, name: tryRank > 4 ? S.TIERS[tryRank][0] : `${S.TIERS[tryRank][0]} IV`, pts: tryRank * 400 + 30, season: 'Pre-season', out: 'second', by: name || 'Guest' }); void ascend('lobby'); } if (demo && !gone) openBoxes([S.boxOf({ id: 'tumble', item: 'char.tumble', kind: 'character', name: 'Tumble' }), ...samples()]); if (!(navigator as any).connection?.saveData) fetchGame(); if (back && !phone) void go(); });
+  }).catch((e) => { no3d = true; console.warn('[lobby] no 3D here, the picture stays:', e); }).finally(() => { gl.classList.remove('l-wait'); if (tryRank && !gone) { ranked({ from: tryRank - 1, tier: tryRank, name: tryRank > 4 ? S.TIERS[tryRank][0] : `${S.TIERS[tryRank][0]} IV`, pts: tryRank * 400 + 30, season: 'Pre-season', out: 'second', by: name || 'Guest' }); void ascend('lobby'); } if (demo && !gone) openBoxes([S.boxOf({ id: 'tumble', item: 'char.tumble', kind: 'character', name: 'Tumble' }), ...samples()]); if (!phone && !(navigator as any).connection?.saveData) fetchGame(); /* a phone may pay for its data: there the first tap on full screen or START starts it */ if (back) void go(); });
 
   return () => {
-    gone = true; clearTimeout(airT); turn++; stop.abort(); observer?.disconnect(); unlisten(); walking?.free(); walking = null; scene?.free(); scene = null;
+    gone = true; ph.free(); clearTimeout(airT); turn++; stop.abort(); observer?.disconnect(); unlisten(); walking?.free(); walking = null; scene?.free(); scene = null;
     root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit); root.removeEventListener('input', onType);
     if (print) URL.revokeObjectURL(print.url); removeEventListener('keydown', onKey); removeEventListener('resize', size); removeEventListener('fallrush', onGame);
     top.style.display = foot.style.display = ''; document.title = title;
