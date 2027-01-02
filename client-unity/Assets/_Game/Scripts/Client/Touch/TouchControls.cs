@@ -20,17 +20,18 @@ namespace FallRush.Client
     public sealed class TouchControls : MonoBehaviour
     {
         // canvas units (TouchDevice.Design: 1280 wide)
-        private const float StickRadius = 112f, StickTravel = 70f, StickReach = 190f, KnobSize = 112f, DeadZone = 0.14f, JumpSize = 148f, DiveSize = 112f, HitGrow = 1.2f;
+        private const float StickRadius = 112f, StickTravel = 70f, StickReach = 190f, KnobSize = 100f, DeadZone = 0.14f, JumpSize = 148f, DiveSize = 116f, HitGrow = 1.2f;
         private static readonly Vector2 StickHome = new Vector2(196f, 172f), JumpAt = new Vector2(-124f, 122f), DiveAt = new Vector2(-278f, 86f);
 
         /// <summary>Finger travel in canvas units → mouse units (FollowCamera multiplies by the sensitivity setting).</summary>
         private const float LookScale = 2.1f;
 
+        private static readonly Color KeyDark = new Color(0.043f, 0.027f, 0.094f, 0.46f);
         private static TouchControls s_One;
 
-        private RectTransform _root, _stick, _knob, _arc, _jump, _dive, _emotes, _gear;
+        private RectTransform _root, _stick, _knob, _way, _jump, _dive, _emotes, _gear;
         private CanvasGroup _stickGroup;
-        private Image _jumpFill, _diveFill;
+        private Image _jumpFill, _diveFill, _jumpIcon, _diveIcon;
         private GameObject _tips;
         private int _stickId = -1, _lookId = -1, _jumpId = -1, _diveId = -1;
         private float _nextCheck, _tipsUntil;
@@ -60,25 +61,19 @@ namespace FallRush.Client
             _root = UiKit.CreateCanvas("TouchCanvas", 20);
             _root.SetParent(transform, false);
 
-            _stick = Art(_root, "Stick", StickArt.Base, Color.white);
+            _stick = Art(_root, "Stick", StickArt.Base, Color.white).rectTransform;
             _stick.sizeDelta = Vector2.one * (StickRadius * 2f);
             _stick.anchorMin = _stick.anchorMax = Vector2.zero;
             _stick.anchoredPosition = StickHome; // it stays here: the thumb finds it without looking
             _stickGroup = _stick.gameObject.AddComponent<CanvasGroup>();
             _stickGroup.blocksRaycasts = false;
-            _arc = Art(_stick, "Arc", StickArt.Arc, UiKit.SunYellow);
-            UiKit.Stretch(_arc);
-            _knob = Art(_stick, "Knob", StickArt.Cap, Color.white);
+            _way = Art(_stick, "Way", StickArt.Way, Color.white).rectTransform;
+            _way.sizeDelta = Vector2.one * (StickRadius * 2f * StickArt.WayGrow);
+            _knob = Art(_stick, "Knob", StickArt.Cap, Color.white).rectTransform;
             _knob.sizeDelta = Vector2.one * KnobSize;
 
-            _jump = Disc("Jump", JumpSize, UiKit.SunYellow, out _jumpFill);
-            Corner(_jump, JumpAt);
-            UiKit.Stretch(Art(_jump, "Shine", StickArt.Shine, Color.white));
-            Word(_jump, "JUMP", 32, UiKit.Ink);
-            _dive = Disc("Dive", DiveSize, UiKit.Sky, out _diveFill);
-            Corner(_dive, DiveAt);
-            UiKit.Stretch(Art(_dive, "Shine", StickArt.Shine, Color.white));
-            Word(_dive, "DIVE", 26, Color.white);
+            _jump = RoundKey("Jump", JumpSize, JumpAt, StickArt.Jump, out _jumpFill, out _jumpIcon);
+            _dive = RoundKey("Dive", DiveSize, DiveAt, StickArt.Dive, out _diveFill, out _diveIcon);
 
             var gear = UiKit.RoundButton(_root, UiIcon.None, string.Empty, UiKit.SkyLight, 52f, () => VirtualPad.Settings = true);
             _gear = (RectTransform)gear.transform;
@@ -121,19 +116,24 @@ namespace FallRush.Client
             Show(false, false);
         }
 
-        private RectTransform Disc(string name, float size, Color c, out Image img)
+        /// <summary>A dark see-through circle with a white figure; yellow while it is held.</summary>
+        private RectTransform RoundKey(string name, float size, Vector2 at, Sprite figure, out Image fill, out Image icon)
         {
-            img = UiKit.Shape(_root, name, c, UiKit.Circle);
-            img.type = Image.Type.Simple;
-            img.rectTransform.sizeDelta = new Vector2(size, size);
-            return img.rectTransform;
+            fill = Art(_root, name, StickArt.Disc, KeyDark);
+            var rt = fill.rectTransform;
+            rt.sizeDelta = new Vector2(size, size);
+            Corner(rt, at);
+            UiKit.Stretch(Art(rt, "Rim", StickArt.Rim, Color.white).rectTransform);
+            icon = Art(rt, "Figure", figure, Color.white);
+            UiKit.Stretch(icon.rectTransform);
+            return rt;
         }
 
-        private static RectTransform Art(Transform on, string name, Sprite picture, Color c)
+        private static Image Art(Transform on, string name, Sprite picture, Color c)
         {
             var img = UiKit.Shape(on, name, c, picture);
             img.type = Image.Type.Simple;
-            return img.rectTransform;
+            return img;
         }
 
         private static void Corner(RectTransform rt, Vector2 fromBottomRight)
@@ -173,8 +173,8 @@ namespace FallRush.Client
         {
             _knob.anchoredPosition = Vector2.zero;
             _knob.localScale = Vector3.one;
-            _arc.gameObject.SetActive(false);
-            _stickGroup.alpha = 0.75f;
+            _way.gameObject.SetActive(false);
+            _stickGroup.alpha = 0.85f;
         }
 
         private void Show(bool play, bool inMatch)
@@ -254,8 +254,8 @@ namespace FallRush.Client
             VirtualPad.JumpHeld = _jumpId >= 0;
             VirtualPad.DiveHeld = _diveId >= 0;
             VirtualPad.Looking = _lookId >= 0;
-            Press(_jump, _jumpFill, VirtualPad.JumpHeld);
-            Press(_dive, _diveFill, VirtualPad.DiveHeld);
+            Press(_jump, _jumpFill, _jumpIcon, VirtualPad.JumpHeld);
+            Press(_dive, _diveFill, _diveIcon, VirtualPad.DiveHeld);
         }
 
         /// <summary>Pure: the phases in which the Rushling can be steered (the waiting room and a round).</summary>
@@ -295,10 +295,10 @@ namespace FallRush.Client
             _knob.anchoredPosition = Vector2.ClampMagnitude(d, StickTravel); // the cap stops at the rim, the thumb may go on
             VirtualPad.Move = VirtualPad.Stick(d, StickTravel, DeadZone);
             var runs = VirtualPad.Move != Vector2.zero;
-            if (_arc.gameObject.activeSelf != runs)
-                _arc.gameObject.SetActive(runs);
+            if (_way.gameObject.activeSelf != runs)
+                _way.gameObject.SetActive(runs);
             if (runs)
-                _arc.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg);
+                _way.localRotation = Quaternion.Euler(0f, 0f, -Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg);
         }
 
         private void Up(int id)
@@ -331,12 +331,11 @@ namespace FallRush.Client
             return _hits.Count > 0 && _hits[0].gameObject.GetComponentInParent<Selectable>() != null;
         }
 
-        private static void Press(RectTransform rt, Image fill, bool on)
+        private static void Press(RectTransform rt, Image fill, Image icon, bool on)
         {
-            rt.localScale = Vector3.one * (on ? 0.92f : 1f);
-            var c = fill.color;
-            c.a = on ? 1f : 0.82f;
-            fill.color = c;
+            rt.localScale = Vector3.one * (on ? 0.94f : 1f);
+            fill.color = on ? UiKit.SunYellow : KeyDark;
+            icon.color = on ? UiKit.Ink : Color.white;
         }
 
         private void OnApplicationFocus(bool focus)
