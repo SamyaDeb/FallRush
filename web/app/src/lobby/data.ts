@@ -15,7 +15,7 @@ export type Row = { place: number; name: string; tail: string; tier: number; ran
 export type Board = { board: string; season: Season; of: number; me: Row | null; rows: Row[] };
 export type Mission = { id: string; group: 'road' | 'tumble' | 'day' | 'card'; title: string; have: number; goal: number; state: 'open' | 'ready' | 'claimed'; item: string; prize: string };
 export type Prize = { id: string; item: string; kind: string; name: string };
-export type Missions = { missions: Mission[]; stamps: number; chest: Prize[]; owned: Prize[]; dayEndsAt: number };
+export type Missions = { missions: Mission[]; stamps: number; chest: Prize[]; owned: Prize[]; dayEndsAt: number; chain?: boolean; card?: string | null };
 
 export const load = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 export const save = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
@@ -31,14 +31,16 @@ let lib: Promise<any> | null = null;
 /** The small signing script (the same one the game's menu uses); it loads only for someone who has played. */
 function signer(): Promise<any> {
   return lib ??= new Promise((done, no) => {
-    const s = document.createElement('script'); s.src = '/chain/fallrush-claim.js'; s.onload = () => done((window as any).FallRushClaim);
+    const s = document.createElement('script'); s.src = '/chain/fallrush-claim.js?v=cards'; /* a new name per version: Cloudflare lets browsers keep it for hours */ s.onload = () => done((window as any).FallRushClaim);
     s.onerror = () => { lib = null; no(new Error('could not load the signing script')); }; document.head.append(s);
   });
 }
 export async function guestWallet(): Promise<string> { return load(BURNER) ? String((await signer().catch(() => null))?.guest() ?? '') : ''; }
-/** claim: the prize drops into the chest. open: it leaves the chest and can be worn. Both are signed, free and safe to repeat. */
+/** claim: a Solana transaction that puts the prize on the player's card (docs/28); this browser signs it, our server pays the
+ * fee. open: the prize leaves the chest and can be worn (a signed message). Free and safe to repeat. */
 export async function mission(action: 'claim' | 'open', id: string): Promise<Missions> {
-  const r = await api('/missions', JSON.parse((await signer()).sign(action, id)));
+  const s = await signer(), t = action === 'claim' ? await api('/missions/ticket').catch(() => null) : null;
+  const r = await api('/missions', JSON.parse(t?.chain && t.blockhash && s.claim ? s.claim(id, t) : s.sign(action, id)));
   if (!r.ok) throw new Error(r.error ?? 'the server did not answer');
   return r as Missions;
 }
