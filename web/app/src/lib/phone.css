@@ -10,12 +10,14 @@
 .ph-turn .ph-later { min-height: 48px; min-width: 120px; font: 600 19px/1 BC, sans-serif; color: #c9bfe0; }
 .ph-turn svg, .ph-how svg, .ph-full svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; vertical-align: -5px; }
 .ph-how ol { margin: 4px 0; padding-left: 24px; text-align: left; font-size: 22px; line-height: 1.7; }
-.lb .ph-full, .ph-full { position: absolute; z-index: 40; right: calc(12px + env(safe-area-inset-right)); top: 12px; width: 44px; height: 44px; background: #150a2bd9; }
+.lb .ph-full, .ph-full { position: absolute; z-index: 40; right: calc(12px + var(--ph-r, 0px)); top: 12px; width: 44px; height: 44px; background: #150a2bd9; }
 .lb .l-colours .ph-full { position: static; }
-/* in a match: beside the game's own menu button, at the same size (its canvas is 1280 wide) */
-.lb.ph-play .ph-full, .ph-play .ph-full { --w: calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) / 1280); right: calc(env(safe-area-inset-right) + 84 * var(--w)); top: calc(20 * var(--w)); width: max(36px, 52 * var(--w)); height: max(36px, 52 * var(--w)); }
-.ph-play canvas { left: env(safe-area-inset-left) !important; width: calc(100% - env(safe-area-inset-left) - env(safe-area-inset-right)) !important; }
+/* in a match: beside the game's own menu button, at the same size. The game draws under the notch; buttons stay off it (--ph-l, --ph-r, --ph-u: phone.ts) */
+.lb.ph-play .ph-full, .ph-play .ph-full { right: calc(var(--ph-r, 0px) + 84 * var(--ph-u)); top: calc(20 * var(--ph-u)); width: max(36px, 52 * var(--ph-u)); height: max(36px, 52 * var(--ph-u)); }
 /* the thumbs own the page: no zoom, no pull to refresh, no text bubbles */
 html:has(.ph-turn) { overscroll-behavior: none; } html:has(.ph-turn) body { overflow: hidden; }
 .ph-play, .ph-play canvas { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 @media (prefers-reduced-motion: reduce) { .ph-dev { animation: none; transform: rotate(-90deg); } }
+.ph-how { overflow-y: auto; } @media (max-height: 420px) { .ph-how { gap: 6px; padding: 10px 24px; } .ph-how ol { font-size: 19px; line-height: 1.5; } .ph-how .ph-go { min-height: 52px; } }
+/* turned by the page: a turned box must not make the page scroll */
+html:has(.ph-turn) body { position: fixed; inset: 0; width: 100%; }

@@ -9,6 +9,7 @@ import { Burst, Chest, thing, type Inside } from './chest';
 import { COATS, type Theme } from './coats';
 import { blend, RankUp } from './rankup';
 import { sound } from './sound';
+import { inside } from '../lib/turn';
 import { FACE, loadTumble, TumbleRig } from './tumble';
 
 type Mode = 'idle' | 'warm';
@@ -97,11 +98,12 @@ export class LobbyScene {
     [1, 2, 3].forEach((i, k) => { const rig = new RushlingRig(PRESETS[i], { shadows: false }); s.add(rig.group); this.fall.push({ rig, d: 0, x: 0, y: 0, v: 0, spin: new THREE.Vector3(), wait: 1.2 + k * 2.6 }); rig.group.visible = false; });
     this.wear(0); this.paint('violet');
     addEventListener('pointermove', this.point);
-    this.canvas.addEventListener('click', (e) => { const b = this.canvas.getBoundingClientRect(), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((e.clientX - b.left) / b.width) * 2 - 1, 1 - ((e.clientY - b.top) / b.height) * 2), this.cam); if (ray.intersectObject(this.rig.group, true).length) this.hop(); });
+    this.canvas.addEventListener('click', (e) => { const [x, y] = inside(e, this.canvas), ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x * 2 - 1, 1 - y * 2), this.cam); if (ray.intersectObject(this.rig.group, true).length) this.hop(); });
     this.canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.unmount(); });
   }
 
-  private point = (e: PointerEvent) => { if (!this.host) return; const b = this.host.getBoundingClientRect(); this.px = clamp(((e.clientX - b.left) / b.width) * 2 - 1, -1, 1); this.py = clamp(((e.clientY - b.top) / b.height) * 2 - 1, -1, 1); };
+  // the size it is laid out in: a phone page may be turned (lib/turn.ts)
+  private point = (e: PointerEvent) => { if (!this.host) return; const [x, y] = inside(e, this.host); this.px = clamp(x * 2 - 1, -1, 1); this.py = clamp(y * 2 - 1, -1, 1); };
 
   paint(k: Colour) {
     this.theme = k; this.coat(THEMES[k] ?? THEMES.violet);
@@ -218,9 +220,9 @@ export class LobbyScene {
     this.s.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const x of [m.material].flat()) { (x as THREE.MeshBasicMaterial | undefined)?.map?.dispose(); x?.dispose(); } });
     this.s.environment?.dispose(); this.s.clear(); this.r.dispose(); this.r.forceContextLoss();
   }
-  size() { if (!this.host) return; const b = this.host.getBoundingClientRect(); this.r.setPixelRatio(1); this.r.setSize(Math.round(b.width * this.ratio), Math.round(b.height * this.ratio), false); this.view(); }
+  size() { if (!this.host) return; const b = { width: this.host.clientWidth, height: this.host.clientHeight }; this.r.setPixelRatio(1); this.r.setSize(Math.round(b.width * this.ratio), Math.round(b.height * this.ratio), false); this.view(); }
   /** Where the camera looks for this size of window; moving it does not touch the canvas. */
-  private view() { if (!this.host) return; const b = this.host.getBoundingClientRect(); const k = this.cam.aspect = b.width / b.height || 16 / 9; this.cam.fov = k < 1 ? 2 * THREE.MathUtils.RAD2DEG * Math.atan(0.287 / k) : 32; this.aim = k < 1 ? 0.5 - (1 - k) * 0.6 : 0.5; if (this.side) this.cam.setViewOffset(b.width, b.height, b.width * this.side, 0, b.width, b.height); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); if (STILL) this.draw(); }
+  private view() { if (!this.host) return; const b = { width: this.host.clientWidth, height: this.host.clientHeight }; const k = this.cam.aspect = b.width / b.height || 16 / 9; this.cam.fov = k < 1 ? 2 * THREE.MathUtils.RAD2DEG * Math.atan(0.287 / k) : 32; this.aim = k < 1 ? 0.5 - (1 - k) * 0.6 : 0.5; if (this.side) this.cam.setViewOffset(b.width, b.height, b.width * this.side, 0, b.width, b.height); else this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); if (STILL) this.draw(); }
   /** The match is full: hop, hatch open, fall out of sight. Resolves when the next screen should show. */
   launch() { if (STILL || !this.host || this.done) return Promise.resolve(); this.mode = 'idle'; this.y = Math.max(this.y, 0); this.vy = 2.5; this.air = true; this.wantOpen = 1; this.doneT = 1.05; return new Promise<void>((ok) => { this.done = ok; }); }
 

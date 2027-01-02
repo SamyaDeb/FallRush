@@ -10,12 +10,44 @@ namespace FallRush.Client
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] private static extern int FallRushTouch();
+        [DllImport("__Internal")] private static extern float FallRushEdge(int right);
+        [DllImport("__Internal")] private static extern float FallRushScale();
+        [DllImport("__Internal")] private static extern int FallRushTiltOn();
+        [DllImport("__Internal")] private static extern void FallRushTiltSet(int on);
+        [DllImport("__Internal")] private static extern float FallRushTiltTake(int axis);
 #else
+        private static float FallRushEdge(int right) => 0f;
+        private static float FallRushScale() => 0f;
+        private static int FallRushTiltOn() => -1;
+        private static void FallRushTiltSet(int on) { }
+        private static float FallRushTiltTake(int axis) => 0f;
         private static int FallRushTouch() => Array.IndexOf(Environment.GetCommandLineArgs(), "-fallrushTouch") >= 0 ? 1 : 0;
 #endif
         private static int s_On = -1;
 
         public static bool On => (s_On >= 0 ? s_On : s_On = FallRushTouch()) == 1;
+
+        /// <summary>The part of the screen's width that the notch takes, left and right (0 to 0.2). The picture goes under it, buttons do not.</summary>
+        public static Vector2 Edges() => new Vector2(Mathf.Clamp(FallRushEdge(0), 0f, 0.2f), Mathf.Clamp(FallRushEdge(1), 0f, 0.2f));
+
+        /// <summary>The render scale the page chose for this phone's chip (0.6 to 1); an older page does not say: 0.8.</summary>
+        public static float StartScale()
+        {
+            var s = FallRushScale();
+            return s > 0f ? Mathf.Clamp(s, 0.6f, 1f) : 0.8f;
+        }
+
+        /// <summary>Tilt to look: the page owns the sensor and the switch. CanTilt is false on a page that does not know it.</summary>
+        public static bool CanTilt => On && FallRushTiltOn() >= 0;
+
+        public static bool Tilt
+        {
+            get => On && FallRushTiltOn() == 1;
+            set => FallRushTiltSet(value ? 1 : 0);
+        }
+
+        /// <summary>How far the phone turned since the last call, in degrees: right and up are positive.</summary>
+        public static Vector2 TakeTilt() => new Vector2(FallRushTiltTake(0), FallRushTiltTake(1));
 
         private const string GfxKey = "fr.touch.gfx";
 

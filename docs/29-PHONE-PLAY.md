@@ -19,7 +19,7 @@
 | Stick, buttons, camera drag | `client-unity/Assets/_Game/Scripts/Client/Touch/` |
 | Is it a phone? | `FallRushTouch.jslib` (`window.__frTouch`), `TouchDevice.On` |
 
-A computer never runs any of it. Phones start on Low graphics and at most 1.75 pixels per point; the player's own choice stays.
+A computer never runs any of it. Phones start on Low graphics; the player's own choice stays.
 
 ## Going live
 
@@ -32,6 +32,25 @@ A computer never runs any of it. Phones start on Low graphics and at most 1.75 p
 - Needs real phones: speed, heat, memory (an 8 GB Mac held about 620 MB in a match), iPhone Safari and the browsers inside X and Telegram.
 - `node tools/ui/lobby/touch.mjs <out> android|iphone`: a match played with real multi-finger touches; look at the pictures.
 
+## Full screen, turning and the quick guide (2027-01-02, second round)
+
+**Asked by the user:** no bars beside the game, the turning fixed, a clear picture that fits every phone from the first moment, and a quick guide.
+
+| What | How |
+|---|---|
+| No bars beside the game | The page used to make the canvas narrower by the notch on both sides. Now the picture runs under the notch. The page tells the game how wide it is (`__frSafe`), and `TouchEdges.cs` moves only what hangs on the left and right sides. In the lobby the backgrounds run under it too. |
+| The phone turns, the browser does not (rotation lock, browsers inside X and Telegram) | The page lays itself on its side (`web/app/src/lib/turn.ts`). The motion sensor says which way. An iPhone gives the sensor only after a question, which is not asked: there PLAY SIDEWAYS turns the page, with the top of the phone to the left. Unity gets every touch again with the turned place. |
+| A clear picture | `judge()` in `phone.ts` looks at the chip, memory and screen before anything loads: up to 2.5, 2 or 1.5 pixels per point, 3D at 1, 0.9 or 0.8. `TouchQuality.cs` lowers the 3D by 0.1 (not under 0.6) while frames take over 27 ms, and goes back when that does not help (Low Power Mode). |
+| Quick guide | The first START on a phone: run, jump, dive, look, with the thumbs, in the walkthrough's own 3D, while the game downloads. Skip at any time. "How to play" opens it again. |
+| Tilt to look | Turning the phone turns the camera, on top of the thumb drag. Off at first. The switch is at the end of the quick guide, in the lobby's settings and in the game's settings (there also the speed, ×0.5 to ×4). `web/app/src/lib/tilt.ts` reads the sensor; an iPhone asks the player for it once the switch is on. |
+| Lobby screens on a phone | Nothing is cut off: long ones scroll, names on the leaderboard are whole. |
+
+What stays: Safari on an iPhone keeps its own bars. Only Add to Home Screen takes them away.
+
+Checks: `node tools/ui/lobby/phonefull.mjs <out> guide` and `... game` (a notch, rotation lock, both ways round, real touches), EditMode `TouchTests`. The page works with the old game build; only the HUD then sits under the notch, so **page and game go live together**.
+
 ## Live
 
 Since 2027-01-02 11:35 UTC (game build `7256b8c3904a`), together with the match endings and the player cards page. Undo of page and game together: `bash scripts/mb-vps-deploy.sh rollback` (back to the page and game of 11:02 UTC; it touches no keeper, indexer or game server). Played on the live site at phone size in Chrome; real phones still to be tried.
+
+Second round: since 2027-01-02 16:06 UTC (game build `5d3d51886991`). Undo of page and game together: `bash scripts/pf-vps-deploy.sh undo`. Checked on the live site at phone size in Chrome (waiting room, settings, tilt); a full match and real phones still to be tried. Known: in the waiting room a thin strip of the scene shows to the right of the player list on phones with a notch.

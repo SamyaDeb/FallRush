@@ -5,7 +5,9 @@ import './lobby.css';
 import { api } from '../lib/net';
 import { chainFor, ensureGuest, esc, wallet } from '../lib/chain';
 import { download, joined, start, type Build } from '../lobby/unity';
-import { goFull, phone, phoneScreen, upright } from '../lib/phone';
+import { phone, phoneScreen, upright, view } from '../lib/phone';
+import { place } from '../lib/turn';
+import { onTilt, setTilt, takeTilt, tilting, wakeTilt } from '../lib/tilt';
 import { getBoard, getMissions, getRank, guestWallet, load, mission, putOn, save, wearing, LOOKS, type Board, type Line, type Missions, type Rank } from '../lobby/data';
 import * as S from '../lobby/screens';
 import { card, postUrl, words } from '../lobby/share';
@@ -72,7 +74,7 @@ export function lobby(root: HTMLElement) {
     <div class="l-gl l-wait" id="l-gl"><img class="l-hero" id="l-hero" alt=""></div>
     <div class="l-ui" id="l-ui"><div id="l-home" class="l-home">
       <div class="l-tl"><button class="l-me l-p l-cut" id="l-me" data-go="profile" aria-label="Your profile"></button>
-        <button class="l-do l-p" data-way="create">${ic('users')}<b class="l-h3">Play with friends</b>${ic('next', 18)}</button><button class="l-do l-p" id="l-prac" data-way="practice">${ic('shield')}<b class="l-h3">Practice</b>${ic('next', 18)}</button>${phone ? '' : `<button class="l-do l-p" id="l-how" data-go="guide">${ic('help')}<b class="l-h3">How to play</b><span class="l-s l-g" id="l-new">New? Start here</span>${ic('next', 18)}</button>`}</div>
+        <button class="l-do l-p" data-way="create">${ic('users')}<b class="l-h3">Play with friends</b>${ic('next', 18)}</button><button class="l-do l-p" id="l-prac" data-way="practice">${ic('shield')}<b class="l-h3">Practice</b>${ic('next', 18)}</button><button class="l-do l-p" id="l-how" ${phone ? 'data-walk' : 'data-go="guide"'}>${ic('help')}<b class="l-h3">How to play</b><span class="l-s l-g" id="l-new">New? Start here</span>${ic('next', 18)}</button></div>
       <div class="l-colours" role="group" aria-label="Lobby colour">${COLOURS.map((c) => `<button data-colour="${c[0]}" aria-label="${c[1]}" title="${c[1]}"><i style="background:${c[2]}"></i></button>`).join('')}<button id="l-gear" data-open="set" aria-label="Settings" title="Settings">${ic('gear')}</button></div>
       <div class="l-cards"><button class="l-card l-cut" id="l-mission" data-go="missions" hidden></button>
         <button class="l-card l-cut l-season" id="l-season" data-go="board" hidden><span class="l-pic" style="background-image:url(${S.BG.star})"></span><span class="l-row"><b class="l-h3" id="l-sname"></b><span class="l-s l-nw">${ic('clock', 16)}<span id="l-left"></span></span></span></button>
@@ -116,7 +118,7 @@ export function lobby(root: HTMLElement) {
     html(card, n ? `<img src="${S.CHEST}" alt=""><span class="l-col"><b class="l-h3">Your chest is ready</b><span class="l-s l-y">${n === 1 ? 'Open it' : `${n} prizes to open`}</span></span>` : `<img src="${RUSHLINGS[TUMBLE][2]}" alt=""><span class="l-col"><b class="l-h3">${hasTumble() ? 'Missions' : 'Get Tumble'}</b><span class="l-s">${hasTumble() ? 'Tumble is yours. See what is next.' : t?.state === 'claimed' ? 'He waits in your chest' : S.howTo('char.tumble', mis)}</span></span>`);
     if (n) { card.dataset.chest = 'all'; delete card.dataset.go; } else { card.dataset.go = 'missions'; delete card.dataset.chest; }
     html($('#l-n-missions'), `${ic('mission')}MISSIONS${n ? `<span class="l-pill">${n}</span>` : ''}`);
-    { const [a, b, c] = modeText(); $('#l-mt').textContent = a; $('#l-ms').textContent = b; $('#l-mpic').style.backgroundImage = `url(${c})`; $('#l-prac').hidden = !practice; if (!phone) $('#l-new').hidden = !!load(KEY.walked) || !!rank?.matches; }
+    { const [a, b, c] = modeText(); $('#l-mt').textContent = a; $('#l-ms').textContent = b; $('#l-mpic').style.backgroundImage = `url(${c})`; $('#l-prac').hidden = !practice; $('#l-new').hidden = !!load(KEY.walked) || !!rank?.matches; }
     const st = root.querySelector('#l-st'); if (st) st.textContent = state === 'idle' ? 'START' : 'STARTING';
     $('#l-cancel').hidden = state !== 'queued';
     for (const b of ui.querySelectorAll<HTMLButtonElement>('.l-home [data-go],.l-home [data-chest],.l-home [data-way],.l-home [data-open],#l-start')) b.disabled = state !== 'idle';
@@ -155,8 +157,8 @@ export function lobby(root: HTMLElement) {
     if (!on) { ui.querySelector<HTMLElement>('#l-gear')?.focus(); return; }
     html(el, ''); html(el, `<div class="l-ph"><b class="l-h2">Settings</b><button class="l-x" data-close aria-label="Close">${ic('close')}</button></div>
       <form id="l-nf"><b class="l-h3">Your name</b><input id="l-ni" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Your name" placeholder="Guest" value="${esc(name)}"><button class="l-b2">Save</button><p class="l-s">Other players see it. Up to 16 letters.</p></form>
-      ${phone ? '' : `<button class="l-set" data-go="guide">${ic('help')}<b class="l-h3">How to play</b></button>`}<button class="l-set" data-go="profile">${ic('me')}<b class="l-h3">Your profile and wallet</b></button><a class="l-set" href="/arenas" data-link>${ic('shield')}<b class="l-h3">How it works on Solana</b></a>
-      <p class="l-s">Sound and camera settings are in the game${phone ? ': the three lines at the top right' : ''}.</p>`);
+      <button class="l-set" ${phone ? 'data-walk' : 'data-go="guide"'}>${ic('help')}<b class="l-h3">How to play</b></button><button class="l-set" data-go="profile">${ic('me')}<b class="l-h3">Your profile and wallet</b></button><a class="l-set" href="/arenas" data-link>${ic('shield')}<b class="l-h3">How it works on Solana</b></a>
+      ${phone ? S.tiltKey() : ''}<p class="l-s">Sound and camera settings are in the game${phone ? ': the three lines at the top right' : ''}.</p>`);
     $('#l-ni').focus();
   };
 
@@ -168,16 +170,41 @@ export function lobby(root: HTMLElement) {
   // ---- the walkthrough: real keys, in the lobby's own 3D, while the game downloads
   const learn = async (then: () => void) => {
     if (walking || state !== 'idle') return; state = 'queued'; point(null); if (panel) settings(false); draw(); $('#l-cancel').hidden = true;
-    const box = document.createElement('div'); box.className = 'l-walk'; box.innerHTML = '<div class="l-wui"></div>'; $('#l-over').append(box); const w = box.firstElementChild as HTMLElement;
-    const fit = () => { const k = Math.max(0.5, Math.min(1.7, Math.min(innerWidth / 1280, innerHeight / 720))); w.style.cssText = `width:${innerWidth / k}px;height:${innerHeight / k}px;transform:scale(${k})`; }; fit(); addEventListener('resize', fit);
+    const box = document.createElement('div'); box.className = 'l-walk'; box.innerHTML = '<div class="l-wui"></div>'; if (phone) box.classList.add('l-thumbs'); $('#l-over').append(box); const w = box.firstElementChild as HTMLElement;
+    const fit = () => { const v = view(), k = phone ? parseFloat(document.documentElement.style.getPropertyValue('--ph-u')) || v.h / 592 : Math.max(0.5, Math.min(1.7, Math.min(v.w / 1280, v.h / 720))); w.style.cssText = `width:${v.w / k}px;height:${v.h / k}px;transform:scale(${k});--l:${phone ? v.l / k : 0}px;--r:${phone ? v.r / k : 0}px`; }; fit(); addEventListener('resize', fit);
     const end = () => { if (!box.isConnected) return; removeEventListener('resize', fit); walking?.free(); walking = null; box.remove(); save(KEY.walked, '1'); state = 'idle'; if (gone) return; if (scene && screen === 'lobby') scene.mount(gl, 'idle'); draw(); then(); };
-    const say = (i: number, done: boolean) => { w.innerHTML = S.walk(i, done); if (done) w.querySelector<HTMLElement>('.l-b1')?.focus(); };
+    const say = (i: number, done: boolean) => { w.innerHTML = phone ? S.walkTouch(i, done) : S.walk(i, done); box.dataset.step = String(done ? 4 : i); if (done) w.querySelector<HTMLElement>('.l-b1')?.focus(); };
     try {
       const { Walk } = await import('../lobby/walk'); if (gone) return;
       scene?.pause(); say(0, false);
-      walking = new Walk(box, look() === TUMBLE ? 0 : look(), say, (k, on) => { for (const e of w.querySelectorAll<HTMLElement>('[data-key]')) if (e.dataset.key === k) e.classList.toggle('l-down', on); }); (window as any).__fr.walk = walking;
+      walking = new Walk(box, look() === TUMBLE ? 0 : look(), say, (k, on) => { for (const e of box.querySelectorAll<HTMLElement>('[data-key]')) if (e.dataset.key === k) e.classList.toggle('l-down', on); }); (window as any).__fr.walk = walking; if (phone) thumbs(box, w, walking);
       box.onclick = (e) => { if ((e.target as HTMLElement).closest('[data-skip]')) { e.stopPropagation(); end(); } };
     } catch (e) { console.warn('[lobby] no walkthrough:', e); end(); }
+  };
+
+  /** The quick guide on a phone: the stick appears under the left thumb, JUMP and DIVE are buttons, a drag on the right looks around. */
+  const thumbs = (box: HTMLElement, w: HTMLElement, k: Walk) => {
+    const lean = () => { if (!box.isConnected) return; if (tilting()) { const [x] = takeTilt(); k.look = Math.max(-0.9, Math.min(0.9, k.look + x * 0.026)); k.looking = true; } requestAnimationFrame(lean); }; lean(); // try it here
+    const layer = document.createElement('div'); layer.className = 'l-pads'; layer.style.cssText = w.style.cssText; layer.innerHTML = S.pad; w.after(layer);
+    const same = () => { layer.style.cssText = w.style.cssText; }; new MutationObserver(same).observe(w, { attributes: true, attributeFilter: ['style'] });
+    const stick = layer.querySelector<HTMLElement>('.l-stick')!, knob = stick.firstElementChild as HTMLElement, who = new Map<number, string>(); let from = [0, 0], last = 0;
+    const at = (e: PointerEvent) => { const u = view().h / (w.clientHeight || 1), [x, y] = place(e.clientX, e.clientY); return [x / u, y / u]; }; // in the guide's own units
+    const key = (c: string, on: boolean) => layer.querySelector(`[data-key="${c}"]`)!.classList.toggle('l-down', on);
+    const rest = () => { k.stick = [0, 0]; knob.style.transform = stick.style.left = stick.style.top = ''; stick.classList.remove('l-held'); };
+    box.style.touchAction = 'none';
+    box.onpointerdown = (e) => {
+      const t = e.target as HTMLElement; if (t.closest('[data-skip],[data-tilt]')) return; const c = t.closest<HTMLElement>('[data-key]')?.dataset.key, [x, y] = at(e), used = [...who.values()];
+      if (c) { who.set(e.pointerId, c); key(c, true); k.press(c); }
+      else if (x < w.clientWidth * 0.45 && !used.includes('stick')) { who.set(e.pointerId, 'stick'); from = [x, y]; stick.style.left = x + 'px'; stick.style.top = y + 'px'; stick.classList.add('l-held'); }
+      else if (x >= w.clientWidth * 0.45 && !used.includes('look')) { who.set(e.pointerId, 'look'); last = x; k.looking = true; }
+      try { box.setPointerCapture(e.pointerId); } catch { /* already gone */ }
+    };
+    box.onpointermove = (e) => {
+      const h = who.get(e.pointerId); if (!h) return; const [x, y] = at(e);
+      if (h === 'stick') { const dx = x - from[0], dy = y - from[1], n = Math.hypot(dx, dy), m = Math.min(1, 96 / (n || 1)), f = n < 12 ? 0 : m / 96; k.stick = [dx * f, dy * f]; knob.style.transform = `translate(${dx * m}px,${dy * m}px)`; }
+      else if (h === 'look') { k.look = Math.max(-0.9, Math.min(0.9, k.look + (x - last) * 0.004)); last = x; }
+    };
+    box.onpointerup = box.onpointercancel = (e) => { const h = who.get(e.pointerId); if (!h) return; who.delete(e.pointerId); if (h === 'stick') rest(); else if (h === 'look') k.looking = false; else key(h, false); };
   };
 
   // ---- the server's numbers
@@ -231,9 +258,10 @@ export function lobby(root: HTMLElement) {
   };
   const go = async () => {
     if (state !== 'idle') return;
-    if (phone) void goFull(); // inside the tap, or the browser refuses
+    if (phone) { wakeTilt(); await ph.side(); } // inside the tap, or the browser refuses
+    if (state !== 'idle' || gone) return;
     if (!gl2) return note(`The game cannot run in this browser (no WebGL 2). ${phone ? 'Try Chrome, or Safari 15 and newer.' : 'Try Chrome, Edge, Firefox or Safari 15 on a computer.'} Watching still works.`, true);
-    if (!phone && mode.kind === 'quick' && !back && !load(KEY.walked) && !rank?.matches) return void learn(() => void go()); // the first START: learn by doing, then play
+    if (mode.kind === 'quick' && !back && !load(KEY.walked) && !rank?.matches) { if (phone) fetchGame(); return void learn(() => void go()); } // the first START: learn by doing, then play
     const mine = ++turn, left = () => gone || mine !== turn, alone = mode.kind === 'practice' && !back;
     seen('start'); if (screen !== 'lobby') open('lobby'); if (panel) settings(false); state = 'queued'; if (scene) scene.mode = 'warm'; draw(); mark('start');
     if (!ready) note('You are in the queue. The game is loading.'); else note('Getting ready');
@@ -325,16 +353,17 @@ export function lobby(root: HTMLElement) {
   // ---- size: one 1280 × 720 layout, scaled, with its corners on the corners of the window; small windows get a column
   function size() {
     // a phone on its side gets the same corners with fewer things in them, and larger; its notch stays free
-    const edge = getComputedStyle(probe), el = parseFloat(edge.paddingLeft) || 0, er = parseFloat(edge.paddingRight) || 0, w = innerWidth - el - er, h = innerHeight, wide = phone && !upright() && h < 560, small = !wide && (w < 760 || w / h < 1.05), k = small ? 1 : wide ? Math.min(w / 1000, h / 500) : Math.max(0.6, Math.min(1.7, Math.min(w / 1280, h / 720)));
-    ui.style.left = el + 'px'; lb.classList.toggle('l-wide', wide);
+    const v = view(), el = phone ? v.l : 0, er = phone ? v.r : 0, w = v.w - el - er, h = v.h, wide = phone && !upright() && h < 560, small = !wide && (w < 760 || w / h < 1.05), k = small ? 1 : wide ? Math.min(w / 1000, h / 500) : Math.max(0.6, Math.min(1.7, Math.min(w / 1280, h / 720)));
+    ui.style.left = el + 'px'; ui.style.setProperty('--bl', el / k + 'px'); ui.style.setProperty('--br', er / k + 'px'); /* pictures go under the notch, buttons do not */ lb.classList.toggle('l-wide', wide);
     lb.classList.toggle('l-small', small);
     ui.style.width = w / k + 'px'; ui.style.height = h / k + 'px'; ui.style.transform = k === 1 ? '' : `scale(${k})`;
     if (scene) scene.shift(small ? 0 : screen === 'rushlings' ? 0.2 : screen === 'rankup' && rose && print ? ASIDE : 0);
   }
 
   // ---- a phone: turn it, fill the screen. The first tap there also starts the download
-  const probe = document.createElement('i'); probe.className = 'l-edge'; lb.append(probe);
   const ph = phoneScreen(lb, { playing: () => state === 'playing', tapped: () => fetchGame(), dock: () => root.querySelector<HTMLElement>('.l-colours') });
+
+  const untilt = onTilt(() => { for (const b of root.querySelectorAll('[data-tilt]')) b.setAttribute('aria-checked', String(tilting())); });
 
   // ---- input
   root.addEventListener('click', onClick);
@@ -363,9 +392,10 @@ export function lobby(root: HTMLElement) {
     else if ('poster' in d) void sharePoster(t as HTMLButtonElement);
     else if ('unshare' in d) unshare(true);
     else if ('post' in d) void post(picture);
+    else if ('tilt' in d) setTilt(!tilting());
     else if (d.open) settings(!panel);
     else if ('close' in d) settings(false);
-    else if ('walk' in d) { if (screen !== 'lobby') open('lobby'); void learn(() => hint()); }
+    else if ('walk' in d) { if (screen !== 'lobby') open('lobby'); void ph.side().then(() => { if (phone) fetchGame(); void learn(() => hint()); }); }
     else if (d.seen) seen(d.seen);
     else if (d.go) leave(d.go as Screen);
     else if (d.way) { mode = d.way === 'practice' ? { kind: 'practice', map: 0 } : { kind: 'create' }; open('match'); }
@@ -497,7 +527,7 @@ export function lobby(root: HTMLElement) {
   }).catch((e) => { no3d = true; console.warn('[lobby] no 3D here, the picture stays:', e); }).finally(() => { gl.classList.remove('l-wait'); if (tryRank && !gone) { ranked({ from: tryRank - 1, tier: tryRank, name: tryRank > 4 ? S.TIERS[tryRank][0] : `${S.TIERS[tryRank][0]} IV`, pts: tryRank * 400 + 30, season: 'Pre-season', out: 'second', by: name || 'Guest' }); void ascend('lobby'); } if (demo && !gone) openBoxes([S.boxOf({ id: 'tumble', item: 'char.tumble', kind: 'character', name: 'Tumble' }), ...samples()]); if (!phone && !(navigator as any).connection?.saveData) fetchGame(); /* a phone may pay for its data: there the first tap on full screen or START starts it */ if (back) void go(); });
 
   return () => {
-    gone = true; ph.free(); clearTimeout(airT); turn++; stop.abort(); observer?.disconnect(); unlisten(); walking?.free(); walking = null; scene?.free(); scene = null;
+    gone = true; untilt(); ph.free(); clearTimeout(airT); turn++; stop.abort(); observer?.disconnect(); unlisten(); walking?.free(); walking = null; scene?.free(); scene = null;
     root.removeEventListener('click', onClick); root.removeEventListener('submit', onSubmit); root.removeEventListener('input', onType);
     if (print) URL.revokeObjectURL(print.url); removeEventListener('keydown', onKey); removeEventListener('resize', size); removeEventListener('fallrush', onGame);
     top.style.display = foot.style.display = ''; document.title = title;

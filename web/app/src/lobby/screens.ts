@@ -1,4 +1,5 @@
 // The lobby's full screens (docs/24 §4), as plain templates: the page (pages/lobby.ts) owns the state and the clicks.
+import { tilting } from '../lib/tilt';
 import { esc } from '../lib/chain';
 import { LOOKS, wearing, type Board, type Line, type Look, type Mission, type Missions, type Rank, type Row, type Season } from './data';
 import eBronze from './img/rank-bronze.webp';
@@ -225,6 +226,14 @@ const WALK: [string, string, string][] = [
   ['Move', 'Walk through the gate.', `<div>${key('w', 'W')}</div><div>${key('a', 'A')}${key('s', 'S')}${key('d', 'D')}</div>`], ['Jump', 'Hop over the gap.', `<div>${key(' ', 'Space', true)}</div>`],
   ['Dive', 'Jump, then press Shift in the air to reach further.', `<div>${key(' ', 'Space', true)}${key('shift', 'Shift', true)}</div>`], ['Watch out', 'Walk on. Mallets and balls knock you over, and you get back up.', ''],
 ];
+/** Phones: turn the phone to look around (lib/tilt.ts). */
+export const tiltKey = () => `<button class="l-set l-tilt" data-tilt role="switch" aria-checked="${tilting()}"><span class="l-col"><b class="l-h3">Tilt to look</b><span class="l-s">Turn the phone to turn the camera</span></span><i></i></button>`;
+/** The same four things with thumbs: the stick and buttons stand where the game has them (TouchControls.cs). */
+const TOUCH: [string, string][] = [['Run', 'Left thumb: push up, through the gate.'], ['Jump', 'Keep running and tap JUMP at the gap.'], ['Dive', 'Tap JUMP, then DIVE in the air to reach further.'], ['Look around', 'Right thumb: drag to turn the camera. Then walk on, and watch out.']];
+export const pad = `<div class="l-pad" aria-hidden="true"><i class="l-stick"><u></u></i><b class="l-tj" data-key=" ">JUMP</b><b class="l-td" data-key="shift">DIVE</b><span class="l-tl2">Drag to look</span></div>`;
+export const walkTouch = (i: number, done: boolean) => `<div class="l-steps" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${i + Number(done)}">${[0, 1, 2, 3].map((k) => `<i class="${k < i || done ? 'l-full' : k === i ? 'l-now' : ''}"></i>`).join('')}</div>
+  <div class="l-say l-up" role="status"><b class="l-big1">${done ? 'You got it' : TOUCH[i][0]}</b><b class="l-h2">${done ? 'Do not be the last to arrive: every round, some go out. 12 start, 1 wins.' : TOUCH[i][1]}</b></div>
+  ${done ? `${tiltKey()}<button class="l-b1 l-cut l-tgo" data-skip>PLAY</button>` : '<button class="l-b2 l-tskip" data-skip>Skip</button>'}`;
 export const walk = (i: number, done: boolean) => `<div class="l-steps" role="progressbar" aria-valuemin="0" aria-valuemax="4" aria-valuenow="${i + Number(done)}">${[0, 1, 2, 3].map((k) => `<i class="${k < i || done ? 'l-full' : k === i ? 'l-now' : ''}"></i>`).join('')}</div>
   <div class="l-say l-up"><b class="l-big1">${done ? 'You got it' : WALK[i][0]}</b><b class="l-h2">${done ? 'That is the whole game. Now with 11 others.' : WALK[i][1]}</b><div class="l-keys">${done ? '' : WALK[i][2]}</div></div>
   <div class="l-end">${done ? '<span class="l-sp"></span>' : '<button class="l-b2" data-skip>Skip</button><span class="l-sp"></span>'}${done ? '<button class="l-b1 l-cut" data-skip>PLAY</button>' : ''}</div>`;

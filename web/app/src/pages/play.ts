@@ -4,7 +4,8 @@ import { api } from '../lib/net';
 import { qrSvg } from '../lib/qr';
 import { ensureGuest, wallet, chainFor } from '../lib/chain';
 import { forget, keepOnly, kept } from '../lib/buildcache';
-import { phoneScreen, pixels } from '../lib/phone';
+import { phone, phoneScreen, pixels } from '../lib/phone';
+import { wakeTilt } from '../lib/tilt';
 declare const createUnityInstance: any;
 export function play(root: HTMLElement) {
   const t0 = performance.now();
@@ -26,6 +27,7 @@ export function play(root: HTMLElement) {
     (root.querySelector('#msg') as HTMLElement).innerHTML = 'This browser has no WebGL 2, which Fall Rush needs.<br>Try desktop Chrome, Edge, Firefox or Safari 15+. You can still <a href="/live">watch a match live</a>.';
     return () => { document.getElementById('top')!.style.display = ''; document.getElementById('foot')!.style.display = ''; };
   }
+  if (phone) addEventListener('touchend', wakeTilt, { once: true });
   const ph = phoneScreen(root.querySelector('#unity-wrap')!, { playing: () => true });
   (async () => {
     // P7-UX (OC-48): the game's own front end (title → character ring → play hub) picks the mode and the server

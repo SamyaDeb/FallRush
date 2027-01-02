@@ -166,6 +166,12 @@ namespace FallRush.Client
             var drag = VirtualPad.TakeLook();
             if (TouchDevice.On && _orbit != null && drag != Vector2.zero)
                 Turn(drag);
+            if (TouchDevice.Tilt && _orbit != null)
+            {
+                var tilt = TouchDevice.TakeTilt(); // always taken, so nothing piles up behind a panel
+                if (!CursorPolicy.AnyPanelOpen && tilt != Vector2.zero)
+                    TurnDegrees(tilt.x * GameSettings.TiltSpeed, tilt.y * GameSettings.TiltSpeed);
+            }
 
             var dt = Time.unscaledDeltaTime;
             // P7-UX2: a spectator's camera eases up to a higher look-down angle (≥ 32°) unless they are orbiting with the
@@ -227,11 +233,17 @@ namespace FallRush.Client
         private void Turn(Vector2 d)
         {
             var sens = GameSettings.Sensitivity;
+            TurnDegrees(d.x * sens, (GameSettings.InvertY ? -d.y : d.y) * sens);
+        }
+
+        /// <summary>Right and up are positive.</summary>
+        private void TurnDegrees(float right, float up)
+        {
             var h = _orbit.HorizontalAxis;
-            h.Value = Mathf.Repeat(h.Value + d.x * sens + 180f, 360f) - 180f;
+            h.Value = Mathf.Repeat(h.Value + right + 180f, 360f) - 180f;
             _orbit.HorizontalAxis = h;
             var v = _orbit.VerticalAxis;
-            v.Value = Mathf.Clamp(v.Value + (GameSettings.InvertY ? d.y : -d.y) * sens, v.Range.x, v.Range.y);
+            v.Value = Mathf.Clamp(v.Value - up, v.Range.x, v.Range.y);
             _orbit.VerticalAxis = v;
         }
 

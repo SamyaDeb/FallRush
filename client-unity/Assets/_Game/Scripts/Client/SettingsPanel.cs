@@ -44,6 +44,13 @@ namespace FallRush.Client
             Slider(panel, refresh, TouchDevice.On ? "Look speed" : "Mouse sensitivity", GameSettings.MinSensitivity, GameSettings.MaxSensitivity, () => GameSettings.Sensitivity, v => GameSettings.Sensitivity = v, v => v.ToString("F2"));
             Toggle(panel, refresh, "Invert Y", () => GameSettings.InvertY, v => GameSettings.InvertY = v);
 
+            if (TouchDevice.CanTilt)
+            {
+                panel.localScale = Vector3.one * 0.88f; // two rows more have to fit on a phone (560 units high or more)
+                Toggle(panel, refresh, "Tilt to look", () => TouchDevice.Tilt, v => TouchDevice.Tilt = v);
+                Slider(panel, refresh, "Tilt speed", GameSettings.MinTilt, GameSettings.MaxTilt, () => GameSettings.TiltSpeed, v => GameSettings.TiltSpeed = v, v => "×" + v.ToString("F1"));
+            }
+
             Section(panel, "CAMERA & DISPLAY");
             Slider(panel, refresh, "Field of view", GameSettings.MinFovOffset, GameSettings.MaxFovOffset, () => GameSettings.FovOffset, v => GameSettings.FovOffset = Mathf.Round(v), v => (v > 0 ? "+" : "") + v.ToString("F0") + "°");
             Slider(panel, refresh, "Camera distance", GameSettings.MinCamDistance, GameSettings.MaxCamDistance, () => GameSettings.CameraDistance, v => GameSettings.CameraDistance = v, v => "×" + v.ToString("F2"));

@@ -180,7 +180,7 @@ namespace FallRush.Client
             {
                 if (s_BaseScale < 0f)
                     s_BaseScale = urp.renderScale;
-                urp.renderScale = high ? 1f : Mathf.Min(s_BaseScale, 0.8f);
+                urp.renderScale = high ? 1f : TouchDevice.On ? TouchQuality.Scale : Mathf.Min(s_BaseScale, 0.8f);
                 urp.colorGradingMode = ColorGradingMode.HighDynamicRange; // Neutral tonemapping is HDR-grading only
             }
 

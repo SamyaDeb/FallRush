@@ -124,7 +124,11 @@ namespace FallRush.Client
             scaler.referenceResolution = new Vector2(1280, 720);
             scaler.matchWidthOrHeight = 0.5f;
             if (TouchDevice.On)
+            {
                 go.AddComponent<TouchFit>();
+                if (name != "NameplateCanvas" && name != "ScreenFxCanvas") // names follow the players, the capsule covers everything
+                    go.AddComponent<TouchEdges>();
+            }
 
             if (Object.FindAnyObjectByType<EventSystem>() == null)
                 new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));

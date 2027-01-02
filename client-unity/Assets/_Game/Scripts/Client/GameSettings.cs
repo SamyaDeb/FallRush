@@ -21,6 +21,7 @@ namespace FallRush.Client
         private const int AudioDefaultsVersion = 2;
 
         private const string KeySens = "fr.sens";
+        private const string KeyTilt = "fr.tiltSpeed";
         private const string KeyInvert = "fr.invertY";
         private const string KeyReduced = "fr.reducedMotion";
         private const string KeyFov = "fr.fovOffset";
@@ -35,7 +36,7 @@ namespace FallRush.Client
         private const string KeyAudioVer = "fr.audioDefaultsVer";
 
         private static bool s_Loaded;
-        private static float s_Sens, s_Fov, s_CamDist, s_Master, s_Music, s_Sfx;
+        private static float s_Sens, s_Tilt, s_Fov, s_CamDist, s_Master, s_Music, s_Sfx;
         private static bool s_Invert, s_Reduced, s_Plates, s_GfxHigh;
         private static int s_Preset;
         private static string s_Name;
@@ -56,6 +57,7 @@ namespace FallRush.Client
             }
 
             s_Sens = Mathf.Clamp(PlayerPrefs.GetFloat(KeySens, DefaultSensitivity), MinSensitivity, MaxSensitivity);
+            s_Tilt = Mathf.Clamp(PlayerPrefs.GetFloat(KeyTilt, DefaultTilt), MinTilt, MaxTilt);
             s_Invert = PlayerPrefs.GetInt(KeyInvert, 0) != 0;
             s_Reduced = PlayerPrefs.GetInt(KeyReduced, 0) != 0;
             s_Fov = Mathf.Clamp(PlayerPrefs.GetFloat(KeyFov, DefaultFovOffset), MinFovOffset, MaxFovOffset);
@@ -74,6 +76,15 @@ namespace FallRush.Client
         {
             get { Load(); return s_Sens; }
             set { Load(); s_Sens = Mathf.Clamp(value, MinSensitivity, MaxSensitivity); PlayerPrefs.SetFloat(KeySens, s_Sens); }
+        }
+
+        public const float MinTilt = 0.5f, MaxTilt = 4f, DefaultTilt = 1.8f;
+
+        /// <summary>Phones, tilt to look: degrees of camera per degree of phone.</summary>
+        public static float TiltSpeed
+        {
+            get { Load(); return s_Tilt; }
+            set { Load(); s_Tilt = Mathf.Clamp(value, MinTilt, MaxTilt); PlayerPrefs.SetFloat(KeyTilt, s_Tilt); }
         }
 
         public static bool InvertY
@@ -173,6 +184,7 @@ namespace FallRush.Client
         {
             Sensitivity = DefaultSensitivity;
             InvertY = false;
+            TiltSpeed = DefaultTilt;
             FovOffset = DefaultFovOffset;
             CameraDistance = DefaultCamDistance;
             ReducedMotion = false;

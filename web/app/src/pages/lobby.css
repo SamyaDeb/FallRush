@@ -237,8 +237,42 @@
 /* an upright phone: the full screen button takes the place of the colours */
 .l-small .l-colours:has(.ph-full) [data-colour] { display: none; }
 /* a phone on its side (docs/29): the same corners, fewer things, larger. 1000 x 500 or more, scaled */
-.l-edge { position: absolute; visibility: hidden; pointer-events: none; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 .l-wide .l-tl, .l-wide .l-play { left: 18px; } .l-wide .l-tl { top: 14px; } .l-wide .l-play { bottom: 16px; } .l-wide .l-sm, .l-wide #l-poster { display: none !important; }
 .l-wide .l-colours, .l-wide .l-cards { right: 18px; } .l-wide .l-colours { top: 14px; } .l-wide .l-cards { top: 70px; } .l-wide .l-colours [data-colour] { display: none; }
 .lb.l-wide .l-do { height: 48px; } .l-wide .l-mode .l-pic { height: 64px; }
-.lb.ph-play .l-leave { left: auto; right: calc(env(safe-area-inset-right) + (100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) * .068); bottom: auto; top: calc(1.56vw); height: max(36px, 4vw); font-size: 15px; } /* beside the menu button of the game */
+.lb.ph-play .l-leave { left: auto; right: calc(var(--ph-r, 0px) + 148 * var(--ph-u)); bottom: auto; top: calc(20 * var(--ph-u)); height: max(36px, 52 * var(--ph-u)); font-size: 15px; } /* beside the menu button of the game */
+.l-small #l-how[data-walk] { display: none; }
+/* the quick guide with thumbs: places and sizes of TouchControls.cs, in the game's own units */
+.l-thumbs { touch-action: none; -webkit-touch-callout: none; } .l-thumbs::after { background: linear-gradient(#150a2bd9, #150a2b00 48%); }
+.l-pads { position: absolute; left: 0; top: 0; z-index: 2; transform-origin: 0 0; pointer-events: none; } .l-pad { position: absolute; inset: 0; }
+.l-thumbs .l-wui { pointer-events: none; z-index: 3; } .l-thumbs .l-wui [data-skip], .l-pad b { pointer-events: auto; }
+.l-stick { position: absolute; left: calc(200px + var(--l)); top: calc(100% - 176px); width: 192px; height: 192px; margin: -96px 0 0 -96px; border-radius: 50%; background: #150a2b6b; box-shadow: inset 0 0 0 5px #ffffffbf; opacity: .75; } .l-stick.l-held { opacity: 1; }
+.l-stick u { position: absolute; left: 54px; top: 54px; width: 84px; height: 84px; border-radius: 50%; background: #fff; } .l-thumbs[data-step="0"] .l-stick:not(.l-held) u { animation: l-push 1.5s ease-in-out infinite; }
+@keyframes l-push { 0%, 15% { transform: none; } 55%, 80% { transform: translateY(-74px); } 100% { transform: none; } }
+.l-pad b { position: absolute; display: grid; place-items: center; border-radius: 50%; font: 700 32px/1 BC, sans-serif; opacity: .88; } .l-pad b.l-down { opacity: 1; transform: scale(.92); }
+.l-tj { width: 148px; height: 148px; right: calc(50px + var(--r)); bottom: 48px; background: var(--ls); color: var(--li); } .l-pad .l-td { width: 112px; height: 112px; right: calc(222px + var(--r)); bottom: 30px; background: #25a6f5; font-size: 26px; }
+.l-thumbs[data-step="1"] .l-tj, .l-thumbs[data-step="2"] .l-tj, .l-thumbs[data-step="2"] .l-td { box-shadow: 0 0 0 0 #ffffffcc; animation: l-ping 1.2s ease-out infinite; } .l-thumbs[data-step="2"] .l-td { animation-delay: .35s; }
+@keyframes l-ping { to { box-shadow: 0 0 0 34px #ffffff00; } }
+.l-tl2 { position: absolute; right: calc(60px + var(--r)); top: 44%; padding: 8px 18px; background: #150a2bb3; font-size: 24px; opacity: 0; transition: opacity .2s; } .l-thumbs[data-step="3"] .l-tl2 { opacity: 1; }
+.l-thumbs .l-steps { left: calc(28px + var(--l)); top: 26px; } .l-thumbs .l-say { left: calc(28px + var(--l)); top: 46px; width: 900px; gap: 4px; } .l-thumbs .l-say .l-big1 { font-size: 54px; } .l-thumbs .l-say .l-h2 { font-size: 30px; }
+.lb .l-tskip { position: absolute; right: calc(28px + var(--r)); top: 24px; height: 64px; min-width: 130px; padding: 0 26px; font-size: 26px; text-align: center; } .lb .l-tgo { position: absolute; left: 50%; bottom: 40px; width: 300px; height: 92px; margin-left: -150px; font-size: 50px; text-align: center; }
+.l-thumbs[data-step="4"] .l-pads { display: none; }
+@media (prefers-reduced-motion: reduce) { .l-thumbs .l-tj, .l-thumbs .l-td { box-shadow: 0 0 0 6px #fff !important; } .l-thumbs[data-step="0"] .l-tj, .l-thumbs[data-step="0"] .l-td, .l-thumbs[data-step="3"] .l-tj, .l-thumbs[data-step="3"] .l-td { box-shadow: none !important; } }
+.l-wide .l-foot, .l-wide .l-scr > .l-bg, .l-wide .l-scr > .l-shade, .l-wide .l-scr > .l-flat { left: calc(-1 * var(--bl, 0px)); right: calc(-1 * var(--br, 0px)); }
+.l-wide .l-tt { margin: 0 calc(-1 * var(--br, 0px)) 0 calc(-1 * var(--bl, 0px)); padding-left: calc(18px + var(--bl, 0px)); padding-right: calc(18px + var(--br, 0px)); }
+/* the screens on a phone: everything is readable, nothing is cut off, what does not fit scrolls */
+.lb.l-wide .l-tt { height: 54px; } .lb.l-wide .l-body { left: 18px; right: 18px; top: 64px; bottom: 0; padding-bottom: 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.lb.l-wide .l-board .l-body, .lb.l-wide .l-missions .l-body, .lb.l-wide .l-rush .l-body { overflow: hidden; }
+.l-wide .l-lead { width: 212px; } .l-wide .l-lead .l-em { height: 190px !important; } .l-wide .l-lead .l-p { width: 200px; } .l-wide .l-lead .l-hero2 { height: 220px; } .l-wide .l-tabs { width: 172px; } .l-wide .l-unf { padding: 10px 14px; overflow: hidden; }
+.l-wide .l-tb { grid-template-columns: 52px 54px minmax(0, 1fr) 76px 84px; min-height: 52px; } .l-wide .l-thead { min-height: 34px; }
+.lb.l-wide .l-rank .l-body { grid-template-rows: auto auto; } .l-wide .l-mine .l-em { height: 160px !important; } .l-wide .l-rank .l-line { min-height: 33px; }
+.l-wide .l-ways { width: 272px; } .l-wide .l-match > .l-start { left: 18px; bottom: 14px; width: 272px; } .l-wide .l-arena .l-pic { height: 92px; } .l-wide .l-arena .l-col { padding: 8px 12px 10px; } .l-wide .l-win { min-height: 0; padding: 12px 16px; gap: 12px; } .l-wide .l-win > .l-em { height: 64px !important; } .l-wide .l-win .l-h2 { font-size: 24px; } .l-wide .l-win .l-s { font-size: 17px; } .l-wide .l-pay { width: 68px; }
+.l-wide .l-who { width: 300px; align-self: flex-end; } .l-wide .l-who .l-h1 { font-size: 38px; } .l-wide .l-pane { width: 590px; height: calc(100% - 82px); } .l-wide .l-grid { overflow-y: auto; scrollbar-width: none; align-content: start; } .lb.l-wide .l-pickc { height: 141px; gap: 5px; padding: 8px; } .l-wide .l-pickc img { height: 92px; } .l-wide .l-pickc > span { height: 88px; } .l-wide .l-locked > .l-ic { top: 38px; }
+.lb.l-wide .l-wear { right: 18px; bottom: 14px; height: 68px; } .lb.l-wide .l-mk { right: 338px; bottom: 14px; height: 68px; }
+.l-wide .l-prize { width: 320px; min-height: 0; max-height: 100%; padding: 16px 20px; overflow: hidden; } .l-wide .l-prize .l-hero2, .l-wide .l-big { height: 180px; } .l-wide .l-big svg:not(.l-ic) { width: 160px; height: 160px; } .l-mis .l-col .l-row > b:last-child { white-space: nowrap; flex: none; } .l-wide .l-rew { width: 104px; } .l-wide .l-mis { gap: 14px; padding: 0 16px; }
+.l-wide .l-id { align-self: flex-start; } .l-wide .l-face { height: 170px; }
+.l-wide .l-panel { max-height: calc(100% - 78px); overflow-y: auto; } .l-panel:not([hidden]) ~ #l-pt { display: none; }
+/* the switch "Tilt to look": in the settings and at the end of the quick guide */
+.lb .l-tilt { display: flex; align-items: center; justify-content: space-between; gap: 16px; } .l-tilt i { position: relative; flex: none; width: 58px; height: 30px; background: #ffffff4d; transition: background .15s; } .l-tilt i::after { content: ''; position: absolute; left: 4px; top: 4px; width: 22px; height: 22px; background: #fff; transition: transform .15s; }
+.l-tilt[aria-checked=true] i { background: var(--lg); } .l-tilt[aria-checked=true] i::after { transform: translateX(28px); }
+.l-thumbs .l-tilt { position: absolute; left: 50%; bottom: 150px; width: 460px; margin-left: -230px; min-height: 84px; padding: 10px 22px; background: var(--lp); pointer-events: auto; } .l-thumbs .l-tilt .l-h3 { font-size: 30px; } .l-thumbs .l-tilt .l-s { font-size: 21px; }

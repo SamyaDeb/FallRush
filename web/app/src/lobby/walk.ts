@@ -34,7 +34,7 @@ export class Walk {
     this.raf = requestAnimationFrame(this.loop);
   }
   private sun: THREE.DirectionalLight;
-  private size = () => { const b = this.host.getBoundingClientRect(); this.r.setSize(b.width, b.height, false); this.cam.aspect = b.width / b.height || 1.6; this.cam.updateProjectionMatrix(); };
+  private size = () => { const w = this.host.clientWidth, h = this.host.clientHeight; this.r.setSize(w, h, false); this.cam.aspect = w / h || 1.6; this.cam.updateProjectionMatrix(); };
   private blur = () => { for (const k of this.down) this.lit(k, false); this.down.clear(); };
   private key = (e: KeyboardEvent) => {
     const k = KEYS[e.key.toLowerCase()]; if (!k || (e.target as HTMLElement).closest?.('input')) return;
@@ -47,12 +47,16 @@ export class Walk {
     if (k === ' ' && this.ground) { this.v.y = JUMP; this.ground = false; this.rig.jump(0.3); }
     if (k === 'shift' && !this.ground && !this.dive) { this.dive = 1; this.v.y = 1.6; }
   }
+  /** A thumb on the phone's stick: right and back, -1 to 1. */
+  stick: [number, number] = [0, 0];
+  /** A thumb turning the camera (phones): it comes back by itself when it lets go. */
+  look = 0; looking = false;
   private back() { this.p.set(0, 0.6, SPAWN[this.step]); this.v.set(0, 0, 0); this.ground = false; this.dive = 0; }
   private next(s: Step) { if (this.step >= s || this.done) return; this.step = s; this.rig.cheer(0.8, false); this.on(s, false); }
 
   tick(dt: number) {
     const { p, v, down } = this, K = (k: string) => (down.has(k) ? 1 : 0);
-    let mx = K('d') - K('a'), mz = K('s') - K('w'); const l = Math.hypot(mx, mz) || 1; mx /= l; mz /= l;
+    let mx = K('d') - K('a') + this.stick[0], mz = K('s') - K('w') + this.stick[1]; const l = Math.max(1, Math.hypot(mx, mz)); mx /= l; mz /= l;
     if (this.stun > 0) { this.stun -= dt; mx = mz = 0; v.x *= 1 - 3 * dt; v.z *= 1 - 3 * dt; if (this.stun <= 0) this.after = 0.7; }
     else if (this.dive) { v.x += (mx * 3 - v.x) * 2 * dt; v.z = -8.6; }
     else { const a = Math.min(1, (this.ground ? 14 : 7) * dt); v.x += (mx * SPEED - v.x) * a; v.z += (mz * SPEED - v.z) * a; }
@@ -70,7 +74,7 @@ export class Walk {
     const sp = Math.hypot(v.x, v.z); if (sp > 0.5 && this.stun <= 0) { let d = Math.atan2(v.x, v.z) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, 12 * dt); } else if (this.done) this.yaw += Math.atan2(Math.sin(-this.yaw), Math.cos(-this.yaw)) * Math.min(1, 5 * dt);
     const g = this.rig.group; g.position.copy(p); g.rotation.y = this.yaw; this.rig.update(dt, { run: this.ground && this.stun <= 0 ? Math.min(1, sp / SPEED) : 0, ext: this.ground || this.stun > 0 ? undefined : { air: true, vy: v.y, dive: this.dive } } as never);
     const gk = this.step === 0 ? 1 + Math.sin(performance.now() / 260) * 0.025 : Math.max(0, this.gate.scale.x - 5 * dt); this.gate.scale.setScalar(gk || 1e-4); this.gate.visible = gk > 0; // passed: it folds away before the camera reaches it
-    const t = this.cam.position, k = Math.min(1, 7 * dt), q = Math.max(0, p.y); t.x += (p.x * 0.5 - 0.9 - t.x) * k; t.y += (2.3 + q * 0.4 - t.y) * k; t.z += (p.z + 5.2 - t.z) * k; this.cam.lookAt(t.x + 0.1, 0.75 + q * 0.3, t.z - 7); this.sun.position.set(-3, 8, p.z + 4); this.sun.target.position.set(0, 0, p.z - 2);
+    const t = this.cam.position, k = Math.min(1, 7 * dt), q = Math.max(0, p.y); t.x += (p.x * 0.5 - 0.9 - t.x) * k; t.y += (2.3 + q * 0.4 - t.y) * k; t.z += (p.z + 5.2 - t.z) * k; if (!this.looking) this.look *= Math.max(0, 1 - 4 * dt); this.cam.lookAt(t.x + 0.1 + Math.sin(this.look) * 7, 0.75 + q * 0.3, t.z - Math.cos(this.look) * 7); this.sun.position.set(-3, 8, p.z + 4); this.sun.target.position.set(0, 0, p.z - 2);
   }
   private loop = (now: number) => { this.raf = requestAnimationFrame(this.loop); const dt = Math.min(0.1, this.last ? (now - this.last) / 1000 : 0.016); this.last = now; for (let d = dt; d > 0; d -= 1 / 60) this.tick(Math.min(d, 1 / 60)); this.r.render(this.s, this.cam); };
   free() { cancelAnimationFrame(this.raf); removeEventListener('keydown', this.key); removeEventListener('keyup', this.key); removeEventListener('blur', this.blur); removeEventListener('resize', this.size); this.rig.dispose(); this.s.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); for (const x of [m.material].flat()) x?.dispose(); }); this.r.dispose(); this.r.forceContextLoss(); this.r.domElement.remove(); }
