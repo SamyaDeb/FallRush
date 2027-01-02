@@ -26,6 +26,51 @@ namespace FallRush.Tests
         }
 
         [Test]
+        public void TheRoundsAddUp_ToTheResult()
+        {
+            foreach (var line in File.ReadAllLines(Path.Combine(Application.dataPath, "_Game/Tests/EditMode/rank-cases.txt")))
+            {
+                var c = line.Split(',');
+                var v = new RankClient.View { pts = int.Parse(c[0]), best = int.Parse(c[1]), firstToday = c[4] == "1", pay = new[] { new RankClient.Pay { k = c[2], pts = int.Parse(c[3]) } } };
+                var sum = v.pts;
+                foreach (var p in RankClient.Parts(v, c[2], c[2] == "left" ? 0 : int.Parse(c[5])))
+                {
+                    Assert.AreNotEqual("Other", p.Label, line);
+                    sum += p.Points;
+                }
+
+                Assert.AreEqual(int.Parse(c[6]), sum, line);
+            }
+        }
+
+        [Test]
+        public void Leaving_KeepsTheRoundsYouReached()
+        {
+            // the same cases as ranks.test.ts and rank_parity.rs
+            Assert.AreEqual("left", RankClient.Counted("r1", 0));
+            Assert.AreEqual("r2", RankClient.Counted("r3", 1));
+            Assert.AreEqual("r3", RankClient.Counted("third", 2));
+            Assert.AreEqual("third", RankClient.Counted("second", 3));
+            Assert.AreEqual("crown", RankClient.Counted("crown", 4));
+            var p = new RankClient.Play();
+            p.Add(1, 60f, true);
+            p.Add(2, 60f, false);
+            Assert.AreEqual(1, p.Last(2));
+            p.Clear();
+            p.Add(1, 60f, false);
+            Assert.AreEqual(0, p.Last(1));
+        }
+
+        [Test]
+        public void TheOutScreen_ShowsAndCloses()
+        {
+            UiKit.Classic = false;
+            Assert.AreEqual(300, OutScreen.BaseOf(399));
+            Assert.AreEqual(2000, OutScreen.BaseOf(2350));
+            Assert.IsFalse(OutScreen.IsOpen);
+        }
+
+        [Test]
         public void TheBar_RunsToTheNextStep()
         {
             Assert.AreEqual(0.65f, RankClient.Fill(465), 1e-4f);

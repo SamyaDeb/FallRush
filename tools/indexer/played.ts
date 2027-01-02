@@ -41,3 +41,8 @@ export function played(x: Inputs, slot: number, out: number): { ok: boolean; sha
   const share = t ? m / t : 0;
   return { ok: share >= MIN_SHARE && x.moved[out][slot] >= Math.min(MIN_LAST_TICKS, x.ticks[out] * MIN_SHARE), share: Math.round(share * 1000) / 1000 };
 }
+/** The last round this player really played (0 = none), looking back from the round they went out in. */
+export function lastPlayed(x: Inputs, slot: number, out: number): { last: number; share: number } {
+  for (let r = out; r >= 1; r--) { const p = played(x, slot, r); if (p.ok) return { last: r, share: p.share }; }
+  return { last: 0, share: played(x, slot, out).share };
+}

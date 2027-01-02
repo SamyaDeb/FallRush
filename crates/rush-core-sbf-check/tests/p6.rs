@@ -3,6 +3,8 @@
 //! the private book's `PICK` (session key; the TEE permission CPIs run on devnet only: no Permission Program here),
 //! seasons (receipt bets hash → `RECORD` from the committed copies, idempotency, achievements, boards, test season
 //! close + trophy mint, weekly-season rules).
+//! LiteSVM 0.9.1 cannot load SBPF v3 (what devnet takes): build a v0 file for the tests (`cargo build-sbf --arch v0
+//! --tools-version v1.57 --sbf-out-dir <dir>`) and point `FALL_RUSH_SO` at it.
 //! Run (heavy, after `anchor build`): `cargo test --offline --release -p rush-core-sbf-check --test p6 -- --nocapture`.
 
 use litesvm::LiteSVM;
@@ -47,6 +49,8 @@ mod p6 {
     pub const INIT_PROFILE: u8 = 13;
     pub const CLOSE_SEASON: u8 = 14;
     pub const MINT_TROPHY: u8 = 15;
+    pub const INIT_RANK: u8 = 17;
+    pub const RECORD_RANK: u8 = 18;
 }
 
 fn d8(pre: &str, name: &str) -> [u8; 8] {
@@ -109,7 +113,7 @@ impl T {
     fn new() -> T {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut svm = LiteSVM::new();
-        svm.add_program(PID, &std::fs::read(root.join("programs/target/deploy/fall_rush.so")).expect("anchor build first")).unwrap();
+        svm.add_program(PID, &std::fs::read(std::env::var("FALL_RUSH_SO").map(Into::into).unwrap_or(root.join("programs/target/deploy/fall_rush.so"))).expect("anchor build first")).unwrap();
         svm.add_program(CORE, &std::fs::read(root.join("crates/rush-core-sbf-check/tests/fixtures/mpl_core.so")).expect("scripts/p4-fixtures.sh")).unwrap();
         let auth = Keypair::new();
         svm.airdrop(&auth.pubkey(), 100_000_000_000).unwrap();
@@ -577,4 +581,73 @@ fn start_final_round_phase_keeps_final_window_open() {
     assert!(t.commit(&a, 10 * ONE, [1; 32]).is_err(), "closed at RUSH");
     t.close().unwrap();
     println!("start_final: round_phase WAITING; sealed commit + Champion + FinalWinner open until RUSH: OK");
+}
+
+/// docs/23 §9: the rank record on Solana. Points come from the finished match, the authority only says who really played.
+#[test]
+fn ranks_recorded_from_the_match() {
+    let mut t = T::new();
+    let au = t.auth.insecure_clone();
+    let cfgk = pda(&[b"config"], &PID);
+    let p: Vec<Pubkey> = (0..5).map(|_| Pubkey::new_unique()).collect();
+    let rk = |x: &Pubkey| pda(&[b"rank", x.as_ref()], &PID);
+    let init = |t: &mut T, who: &Keypair, x: &Pubkey, a: u64, b: u64| t.p6(who, p6::INIT_RANK, a, b, [0; 32], vec![ro(cfgk), w(rk(x)), ro(*x), ro(SYS)]);
+    let record = |t: &mut T, who: &Keypair, m: Pubkey, last: [u8; 12], xs: &[Pubkey]| {
+        let mut d = [0u8; 32];
+        d[..12].copy_from_slice(&last);
+        let mut accs = vec![ro(cfgk), ro(m)];
+        accs.extend(xs.iter().map(|x| w(rk(x))));
+        t.p6(who, p6::RECORD_RANK, 0, 0, d, accs)
+    };
+    let u32at = |t: &T, x: &Pubkey, o: usize| u32::from_le_bytes(t.svm.get_account(&rk(x)).unwrap().data[8 + o..8 + o + 4].try_into().unwrap());
+    let pts = |t: &T, x: &Pubkey| u32at(t, x, 32);
+    let other = t.wallet();
+    assert!(init(&mut t, &other, &p[0], 0, 0).is_err(), "only the game authority");
+    let day = (NOW / 86_400) as u64;
+    init(&mut t, &au, &p[0], 0, 0).unwrap();
+    assert!(init(&mut t, &au, &p[0], 9999, 0).is_err(), "once per wallet: points cannot be set again");
+    init(&mut t, &au, &p[1], 500, day | 2 << 32 | 7 << 48).unwrap(); // Silver from before, bonus already used today
+    for x in &p[2..] { init(&mut t, &au, x, 0, 0).unwrap(); }
+    // slots 0..4 human: p0 wins, p1 2nd, p2 out in round 1, p3 out in round 3 but left in round 2, p4 never moved (round 2)
+    let fill = move |d: &mut Vec<u8>, p: &[Pubkey]| {
+        d[M_CHAMP] = 0;
+        d[M_COMPLETED_AT..M_COMPLETED_AT + 8].copy_from_slice(&(NOW + 60).to_le_bytes());
+        for (s, r) in [(2usize, 1u8), (3, 3), (4, 2)] { d[M_SLOTS + 4 * s] = 3; d[M_SLOTS + 4 * s + 1] = r; }
+        d[M_RECEIPT] = 1;
+        d[M_RECEIPT + 1] = 4;
+        d[M_RECEIPT + 4..M_RECEIPT + 6].copy_from_slice(&0b11111u16.to_le_bytes());
+        for (s, x) in p.iter().enumerate() { d[M_RECEIPT + 209 + 32 * s..M_RECEIPT + 241 + 32 * s].copy_from_slice(x.as_ref()); }
+        d[M_RECEIPT + 593..M_RECEIPT + 596].copy_from_slice(&[0, 1, 9]);
+    };
+    let last = [4, 4, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0];
+    let m = t.m;
+    t.patch_match(|d| fill(d, &p));
+    assert!(record(&mut t, &au, m, last, &p).is_err(), "a match that is still running gives nothing");
+    t.patch_match(|d| d[M_STATUS] = ST_ABORTED);
+    assert!(record(&mut t, &au, m, last, &p).is_err(), "a stopped match gives nothing");
+    t.patch_match(|d| { d[M_STATUS] = ST_COMPLETED; d[M_RECEIPT + 1] = 1; });
+    assert!(record(&mut t, &au, m, last, &p).is_err(), "rounds the program did not run give nothing");
+    t.patch_match(|d| d[M_RECEIPT + 1] = 4);
+    assert!(record(&mut t, &other, m, last, &p).is_err(), "only the game authority");
+    let cu = record(&mut t, &au, m, last, &p).unwrap();
+    // by hand. p0: 2x110 + 20 first today + 5x3 outlasted (p1, p2, p3) = 255. p1: 500 + 75 - 5 + 5x2 = 580 (no bonus).
+    // p2: 2x10 + 20 = 40. p3 left in round 2: 2x25 + 20 + 5 (p2) = 75. p4 never moved: 0.
+    let got: Vec<u32> = p.iter().map(|x| pts(&t, x)).collect();
+    assert_eq!(got, [255, 580, 40, 75, 0]);
+    record(&mut t, &au, m, [4; 12], &p).unwrap();
+    assert_eq!(p.iter().map(|x| pts(&t, x)).collect::<Vec<_>>(), got, "a match counts once");
+    let d = t.svm.get_account(&rk(&p[0])).unwrap().data;
+    assert_eq!(&d[8 + 56..8 + 88], m.as_ref(), "the line names the match");
+    assert_eq!((u32::from_le_bytes(d[8 + 96..8 + 100].try_into().unwrap()), u32::from_le_bytes(d[8 + 100..8 + 104].try_into().unwrap()), d[8 + 104], d[8 + 105]), (0, 255, 5, 3));
+    let stranger = Pubkey::new_unique();
+    init(&mut t, &au, &stranger, 0, 0).unwrap();
+    assert!(record(&mut t, &au, m, last, &[stranger]).is_err(), "a wallet that was not in the match");
+    // a second match the same day: no bonus; p1 leaves in round 1 (Silver loses nothing)
+    t.m = t.create_match();
+    let m2 = t.m;
+    t.patch_match(|d| { fill(d, &p); d[M_STATUS] = ST_COMPLETED; d[M_COMPLETED_AT..M_COMPLETED_AT + 8].copy_from_slice(&(NOW + 600).to_le_bytes()); });
+    record(&mut t, &au, m2, [0, 0, 1, 3, 2, 0, 0, 0, 0, 0, 0, 0], &p).unwrap();
+    // p0 left at once: 255. p1 left: 580. p2: +20. p3 out r3: 2x40 + 2x5 = 90 more. p4 r2, its first: 2x25 + 20 + 5 = 75.
+    assert_eq!(p.iter().map(|x| pts(&t, x)).collect::<Vec<_>>(), [255, 580, 60, 165, 75]);
+    println!("ranks: record {cu} CU (5 wallets); counted once, by hand, authority only: OK");
 }

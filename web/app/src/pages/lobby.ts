@@ -210,7 +210,7 @@ export function lobby(root: HTMLElement) {
         open('result'); if (up) { await wait(calm ? 1200 : 2600); if (!gone && up && screen === 'result' && (state as State) === 'idle') void ascend('result'); } return;
       }
       if (Date.now() - p.t > 15 * 60_000) { clear(); note(''); return; }
-      if (state === 'idle' && screen === 'lobby' && !$('#l-note').classList.contains('l-bad')) note('Your points come when that match ends');
+      if (state === 'idle' && screen === 'lobby' && !$('#l-note').classList.contains('l-bad')) note('You can play again. Your points come when that match ends');
       await wait(4000); if (gone || state !== 'idle') return;
       rank = (await getRank(me)) ?? rank; draw();
     }
@@ -256,7 +256,7 @@ export function lobby(root: HTMLElement) {
       if (name) q.set('name', name);
       try { const eq = JSON.parse(load('fallrush.equip') ?? 'null'), w = wallet(); if (eq?.asset && eq.wallet && (!w || w.burner === eq.wallet)) { q.set('shell', eq.asset); q.set('wallet', eq.wallet); } } catch { /* none */ }
       history.replaceState({}, '', HOME + '?' + q);
-      if (!alone && mode.kind === 'quick' && ranks()) save(KEY.played, JSON.stringify({ t: Date.now(), m: rank!.log[0]?.m ?? '' }));
+      if (!alone && mode.kind === 'quick' && feat?.ranks !== false) save(KEY.played, JSON.stringify({ t: Date.now(), m: rank?.log[0]?.m ?? '' })); /* also when START was faster than the rank */
       note(mode.kind === 'create' ? `Your room is ${sv.room}` : 'Opening your match');
       if (mode.kind === 'create') { const b = $('#l-link'); b.hidden = false; b.onclick = () => { void navigator.clipboard?.writeText(`${location.origin}${HOME}?room=${sv.room}`).then(() => { b.textContent = 'Copied'; }); }; }
       const inRoom = alone ? practiceOn() : joined(sv.url);
@@ -275,25 +275,31 @@ export function lobby(root: HTMLElement) {
   };
   /** The practice arena is on screen: a newer game build says so; the live one does not, and is past its splash in 5 s. */
   const practiceOn = () => new Promise<void>((ok) => { addEventListener('fallrush', ((e: CustomEvent) => { if (e.detail === 'practice') ok(); }) as EventListener); setTimeout(ok, 5500); });
-  const onGame = (e: Event) => { if ((e as CustomEvent).detail === 'menu' && state === 'playing') toLobby(); };
+  /** Where the player is, told by the game: wait (waiting room), in, out (the out screen is open), watch. An older game build says nothing: then it is 'in'. */
+  let stage = 'in', onStage = () => {};
+  const onGame = (e: Event) => { const d = (e as CustomEvent).detail as string; if (['wait', 'in', 'out', 'watch'].includes(d)) { stage = d; onStage(); } else if (d === 'menu' && state === 'playing') toLobby(); };
   addEventListener('fallrush', onGame);
   let observer: PerformanceObserver | null = null;
   let unlisten = () => {}, leaving = false;
   // A fresh page is the only way to give all of the game's memory back.
   const toLobby = () => {
-    if (leaving) return; leaving = true; observer?.disconnect(); lb.classList.add('l-leaving');
+    if (leaving) return; leaving = true; observer?.disconnect();
+    try { sessionStorage.removeItem('fallrush.reconnect'); /* the seat is given up: the next START is a new match */ if (stage === 'wait') localStorage.removeItem(KEY.played); /* it had not started: no points to wait for */ } catch { /* none */ }
+    lb.classList.add('l-leaving');
     setTimeout(() => location.replace(HOME), 400);
   };
   const handOver = () => {
     state = 'playing'; draw(); note('');
     scene?.free(); scene = null; removeEventListener('resize', size);
     ph.update(); $('#l-over').remove(); $('#unity-canvas').focus();
-    // The game has no way out of a running match, so the page adds one while the cursor is free. Press it twice.
-    const out = document.createElement('button'); out.className = 'l-leave'; out.textContent = 'LEAVE'; lb.append(out);
-    const lock = () => { out.hidden = !!document.pointerLockElement; }; lock(); document.addEventListener('pointerlockchange', lock);
-    unlisten = () => document.removeEventListener('pointerlockchange', lock);
+    // One way out, always (docs/24 §6). What it says follows where the player is: the waiting room has its own Leave button and
+    // the out screen its own BACK TO LOBBY, so it is away there; out of the match it just goes; still in, it asks once.
+    const out = document.createElement('button'); out.className = 'l-leave'; lb.append(out);
     let sure = 0;
-    out.onclick = () => { if (Date.now() - sure < 3000) return toLobby(); sure = Date.now(); out.textContent = 'LEAVE THE MATCH?'; setTimeout(() => { out.textContent = 'LEAVE'; }, 3000); };
+    const face = () => { const ask = Date.now() - sure < 4000; out.textContent = stage === 'watch' ? 'BACK TO LOBBY' : ask ? (phone ? 'LEAVE? TAP AGAIN' : 'LEAVE? YOU KEEP THE ROUNDS YOU REACHED') : 'LEAVE'; out.hidden = !!document.pointerLockElement || stage === 'wait' || stage === 'out'; };
+    onStage = () => { sure = 0; face(); }; face(); document.addEventListener('pointerlockchange', face);
+    unlisten = () => document.removeEventListener('pointerlockchange', face);
+    out.onclick = () => { if (stage === 'watch' || Date.now() - sure < 4000) return toLobby(); sure = Date.now(); face(); setTimeout(face, 4100); };
     // After the match the player leaves to the game's menu. The game asks for the missions only there, so that request
     // means "back in the menu": show this lobby instead. (A later game build can call the page itself.)
     const from = performance.now() + 8000;

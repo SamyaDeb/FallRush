@@ -58,6 +58,7 @@ export class Profile {
       <div class="l-p l-cut2 l-id"><span class="l-face" style="background-image:url(${x.img})"></span>
         <form class="l-row" id="l-pf"><input id="l-pn" data-f="name" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Your name" placeholder="Guest" value="${esc(x.name)}"><button class="l-b2">Save</button></form>
         ${r ? `<button class="l-rk l-row" data-go="rank">${em(r.tier, 74)}<span class="l-col"><b class="l-h2 l-y">${full(r)}</b><span class="l-s">${num(r.pts)} points${r.place ? `, place ${num(r.place)}` : ''}</span>${bar(fill(r))}</span>${ic('next', 20)}</button>` : ''}
+        ${r?.chain ? link(explorer('address', r.chain.pda), 'Your rank on Solana') : ''}
         <span class="l-sp"></span><button class="l-b2 l-wide2" data-go="rushlings">${ic('suit', 20)}Change your Rushling</button></div>
       <div class="l-pmain"><div class="l-kinds" role="group" aria-label="Your profile">${PTABS.map(([k, n]) => `<button class="l-p" data-ptab="${k}" aria-pressed="${k === t}">${n}</button>`).join('')}</div>
         ${t === 'you' ? this.you(x) : t === 'caps' ? this.capsules() : t === 'wallet' ? this.wallet() : this.secret()}</div></div>`);
